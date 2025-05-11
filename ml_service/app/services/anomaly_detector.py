@@ -1,34 +1,21 @@
 import cv2
 import numpy as np
 import tensorflow as tf
-from tensorflow.keras.models import Sequential
-from tensorflow.keras.layers import Conv2D, MaxPooling2D, Flatten, Dense, Dropout
-from tensorflow.keras.preprocessing.image import ImageDataGenerator
+from tensorflow.keras.models import load_model
+import os
 
 class AnomalyDetector:
     def __init__(self):
-        self.model = self._build_model()
-        self.threshold = 0.7
-        self.frame_history = []
-        self.max_history = 10
+        self.model = self._load_model()
+        # Lower threshold to make it more sensitive
+        self.threshold = 0.4  # Lower from 0.7 to detect more events
+        print(f"AnomalyDetector initialized with threshold: {self.threshold}")
 
-    def _build_model(self):
-        model = Sequential([
-            Conv2D(32, (3, 3), activation='relu', input_shape=(64, 64, 3)),
-            MaxPooling2D((2, 2)),
-            Conv2D(64, (3, 3), activation='relu'),
-            MaxPooling2D((2, 2)),
-            Conv2D(64, (3, 3), activation='relu'),
-            Flatten(),
-            Dense(64, activation='relu'),
-            Dropout(0.5),
-            Dense(1, activation='sigmoid')
-        ])
-
-        model.compile(optimizer='adam',
-                     loss='binary_crossentropy',
-                     metrics=['accuracy'])
-        return model
+    def _load_model(self):
+        model_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), 
+                                'models', 'anomaly_model.h5')
+        print(f"Loading model from: {model_path}")
+        return load_model(model_path)
 
     def preprocess_frame(self, frame):
         # Resize frame to 64x64
@@ -38,28 +25,29 @@ class AnomalyDetector:
         return frame
 
     def detect_anomaly(self, frame):
+        print(f"Detecting anomaly in frame shape: {frame.shape}")
+        
         # Preprocess the frame
         processed_frame = self.preprocess_frame(frame)
         
-        # Add frame to history
-        self.frame_history.append(processed_frame)
-        if len(self.frame_history) > self.max_history:
-            self.frame_history.pop(0)
-
-        # Create sequence of frames
-        if len(self.frame_history) < self.max_history:
-            return False, 0.0
-
-        sequence = np.array(self.frame_history)
-        sequence = np.expand_dims(sequence, axis=0)
-
-        # Predict anomaly score
-        anomaly_score = self.model.predict(sequence)[0][0]
-
+        # Reshape for model input (add batch dimension)
+        processed_frame = np.expand_dims(processed_frame, axis=0)
+        print(f"Processed frame shape: {processed_frame.shape}")
+        
+        # Make prediction
+        anomaly_score = self.model.predict(processed_frame)[0][0]
+        print(f"Anomaly score: {anomaly_score}, threshold: {self.threshold}")
+        
         # Check if anomaly is detected
         is_anomaly = anomaly_score > self.threshold
-
-        return is_anomaly, anomaly_score
+        
+        # Simulated anomaly for testing (uncomment to test)
+        # if np.random.random() < 0.05:  # 5% chance of simulated anomaly
+        #     print("SIMULATED ANOMALY DETECTED!")
+        #     is_anomaly = True
+        #     anomaly_score = 0.85
+        
+        return bool(is_anomaly), float(anomaly_score)
 
     def train(self, normal_frames_path, anomaly_frames_path):
         # Create data generators

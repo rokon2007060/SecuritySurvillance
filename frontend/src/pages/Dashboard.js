@@ -208,6 +208,7 @@ const Dashboard = () => {
                   onRecordingStop={handleRecordingStop}
                   isFullscreen={true}
                   onFullscreenToggle={() => toggleFullscreen(camera._id)}
+                  cameraLocation={camera.location}
                 />
               </Box>
             )
@@ -352,6 +353,7 @@ const Dashboard = () => {
                       onRecordingStop={handleRecordingStop}
                       isFullscreen={false}
                       onFullscreenToggle={() => toggleFullscreen(camera._id)}
+                      cameraLocation={camera.location}
                     />
                   </Box>
                   <Box sx={{ mt: 1, display: 'flex', justifyContent: 'space-between' }}>
@@ -394,6 +396,7 @@ const Dashboard = () => {
                       onRecordingStop={handleRecordingStop}
                       isFullscreen={false}
                       onFullscreenToggle={() => toggleFullscreen(camera._id)}
+                      cameraLocation={camera.location}
                     />
                   </Box>
                   <Box sx={{ flex: 1 }}>
