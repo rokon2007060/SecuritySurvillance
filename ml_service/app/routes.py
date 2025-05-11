@@ -1,12 +1,11 @@
 from flask import Blueprint, request, jsonify
-from app.services.anomaly_detector import AnomalyDetector
+from app.services.violence_detector import ViolenceDetector
 import cv2
 import numpy as np
 import base64
-import random
 
 main = Blueprint('main', __name__)
-detector = AnomalyDetector()
+detector = ViolenceDetector()
 
 @main.route('/health', methods=['GET'])
 def health_check():
@@ -35,21 +34,15 @@ def detect_anomaly():
                 print("Error: Invalid image data")
                 return jsonify({"error": "Invalid image data"}), 400
                 
-            # Detect anomaly
-            is_anomaly, score = detector.detect_anomaly(frame)
+            # Detect violence
+            is_violence, score, violence_type = detector.detect_violence(frame)
             
-            print(f"Detection result: is_anomaly={is_anomaly}, score={score}")
-            
-            # Uncomment for testing
-            # For testing, randomly create anomalies
-            # if random.random() < 0.1:  # 10% chance
-            #     is_anomaly = True
-            #     score = 0.8
-            #     print("TEST ANOMALY GENERATED")
+            print(f"Detection result: is_violence={is_violence}, score={score}, type={violence_type}")
             
             return jsonify({
-                "is_anomaly": bool(is_anomaly),
-                "confidence": float(score)
+                "is_anomaly": bool(is_violence),
+                "confidence": float(score),
+                "type": violence_type
             })
         except Exception as e:
             print(f"Error processing frame: {str(e)}")
