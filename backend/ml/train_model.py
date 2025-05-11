@@ -1,7 +1,7 @@
 import os
 import cv2
 import numpy as np
-from anomaly_detector import AnomalyDetector
+from SecuritySurvillance.ml_service.app.services.anomaly_detector import AnomalyDetector
 import tensorflow as tf
 from sklearn.model_selection import train_test_split
 

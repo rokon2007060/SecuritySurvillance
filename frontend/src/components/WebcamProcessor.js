@@ -23,6 +23,7 @@ import {
   Warning as AlertIcon,
   ControlCamera as PTZIcon
 } from '@mui/icons-material';
+import webSocketService from '../services/websocketService';
 
 const WebcamProcessor = ({ 
   cameraId, 
@@ -34,7 +35,8 @@ const WebcamProcessor = ({
   onRecordingStart,
   onRecordingStop,
   isFullscreen = false,
-  onFullscreenToggle
+  onFullscreenToggle,
+  cameraLocation
 }) => {
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
@@ -68,6 +70,7 @@ const WebcamProcessor = ({
   const [motionThreshold, setMotionThreshold] = useState(30);
   const [previousFrame, setPreviousFrame] = useState(null);
   const [showSettingsDialog, setShowSettingsDialog] = useState(false);
+  const ws = useRef(null);
 
   // Motion detection variables
   const motionDetectionInterval = useRef(null);
@@ -78,6 +81,13 @@ const WebcamProcessor = ({
   const mediaRecorder = useRef(null);
   const recordedChunks = useRef([]);
   const recordingInterval = useRef(null);
+
+  // Add these state variables
+  const [wsConnected, setWsConnected] = useState(false);
+  const [reconnectAttempt, setReconnectAttempt] = useState(0);
+
+  // Add state for violence alert
+  const [violenceAlert, setViolenceAlert] = useState(false);
 
   // Process each video frame with zoom and pan
   const processFrame = useCallback(() => {
@@ -166,9 +176,36 @@ const WebcamProcessor = ({
       ctx.stroke();
     }
 
+    // Send frame to backend for ML processing
+    if (isCameraOn && canvasRef.current) {
+      const frameData = canvas.toDataURL('image/jpeg', 0.5);
+      console.log('Sending frame to backend for ML processing');
+      webSocketService.send({
+        type: 'frame',
+        cameraId: cameraId,
+        frame: frameData,
+        cameraLocation: cameraLocation
+      });
+    }
+
     const id = requestAnimationFrame(processFrame);
     setFrameId(id);
-  }, [zoomLevel, panOffset, isSelectingRegion, selectionStart, selectionEnd, selectedRegion]);
+  }, [zoomLevel, panOffset, isSelectingRegion, selectionStart, selectionEnd, selectedRegion, cameraId, cameraLocation, isCameraOn]);
+
+  // Add this helper function to rate limit frame sending (10 FPS max)
+  const shouldSendFrame = (() => {
+    const minInterval = 100; // 100ms = max 10fps
+    let lastSentTime = 0;
+    
+    return () => {
+      const now = Date.now();
+      if (now - lastSentTime >= minInterval) {
+        lastSentTime = now;
+        return true;
+      }
+      return false;
+    };
+  })();
 
   // Motion detection processing
   const detectMotion = useCallback(() => {
@@ -439,68 +476,48 @@ const WebcamProcessor = ({
     setCurrentPreset(preset);
   };
 
-  // ... (rest of the existing code for camera initialization, error handling, etc.)
-  // Function to process each video frame
-//   const processFrame = () => {
-//     if (!videoRef.current || !canvasRef.current) return;
+  // Replace your current WebSocket useEffect with this more robust version
+  useEffect(() => {
+    // Only establish connection when the component is truly ready
+    if (!isCameraOn) return;
     
-//     const video = videoRef.current;
-//     const canvas = canvasRef.current;
+    // Connect to WebSocket if not already connected
+    webSocketService.connect();
     
-//     // Check if video is ready and has valid dimensions
-//     if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || 
-//         video.videoWidth === 0 || 
-//         video.videoHeight === 0) {
-//       setVideoStats({
-//         width: video.videoWidth,
-//         height: video.videoHeight,
-//         readyState: video.readyState
-//       });
-//       const id = requestAnimationFrame(processFrame);
-//       setFrameId(id);
-//       return;
-//     }
+    // Register message handler
+    const unsubscribe = webSocketService.addListener('message', handleWebSocketMessage);
     
-//     // Set canvas dimensions to match video
-//     if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
-//       canvas.width = video.videoWidth;
-//       canvas.height = video.videoHeight;
-//     }
+    return () => {
+      unsubscribe();
+      // Don't disconnect here - let the service manage the connection
+    };
+  }, [isCameraOn]); // Only react to camera state changes
 
-//     // Update video stats for debugging
-//     setVideoStats({
-//       width: video.videoWidth,
-//       height: video.videoHeight,
-//       readyState: video.readyState
-//     });
-
-//     const ctx = canvas.getContext('2d');
+  // Add a separate handler function
+  const handleWebSocketMessage = useCallback((message) => {
+    console.log('Received WebSocket message:', message);
     
-//     // Clear canvas before drawing
-//     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    
-//     // Draw the video frame to canvas
-//     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-
-//     try {
-//       const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-//       const data = imageData.data;
+    if (message.type === 'anomaly_detected') {
+      console.log('ANOMALY DETECTED!', message.data);
+      setMotionDetected(true);
+      if (onMotionDetected) {
+        onMotionDetected({
+          cameraId,
+          timestamp: new Date().toISOString(),
+          confidence: message.data.confidence,
+          anomalyId: message.data.anomalyId
+        });
+      }
       
-//       // Example: Convert to grayscale
-//       for (let i = 0; i < data.length; i += 4) {
-//         const avg = (data[i] + data[i + 1] + data[i + 2]) / 3;
-//         data[i] = avg;     // red
-//         data[i + 1] = avg; // green
-//         data[i + 2] = avg; // blue
-//       }
-//       ctx.putImageData(imageData, 0, 0);
-//     } catch (err) {
-//       console.error('Error processing frame:', err);
-//     }
-
-//     const id = requestAnimationFrame(processFrame);
-//     setFrameId(id);
-//   };
+      // Show an alert
+      setViolenceAlert(true);
+      
+      // Clear after 5 seconds
+      setTimeout(() => {
+        setViolenceAlert(false);
+      }, 5000);
+    }
+  }, [cameraId, onMotionDetected]);
 
   // Get available cameras
   const getAvailableCameras = async () => {
@@ -942,6 +959,62 @@ const WebcamProcessor = ({
     return "Retry connection";
   };
 
+  // Update useEffect to track connection status
+  useEffect(() => {
+    if (!isCameraOn) return;
+    
+    webSocketService.connect();
+    
+    const onOpen = () => setWsConnected(true);
+    const onClose = () => setWsConnected(false);
+    const onMessage = handleWebSocketMessage;
+    
+    const unsubscribeOpen = webSocketService.addListener('open', onOpen);
+    const unsubscribeClose = webSocketService.addListener('close', onClose);
+    const unsubscribeMessage = webSocketService.addListener('message', onMessage);
+    
+    // Check initial connection state
+    setWsConnected(
+      webSocketService.socket && 
+      webSocketService.socket.readyState === WebSocket.OPEN
+    );
+    
+    return () => {
+      unsubscribeOpen();
+      unsubscribeClose();
+      unsubscribeMessage();
+    };
+  }, [isCameraOn, handleWebSocketMessage]);
+
+  // In WebcamProcessor.js - Add a test function and button
+  const testViolenceDetection = () => {
+    console.log('Test violence detection triggered');
+    
+    // Simulate a violence detection event
+    const mockData = {
+      confidence: 0.85,
+      anomalyId: 'test-' + Date.now()
+    };
+    
+    console.log('Simulating violence detection:', mockData);
+    setMotionDetected(true);
+    setViolenceAlert(true);
+    
+    if (onMotionDetected) {
+      onMotionDetected({
+        cameraId,
+        timestamp: new Date().toISOString(),
+        confidence: mockData.confidence,
+        anomalyId: mockData.anomalyId
+      });
+    }
+    
+    // Clear after 5 seconds
+    setTimeout(() => {
+      setViolenceAlert(false);
+      setMotionDetected(false);
+    }, 5000);
+  };
 
   return (
     <Box 
@@ -1387,6 +1460,73 @@ const WebcamProcessor = ({
           <Button onClick={() => setShowSettingsDialog(false)}>Close</Button>
         </DialogActions>
       </Dialog>
+
+      {/* Connection status indicator */}
+      {wsConnected ? (
+        <Tooltip title="Connected to server">
+          <Box sx={{
+            position: 'absolute',
+            top: 8,
+            right: 100,
+            backgroundColor: 'rgba(0,255,0,0.5)',
+            width: 12,
+            height: 12,
+            borderRadius: '50%',
+            zIndex: 15
+          }} />
+        </Tooltip>
+      ) : (
+        <Tooltip title="Disconnected from server">
+          <Box sx={{
+            position: 'absolute',
+            top: 8,
+            right: 100,
+            backgroundColor: 'rgba(255,0,0,0.5)',
+            width: 12,
+            height: 12,
+            borderRadius: '50%',
+            zIndex: 15
+          }} />
+        </Tooltip>
+      )}
+
+      {/* Violence alert */}
+      {violenceAlert && (
+        <Box sx={{
+          position: 'absolute',
+          top: '50%',
+          left: '50%',
+          transform: 'translate(-50%, -50%)',
+          backgroundColor: 'rgba(255,0,0,0.8)',
+          color: 'white',
+          padding: '20px',
+          borderRadius: '8px',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          zIndex: 999
+        }}>
+          <AlertIcon sx={{ fontSize: 48, mb: 1 }} />
+          <Typography variant="h5" fontWeight="bold">
+            VIOLENCE DETECTED!
+          </Typography>
+        </Box>
+      )}
+
+      {/* Test Violence Detection button */}
+      <Tooltip title="Test Violence Detection">
+        <IconButton
+          onClick={testViolenceDetection}
+          sx={{
+            backgroundColor: 'rgba(255,0,0,0.5)',
+            color: 'white',
+            '&:hover': { backgroundColor: 'rgba(255,0,0,0.7)' },
+            margin: 1
+          }}
+        >
+          <AlertIcon />
+        </IconButton>
+      </Tooltip>
     </Box>
   );
 };
