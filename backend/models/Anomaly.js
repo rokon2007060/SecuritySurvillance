@@ -9,11 +9,8 @@ const anomalySchema = new mongoose.Schema({
   type: {
     type: String,
     required: true,
-    enum: ['motion', 'object', 'behavior', 'other']
-  },
-  description: {
-    type: String,
-    required: true
+    enum: ['violence', 'unauthorized_access', 'suspicious_behavior', 'other'],
+    default: 'violence'
   },
   confidence: {
     type: Number,
@@ -22,7 +19,8 @@ const anomalySchema = new mongoose.Schema({
     max: 1
   },
   frameData: {
-    type: Buffer
+    type: String,  // Store base64 image
+    required: true
   },
   location: {
     type: String,
@@ -30,8 +28,11 @@ const anomalySchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ['pending', 'reviewed', 'resolved'],
-    default: 'pending'
+    enum: ['new', 'reviewing', 'resolved', 'false_alarm'],
+    default: 'new'
+  },
+  notes: {
+    type: String
   },
   createdAt: {
     type: Date,

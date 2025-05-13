@@ -37,10 +37,10 @@ class AnomalyDetector:
         # Make prediction
         anomaly_score = self.model.predict(processed_frame)[0][0]
         print(f"Anomaly score: {anomaly_score}, threshold: {self.threshold}")
-        
+
         # Check if anomaly is detected
         is_anomaly = anomaly_score > self.threshold
-        
+
         # Simulated anomaly for testing (uncomment to test)
         # if np.random.random() < 0.05:  # 5% chance of simulated anomaly
         #     print("SIMULATED ANOMALY DETECTED!")
