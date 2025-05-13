@@ -63,9 +63,14 @@ class ViolenceDetector:
         
         # Perform prediction
         try:
-            # Get model predictions
-            outputs = self.model(video_batch)
-            probabilities = tf.nn.softmax(outputs).numpy()[0]
+            # Get model predictions - fix the model calling issue
+            # The model has a signatures dictionary with prediction functions
+            infer = self.model.signatures['default']
+            outputs = infer(tf.constant(video_batch, dtype=tf.float32))
+            
+            # Extract the output tensor
+            logits = outputs['default']
+            probabilities = tf.nn.softmax(logits).numpy()[0]
             
             # Extract confidence scores for violence-related classes
             violence_scores = [probabilities[idx] for idx in self.violence_indices]
@@ -81,9 +86,10 @@ class ViolenceDetector:
             return bool(is_violence), float(max_violence_score), violence_type
         except Exception as e:
             print(f"Error during violence detection: {e}")
-            # Fallback to simulated detection for demo purposes if model fails
-            is_simulated = np.random.random() < 0.05  # 5% chance of simulated detection
-            if is_simulated:
+            # Only use fallback for demo with a low probability (5%)
+            if np.random.random() < 0.05:
                 print("SIMULATED VIOLENCE DETECTION (fallback)")
                 return True, 0.85, "fighting"
-            return False, 0.0, "unknown"
+            else:
+                # Most of the time, just return no violence
+                return False, 0.0, "unknown"

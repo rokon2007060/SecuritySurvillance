@@ -24,6 +24,7 @@ import {
   ControlCamera as PTZIcon
 } from '@mui/icons-material';
 import webSocketService from '../services/websocketService';
+import axios from 'axios';
 
 const WebcamProcessor = ({ 
   cameraId, 
@@ -88,6 +89,10 @@ const WebcamProcessor = ({
 
   // Add state for violence alert
   const [violenceAlert, setViolenceAlert] = useState(false);
+
+  // Add state for anomaly alert
+  const [anomalyAlert, setAnomalyAlert] = useState(null);
+  const [alertVisible, setAlertVisible] = useState(false);
 
   // Process each video frame with zoom and pan
   const processFrame = useCallback(() => {
@@ -499,23 +504,45 @@ const WebcamProcessor = ({
     
     if (message.type === 'anomaly_detected') {
       console.log('ANOMALY DETECTED!', message.data);
+      
+      // Set the anomaly data
+      setAnomalyAlert({
+        type: message.data.type || 'violence',
+        confidence: message.data.confidence,
+        timestamp: message.data.timestamp || new Date().toISOString()
+      });
+
+      // Show the alert
+      setAlertVisible(true);
       setMotionDetected(true);
+      
+      // Call the parent handler if provided
       if (onMotionDetected) {
         onMotionDetected({
           cameraId,
-          timestamp: new Date().toISOString(),
+          timestamp: message.data.timestamp || new Date().toISOString(),
           confidence: message.data.confidence,
-          anomalyId: message.data.anomalyId
+          anomalyId: message.data.id,
+          type: message.data.type || 'violence'
         });
       }
       
-      // Show an alert
-      setViolenceAlert(true);
+      // Dispatch a custom event for test mode
+      const anomalyEvent = new CustomEvent('anomaly-detected', {
+        detail: {
+          cameraId,
+          timestamp: message.data.timestamp || new Date().toISOString(),
+          confidence: message.data.confidence,
+          type: message.data.type || 'violence'
+        }
+      });
+      window.dispatchEvent(anomalyEvent);
       
-      // Clear after 5 seconds
+      // Hide alert after 10 seconds
       setTimeout(() => {
-        setViolenceAlert(false);
-      }, 5000);
+        setAlertVisible(false);
+        setMotionDetected(false);
+      }, 10000);
     }
   }, [cameraId, onMotionDetected]);
 
@@ -986,34 +1013,56 @@ const WebcamProcessor = ({
     };
   }, [isCameraOn, handleWebSocketMessage]);
 
-  // In WebcamProcessor.js - Add a test function and button
-  const testViolenceDetection = () => {
+  // Update the testViolenceDetection function to actually call the test endpoint
+  const testViolenceDetection = async () => {
     console.log('Test violence detection triggered');
     
-    // Simulate a violence detection event
-    const mockData = {
-      confidence: 0.85,
-      anomalyId: 'test-' + Date.now()
-    };
-    
-    console.log('Simulating violence detection:', mockData);
-    setMotionDetected(true);
-    setViolenceAlert(true);
-    
-    if (onMotionDetected) {
-      onMotionDetected({
-        cameraId,
-        timestamp: new Date().toISOString(),
-        confidence: mockData.confidence,
-        anomalyId: mockData.anomalyId
-      });
+    try {
+      // Use deterministic parameter for reliable testing
+      const response = await axios.get('/api/test-video?deterministic=true');
+      
+      console.log('Test response:', response.data);
+      
+      // If violence was detected in the test video
+      if (response.data.violence_detected) {
+        // Get the highest confidence result
+        const bestResult = response.data.results.reduce((best, current) => 
+          current.confidence > best.confidence ? current : best, 
+          { confidence: 0 }
+        );
+        
+        // Set the alert states
+        setMotionDetected(true);
+        setAnomalyAlert({
+          type: bestResult.type || 'violence',
+          confidence: bestResult.confidence,
+          timestamp: new Date().toISOString()
+        });
+        setAlertVisible(true);
+        
+        // Notify parent if needed
+        if (onMotionDetected) {
+          onMotionDetected({
+            cameraId,
+            timestamp: new Date().toISOString(),
+            confidence: bestResult.confidence,
+            type: bestResult.type || 'violence'
+          });
+        }
+        
+        // Hide alert after 10 seconds
+        setTimeout(() => {
+          setAlertVisible(false);
+          setMotionDetected(false);
+        }, 10000);
+      } else {
+        console.log('No violence detected in test video');
+        alert('No violence detected in test video');
+      }
+    } catch (error) {
+      console.error('Error testing violence detection:', error);
+      alert('Error testing violence detection: ' + error.message);
     }
-    
-    // Clear after 5 seconds
-    setTimeout(() => {
-      setViolenceAlert(false);
-      setMotionDetected(false);
-    }, 5000);
   };
 
   return (
@@ -1491,42 +1540,60 @@ const WebcamProcessor = ({
       )}
 
       {/* Violence alert */}
-      {violenceAlert && (
+      {alertVisible && anomalyAlert && (
         <Box sx={{
           position: 'absolute',
           top: '50%',
           left: '50%',
           transform: 'translate(-50%, -50%)',
-          backgroundColor: 'rgba(255,0,0,0.8)',
+          backgroundColor: 'rgba(255,0,0,0.9)',
           color: 'white',
           padding: '20px',
           borderRadius: '8px',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
-          zIndex: 999
+          zIndex: 999,
+          minWidth: '280px',
+          boxShadow: '0px 0px 20px rgba(0,0,0,0.5)'
         }}>
-          <AlertIcon sx={{ fontSize: 48, mb: 1 }} />
-          <Typography variant="h5" fontWeight="bold">
-            VIOLENCE DETECTED!
+          <AlertIcon sx={{ fontSize: 64, mb: 1 }} />
+          <Typography variant="h5" fontWeight="bold" textAlign="center">
+            VIOLENCE DETECTED
+          </Typography>
+          <Typography variant="body1" sx={{ mt: 1 }} textAlign="center">
+            Type: {anomalyAlert.type || 'Unknown'}
+          </Typography>
+          <Typography variant="body1" sx={{ mt: 0.5 }} textAlign="center">
+            Confidence: {(anomalyAlert.confidence * 100).toFixed(1)}%
+          </Typography>
+          <Typography variant="body2" sx={{ mt: 2, opacity: 0.8 }} textAlign="center">
+            {new Date(anomalyAlert.timestamp).toLocaleTimeString()}
           </Typography>
         </Box>
       )}
 
       {/* Test Violence Detection button */}
-      <Tooltip title="Test Violence Detection">
-        <IconButton
+      <Box sx={{
+        position: 'absolute',
+        bottom: '20px',
+        right: '20px',
+        zIndex: 100
+      }}>
+        <Button
+          variant="contained"
+          color="error"
           onClick={testViolenceDetection}
+          startIcon={<AlertIcon />}
           sx={{
-            backgroundColor: 'rgba(255,0,0,0.5)',
+            backgroundColor: 'rgba(255,0,0,0.7)',
             color: 'white',
-            '&:hover': { backgroundColor: 'rgba(255,0,0,0.7)' },
-            margin: 1
+            '&:hover': { backgroundColor: 'rgba(255,0,0,0.9)' }
           }}
         >
-          <AlertIcon />
-        </IconButton>
-      </Tooltip>
+          Test Violence Detection
+        </Button>
+      </Box>
     </Box>
   );
 };

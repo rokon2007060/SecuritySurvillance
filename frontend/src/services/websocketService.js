@@ -23,7 +23,7 @@ class WebSocketService {
     this.isConnecting = true;
     console.log('Creating new WebSocket connection');
     
-    this.socket = new WebSocket('ws://localhost:5000/ws/video-feed');
+    this.socket = new WebSocket(`ws://${window.location.hostname}:5000/ws/video-feed`);
     
     this.socket.onopen = () => {
       console.log('WebSocket connection established');
