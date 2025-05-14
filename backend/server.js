@@ -18,7 +18,8 @@ expressWs(app);
 
 // Middleware
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '50mb' }));
+app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
 // MongoDB Connection
 mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/anomaly-detection')
@@ -36,10 +37,22 @@ app.ws('/ws/video-feed', (ws, req) => {
   
   // Keep track of frames for this connection
   let frameCount = 0;
+  let cameraInfo = null;
   
   ws.on('message', async (data) => {
     try {
       const message = JSON.parse(data);
+      
+      // Store camera info when received
+      if (message.type === 'camera_info') {
+        cameraInfo = {
+          id: message.cameraId,
+          name: message.cameraName,
+          location: message.cameraLocation
+        };
+        console.log('Received camera info:', cameraInfo);
+        return;
+      }
       
       if (message.type === 'frame') {
         // Only process every 8th frame to reduce load
@@ -47,46 +60,57 @@ app.ws('/ws/video-feed', (ws, req) => {
         if (frameCount % 8 !== 0) return;
         
         try {
-          console.log('Processing video frame');
+          console.log('Processing video frame #', frameCount);
           
           // Send frame to ML service
           console.log('Sending frame to ML service');
           const result = await mlService.detectAnomaly(message.frame);
-          console.log('ML service response:', result);
           
           // If anomaly detected, create record and notify
           if (result.is_anomaly) {
-            console.log(`VIOLENCE DETECTED! Type: ${result.type}, Confidence: ${result.confidence}`);
+            console.log(`ANOMALY DETECTED! Type: ${result.type}, Confidence: ${result.confidence}, Severity: ${result.severity_level}`);
             
             try {
-              // Create anomaly record
+              // Create anomaly record with enhanced data
               const anomaly = new Anomaly({
-                cameraId: message.cameraId || "unknown",
+                cameraId: (cameraInfo && cameraInfo.id) || message.cameraId || "unknown",
                 type: result.type || 'violence',
+                eventType: result.event_type || 'violence',
                 confidence: result.confidence,
+                severityLevel: result.severity_level || 'medium',
+                boundingBox: result.bounding_box || null,
                 frameData: message.frame,
-                location: message.cameraLocation || 'Unknown',
-                status: 'new'
+                location: (cameraInfo && cameraInfo.location) || message.cameraLocation || 'Unknown',
+                cameraName: (cameraInfo && cameraInfo.name) || message.cameraName || 'Unknown Camera',
+                status: 'new',
+                reviewed: false,
+                timestamp: new Date()
               });
               
               await anomaly.save();
               console.log('Anomaly saved with ID:', anomaly._id);
               
-              // Send notification
+              // Send notification based on severity
               try {
-                await NotificationService.sendAnomalyAlert(anomaly);
+                // Only send notification for medium and high severity
+                if (result.severity_level === 'high' || result.severity_level === 'medium') {
+                  await NotificationService.sendAnomalyAlert(anomaly);
+                }
               } catch (notificationError) {
                 console.error('Error sending notification:', notificationError);
               }
               
-              // Send result back to client
+              // Send result back to client with bounding box for zooming
               ws.send(JSON.stringify({
                 type: 'anomaly_detected',
                 data: {
                   id: anomaly._id.toString(),
                   confidence: result.confidence,
                   type: result.type,
-                  timestamp: new Date().toISOString()
+                  eventType: result.event_type,
+                  severityLevel: result.severity_level,
+                  boundingBox: result.bounding_box,
+                  timestamp: anomaly.timestamp.toISOString()
                 }
               }));
             } catch (dbError) {
@@ -98,6 +122,9 @@ app.ws('/ws/video-feed', (ws, req) => {
                 data: {
                   confidence: result.confidence,
                   type: result.type,
+                  eventType: result.event_type,
+                  severityLevel: result.severity_level,
+                  boundingBox: result.bounding_box,
                   timestamp: new Date().toISOString()
                 }
               }));
