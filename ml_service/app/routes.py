@@ -4,13 +4,19 @@ import cv2
 import numpy as np
 import base64
 import os
+import logging
+
+# Configure logging
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+logger = logging.getLogger('ML_Service')
 
 main = Blueprint('main', __name__)
 detector = ViolenceDetector()
 
 @main.route('/health', methods=['GET'])
 def health_check():
-    return jsonify({"status": "healthy"})
+    logger.info("Health check endpoint called")
+    return jsonify({"status": "healthy", "model_info": "MoViNet A2"})
 
 @main.route('/detect', methods=['POST'])
 def detect_anomaly():
@@ -20,10 +26,10 @@ def detect_anomaly():
         frame_data = data.get('frame')
         
         if not frame_data:
-            print("Error: No frame data provided")
+            logger.error("No frame data provided")
             return jsonify({"error": "No frame data provided"}), 400
             
-        print("Received frame for processing")
+        logger.info("Received frame for processing")
             
         try:
             # Decode base64 frame
@@ -32,25 +38,29 @@ def detect_anomaly():
             frame = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
             
             if frame is None:
-                print("Error: Invalid image data")
+                logger.error("Invalid image data")
                 return jsonify({"error": "Invalid image data"}), 400
                 
-            # Detect violence
-            is_violence, score, violence_type = detector.detect_violence(frame)
+            # Detect violence with improved detector
+            is_violence, score, violence_type, bounding_box, severity = detector.detect_violence(frame)
             
-            print(f"Detection result: is_violence={is_violence}, score={score}, type={violence_type}")
+            logger.info(f"Detection result: is_violence={is_violence}, score={score}, type={violence_type}, severity={severity}")
             
+            # Return expanded response with bounding box and severity
             return jsonify({
                 "is_anomaly": bool(is_violence),
                 "confidence": float(score),
-                "type": violence_type
+                "type": violence_type,
+                "bounding_box": bounding_box,
+                "severity_level": severity,
+                "event_type": "violence" if is_violence else "normal"
             })
         except Exception as e:
-            print(f"Error processing frame: {str(e)}")
+            logger.error(f"Error processing frame: {str(e)}")
             return jsonify({"error": f"Error processing frame: {str(e)}"}), 500
             
     except Exception as e:
-        print(f"Error in detect_anomaly route: {str(e)}")
+        logger.error(f"Error in detect_anomaly route: {str(e)}")
         return jsonify({"error": str(e)}), 500
 
 @main.route('/test-video', methods=['GET'])
@@ -60,10 +70,10 @@ def test_video():
         video_path = os.path.join('resources', 'violence.mp4')
         
         if not os.path.exists(video_path):
-            print(f"Error: Test video not found at {video_path}")
+            logger.error(f"Test video not found at {video_path}")
             return jsonify({"error": f"Test video not found at {video_path}"}), 404
             
-        print(f"Processing test video from {video_path}")
+        logger.info(f"Processing test video from {video_path}")
         
         # Check if this is a deterministic test
         use_deterministic = request.args.get('deterministic', 'false').lower() == 'true'
@@ -77,11 +87,17 @@ def test_video():
                 # Violence occurs in the middle of the video (frames 32-56)
                 is_violence = 32 <= i <= 56
                 
+                # Create bounding box for test - center of frame
+                bounding_box = [100, 100, 300, 300] if is_violence else None
+                
                 results.append({
                     "frame": i,
                     "is_anomaly": is_violence,
                     "confidence": 0.85 if is_violence else 0.0,
-                    "type": "fighting" if is_violence else "unknown"
+                    "type": "fighting" if is_violence else "unknown",
+                    "bounding_box": bounding_box,
+                    "severity_level": "high" if is_violence else "low",
+                    "event_type": "violence" if is_violence else "normal"
                 })
                 
             return jsonify({
@@ -94,7 +110,7 @@ def test_video():
         # Regular processing with the video file
         cap = cv2.VideoCapture(video_path)
         if not cap.isOpened():
-            print("Error: Could not open test video")
+            logger.error("Could not open test video")
             return jsonify({"error": "Could not open test video"}), 500
             
         frame_count = 0
@@ -108,12 +124,15 @@ def test_video():
                 
             # Process every 8th frame
             if frame_count % 8 == 0:
-                is_violence, score, violence_type = detector.detect_violence(frame)
+                is_violence, score, violence_type, bounding_box, severity = detector.detect_violence(frame)
                 results.append({
                     "frame": frame_count,
                     "is_anomaly": bool(is_violence),
                     "confidence": float(score),
-                    "type": violence_type
+                    "type": violence_type,
+                    "bounding_box": bounding_box,
+                    "severity_level": severity,
+                    "event_type": "violence" if is_violence else "normal"
                 })
                 
                 # If we detect violence with high confidence, stop processing
@@ -133,5 +152,5 @@ def test_video():
         })
         
     except Exception as e:
-        print(f"Error in test video: {str(e)}")
+        logger.error(f"Error in test video: {str(e)}")
         return jsonify({"error": str(e)}), 500

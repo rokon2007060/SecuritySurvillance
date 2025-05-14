@@ -1,0 +1,63 @@
+version: '3'
+
+services:
+  # ML service
+  ml_service:
+    build:
+      context: ./ml_service
+      dockerfile: Dockerfile
+    container_name: anomaly-ml-service
+    ports:
+      - "5001:5001"
+    volumes:
+      - ./ml_service:/app
+      - ./ml_service/models:/app/models
+      - ./ml_service/resources:/app/resources
+    restart: unless-stopped
+    environment:
+      - TF_CPP_MIN_LOG_LEVEL=2
+      - PYTHONUNBUFFERED=1
+    networks:
+      - anomaly-network
+
+  # Backend service
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: anomaly-backend
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+    depends_on:
+      - mongodb
+      - ml_service
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - MONGODB_URI=mongodb://mongodb:27017/anomaly-detection
+      - ML_SERVICE_URL=http://ml_service:5001
+      - PORT=5000
+    networks:
+      - anomaly-network
+
+  # MongoDB service
+  mongodb:
+    image: mongo:latest
+    container_name: anomaly-mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    restart: unless-stopped
+    networks:
+      - anomaly-network
+
+networks:
+  anomaly-network:
+    driver: bridge
+
+volumes:
+  mongodb_data: 
