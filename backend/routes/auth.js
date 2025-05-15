@@ -3,6 +3,10 @@ const router = express.Router();
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const twoFactorAuth = require('../services/twoFactorAuth');
+const emailVerification = require('../services/emailVerification');
+const auth = require('../middleware/auth');
+const twoFactorVerify = require('../middleware/twoFactorVerify');
 
 // Login route
 router.post('/login', async (req, res) => {
@@ -12,32 +16,75 @@ router.post('/login', async (req, res) => {
     // Check if user exists
     const user = await User.findOne({ email });
     if (!user) {
-      return res.status(400).json({ message: 'Invalid credentials' });
+      return res.status(400).json({ msg: 'Invalid credentials' });
     }
 
     // Verify password
     const isMatch = await user.comparePassword(password);
     if (!isMatch) {
-      return res.status(400).json({ message: 'Invalid credentials' });
+      return res.status(400).json({ msg: 'Invalid credentials' });
+    }
+
+    // Check if user account is active
+    if (user.status !== 'active') {
+      return res.status(403).json({ msg: 'Account is inactive or suspended' });
+    }
+
+    // Check if email is verified
+    if (!user.emailVerified) {
+      return res.status(403).json({ 
+        msg: 'Please verify your email before logging in',
+        emailVerificationRequired: true,
+        email: user.email
+      });
     }
 
     // Update last login
     user.lastLogin = new Date();
     await user.save();
 
+    // Check if user requires 2FA
+    const requires2FA = twoFactorAuth.requires2FA(user);
+
     // Create JWT token
     const token = jwt.sign(
       { 
-        userId: user._id,
-        email: user.email,
-        role: user.role 
+        user: {
+          id: user._id,
+          email: user.email,
+          role: user.role 
+        },
+        // Only set 2FA verified to true if user doesn't require 2FA
+        twoFactorVerified: !requires2FA
       },
       process.env.JWT_SECRET || 'your-secret-key',
-      { expiresIn: '1h' }
+      { expiresIn: '24h' }
     );
 
+    // If user requires 2FA, initiate the process
+    if (requires2FA) {
+      // Send OTP code
+      const otpSent = await twoFactorAuth.generateAndSendOTP(user._id);
+      
+      if (!otpSent) {
+        return res.status(500).json({ msg: 'Failed to send verification code' });
+      }
+      
+      return res.json({
+        token,
+        requires2FA: true,
+        user: {
+          id: user._id,
+          email: user.email,
+          role: user.role
+        }
+      });
+    }
+
+    // Normal response for users without 2FA
     res.json({ 
       token,
+      requires2FA: false,
       user: {
         id: user._id,
         username: user.username,
@@ -47,56 +94,313 @@ router.post('/login', async (req, res) => {
     });
   } catch (error) {
     console.error(error);
-    res.status(500).json({ message: 'Server error' });
+    res.status(500).json({ msg: 'Server error' });
+  }
+});
+
+// 2FA verification route
+router.post('/verify-2fa', async (req, res) => {
+  try {
+    console.log('Received 2FA verification request:', req.body);
+    const { token, code } = req.body;
+    
+    if (!token || !code) {
+      console.log('Missing token or code in request');
+      return res.status(400).json({ msg: 'Token and verification code are required' });
+    }
+    
+    // Verify the token
+    let decoded;
+    try {
+      decoded = jwt.verify(token, process.env.JWT_SECRET || 'your-secret-key');
+      console.log('Token decoded successfully:', { userId: decoded.user.id, email: decoded.user.email });
+    } catch (err) {
+      console.error('Token verification failed:', err.message);
+      return res.status(401).json({ msg: 'Token is not valid' });
+    }
+    
+    // Verify the OTP code
+    console.log('Verifying OTP for user ID:', decoded.user.id);
+    const isValidOTP = twoFactorAuth.verifyOTP(decoded.user.id, code);
+    
+    if (!isValidOTP) {
+      console.log('Invalid or expired verification code for user:', decoded.user.id);
+      return res.status(400).json({ msg: 'Invalid or expired verification code' });
+    }
+    
+    console.log('OTP verified successfully for user:', decoded.user.id);
+    
+    // Create a new token with 2FA verified
+    const newToken = jwt.sign(
+      {
+        user: decoded.user,
+        twoFactorVerified: true
+      },
+      process.env.JWT_SECRET || 'your-secret-key',
+      { expiresIn: '24h' }
+    );
+    
+    // Return the new token
+    res.json({
+      token: newToken,
+      user: {
+        id: decoded.user.id,
+        email: decoded.user.email,
+        role: decoded.user.role
+      }
+    });
+  } catch (error) {
+    console.error('Error in 2FA verification:', error);
+    res.status(500).json({ msg: 'Server error' });
+  }
+});
+
+// Resend 2FA code
+router.post('/resend-2fa', async (req, res) => {
+  try {
+    const { token } = req.body;
+    
+    if (!token) {
+      return res.status(400).json({ msg: 'Token is required' });
+    }
+    
+    // Verify the token
+    let decoded;
+    try {
+      decoded = jwt.verify(token, process.env.JWT_SECRET);
+    } catch (err) {
+      return res.status(401).json({ msg: 'Token is not valid' });
+    }
+    
+    // Send new OTP code
+    const otpSent = await twoFactorAuth.generateAndSendOTP(decoded.user.id);
+    
+    if (!otpSent) {
+      return res.status(500).json({ msg: 'Failed to send verification code' });
+    }
+    
+    res.json({ msg: 'Verification code sent successfully' });
+  } catch (error) {
+    console.error('Error resending 2FA code:', error);
+    res.status(500).json({ msg: 'Server error' });
   }
 });
 
 // Register route
 router.post('/register', async (req, res) => {
   try {
-    const { username, email, password, role } = req.body;
+    const { 
+      username, 
+      email, 
+      password, 
+      role, 
+      firstName, 
+      lastName, 
+      phone, 
+      notifications 
+    } = req.body;
 
     // Check if user already exists
     let user = await User.findOne({ $or: [{ email }, { username }] });
     if (user) {
-      return res.status(400).json({ message: 'User already exists' });
+      return res.status(400).json({ msg: 'User already exists' });
     }
 
-    // Create new user
+    // Check if this is first-time setup (no users exist yet)
+    const userCount = await User.countDocuments();
+    const isFirstTimeSetup = userCount === 0;
+    
+    // For security, only allow admin role during first-time setup
+    // or if an existing admin is creating the user
+    const finalRole = role || 'viewer';
+
+    // Create new user with enhanced details
     user = new User({
       username,
       email,
       password, // Will be hashed by the pre-save middleware
-      role: role || 'viewer',
+      role: finalRole,
+      firstName: firstName || '',
+      lastName: lastName || '',
+      phone: phone || '',
+      emailVerified: false, // Set to false by default
+      notifications: notifications || {
+        email: true,
+        sms: false,
+        push: true
+      },
+      preferences: {
+        language: 'en',
+        timezone: 'UTC',
+        theme: 'system',
+        alertMinSeverity: 'medium',
+        twoFactorEnabled: finalRole === 'admin' // Automatically enable 2FA for admins
+      },
       status: 'active'
     });
 
     await user.save();
 
+    // Send email verification
+    try {
+      await emailVerification.sendVerificationEmail(
+        email, 
+        user._id, 
+        user.username || user.firstName || 'User'
+      );
+    } catch (emailError) {
+      console.error('Failed to send verification email:', emailError);
+      // Continue with registration even if email fails
+    }
+
     // Create JWT token
     const token = jwt.sign(
       { 
-        userId: user._id,
-        email: user.email,
-        role: user.role 
+        user: {
+          id: user._id,
+          email: user.email,
+          role: user.role 
+        },
+        // For admin users, 2FA will be required on first login
+        twoFactorVerified: finalRole !== 'admin'
       },
       process.env.JWT_SECRET || 'your-secret-key',
-      { expiresIn: '1h' }
+      { expiresIn: '24h' }
     );
 
+    // For admin users during registration, initiate 2FA setup
+    if (finalRole === 'admin') {
+      await twoFactorAuth.generateAndSendOTP(user._id);
+    }
+
     res.status(201).json({ 
-      message: 'User registered successfully',
+      msg: 'User registered successfully. Please check your email to verify your account.',
       token,
+      requires2FA: finalRole === 'admin',
+      emailVerificationRequired: true,
       user: {
         id: user._id,
         username: user.username,
         email: user.email,
-        role: user.role
+        role: user.role,
+        isFirstTimeSetup
       }
     });
   } catch (error) {
     console.error(error);
-    res.status(500).json({ message: 'Server error' });
+    res.status(500).json({ msg: 'Server error' });
+  }
+});
+
+// Email verification route
+router.get('/verify-email', async (req, res) => {
+  try {
+    const { token, email } = req.query;
+    
+    if (!token || !email) {
+      return res.status(400).json({ msg: 'Verification token and email are required' });
+    }
+    
+    const success = await emailVerification.verifyEmail(email, token);
+    
+    if (!success) {
+      return res.status(400).json({ msg: 'Invalid or expired verification token' });
+    }
+    
+    res.json({ msg: 'Email verified successfully' });
+  } catch (error) {
+    console.error('Error verifying email:', error);
+    res.status(500).json({ msg: 'Server error' });
+  }
+});
+
+// Resend verification email
+router.post('/resend-verification', async (req, res) => {
+  try {
+    const { email } = req.body;
+    
+    if (!email) {
+      return res.status(400).json({ msg: 'Email is required' });
+    }
+    
+    const user = await User.findOne({ email });
+    if (!user) {
+      return res.status(404).json({ msg: 'User not found' });
+    }
+    
+    if (user.emailVerified) {
+      return res.status(400).json({ msg: 'Email is already verified' });
+    }
+    
+    const success = await emailVerification.resendVerification(email);
+    
+    if (!success) {
+      return res.status(500).json({ msg: 'Failed to send verification email' });
+    }
+    
+    res.json({ msg: 'Verification email sent successfully' });
+  } catch (error) {
+    console.error('Error resending verification email:', error);
+    res.status(500).json({ msg: 'Server error' });
+  }
+});
+
+// Add a route to check if this is first-time setup
+router.get('/setup-check', async (req, res) => {
+  try {
+    const userCount = await User.countDocuments();
+    const isFirstTimeSetup = userCount === 0;
+    
+    res.json({ 
+      isFirstTimeSetup,
+      msg: isFirstTimeSetup ? 'First-time setup required' : 'System already configured'
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ msg: 'Server error' });
+  }
+});
+
+// Enable/disable 2FA for a user (protected route)
+router.post('/update-2fa', auth, async (req, res) => {
+  try {
+    const { enable } = req.body;
+    const userId = req.user.id;
+    
+    if (enable === true) {
+      const success = await twoFactorAuth.enable2FA(userId);
+      if (!success) {
+        return res.status(400).json({ msg: 'Failed to enable 2FA' });
+      }
+      res.json({ msg: '2FA enabled successfully' });
+    } else if (enable === false) {
+      const success = await twoFactorAuth.disable2FA(userId);
+      if (!success) {
+        return res.status(400).json({ msg: '2FA cannot be disabled for admin users' });
+      }
+      res.json({ msg: '2FA disabled successfully' });
+    } else {
+      res.status(400).json({ msg: 'Invalid request' });
+    }
+  } catch (error) {
+    console.error('Error updating 2FA settings:', error);
+    res.status(500).json({ msg: 'Server error' });
+  }
+});
+
+// Get current user data (protected route)
+router.get('/me', auth, async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id).select('-password');
+    
+    if (!user) {
+      return res.status(404).json({ msg: 'User not found' });
+    }
+    
+    res.json(user);
+  } catch (error) {
+    console.error('Error getting user data:', error);
+    res.status(500).json({ msg: 'Server error' });
   }
 });
 

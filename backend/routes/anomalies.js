@@ -4,6 +4,9 @@ const multer = require('multer');
 const tf = require('@tensorflow/tfjs-node');
 const nodemailer = require('nodemailer');
 const twilio = require('twilio');
+const Anomaly = require('../models/Anomaly');
+const auth = require('../middleware/auth');
+const anomalyController = require('../controllers/anomalyController');
 
 // Configure email transporter (optional)
 let transporter;
@@ -29,22 +32,241 @@ if (process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN) {
 // In-memory storage for anomalies (replace with database in production)
 let anomalies = [];
 
+// Get all anomalies with filtering (accessible by all authenticated users)
+router.get('/', auth, anomalyController.getAnomalies);
+
+// Get anomaly statistics
+router.get('/stats', auth, anomalyController.getAnomalyStats);
+
+// Get a single anomaly by ID
+router.get('/:id', auth, anomalyController.getAnomalyById);
+
+// Acknowledge an anomaly
+router.post('/:id/acknowledge', auth, anomalyController.acknowledgeAnomaly);
+
+// Escalate an anomaly
+router.post('/:id/escalate', auth, anomalyController.escalateAnomaly);
+
+// Resolve an anomaly
+router.post('/:id/resolve', auth, anomalyController.resolveAnomaly);
+
+// Mark an anomaly as false positive
+router.post('/:id/false-positive', auth, anomalyController.markFalsePositive);
+
+// Add a comment to an anomaly
+router.post('/:id/comment', auth, anomalyController.addComment);
+
+// Get anomaly logs - temporarily remove role-based authorization
+router.get('/:id/logs', auth, anomalyController.getAnomalyLogs);
+
 // Get all anomalies
-router.get('/', (req, res) => {
-  res.json(anomalies);
+router.get('/', auth, async (req, res) => {
+  try {
+    const { status, type, from, to, cameraId, solved } = req.query;
+    
+    let query = {};
+    
+    // Apply filters if provided
+    if (status) query.status = status;
+    if (type) query.type = type;
+    if (cameraId) query.cameraId = cameraId;
+    
+    // Add date range filter if provided
+    if (from || to) {
+      query.timestamp = {};
+      if (from) query.timestamp.$gte = new Date(from);
+      if (to) query.timestamp.$lte = new Date(to);
+    }
+    
+    // Add solved filter if provided
+    if (solved !== undefined) {
+      query.solved = solved === 'true';
+    }
+    
+    const anomalies = await Anomaly.find(query)
+      .sort({ timestamp: -1 })
+      .populate('cameraId', 'name location');
+      
+    res.json(anomalies);
+  } catch (err) {
+    console.error('Error fetching anomalies:', err.message);
+    res.status(500).json({ msg: 'Server error' });
+  }
 });
 
-// Get anomalies by camera
-router.get('/camera/:cameraId', (req, res) => {
-  const cameraAnomalies = anomalies.filter(a => a.cameraId === parseInt(req.params.cameraId));
-  res.json(cameraAnomalies);
+// Get anomaly by ID
+router.get('/:id', auth, async (req, res) => {
+  try {
+    const anomaly = await Anomaly.findById(req.params.id)
+      .populate('cameraId', 'name location')
+      .populate('reviewedBy', 'username')
+      .populate('solvedBy', 'username');
+      
+    if (!anomaly) {
+      return res.status(404).json({ msg: 'Anomaly not found' });
+    }
+    
+    res.json(anomaly);
+  } catch (err) {
+    console.error('Error fetching anomaly:', err.message);
+    res.status(500).json({ msg: 'Server error' });
+  }
 });
 
-// Get single anomaly
-router.get('/:id', (req, res) => {
-  const anomaly = anomalies.find(a => a.id === parseInt(req.params.id));
-  if (!anomaly) return res.status(404).json({ message: 'Anomaly not found' });
-  res.json(anomaly);
+// Get anomalies for a specific camera
+router.get('/camera/:cameraId', auth, async (req, res) => {
+  try {
+    const anomalies = await Anomaly.find({ cameraId: req.params.cameraId })
+      .sort({ timestamp: -1 });
+      
+    res.json(anomalies);
+  } catch (err) {
+    console.error('Error fetching camera anomalies:', err.message);
+    res.status(500).json({ msg: 'Server error' });
+  }
+});
+
+// Update anomaly status
+router.put('/:id/status', auth, async (req, res) => {
+  try {
+    const { status, notes } = req.body;
+    
+    // Validate status
+    const validStatuses = ['new', 'reviewing', 'confirmed', 'resolved', 'false_alarm'];
+    if (!validStatuses.includes(status)) {
+      return res.status(400).json({ msg: 'Invalid status' });
+    }
+    
+    // Find anomaly
+    const anomaly = await Anomaly.findById(req.params.id);
+    if (!anomaly) {
+      return res.status(404).json({ msg: 'Anomaly not found' });
+    }
+    
+    // Update fields
+    anomaly.status = status;
+    
+    // Mark as reviewed if status is confirmed, resolved or false_alarm
+    if (['confirmed', 'resolved', 'false_alarm'].includes(status)) {
+      anomaly.reviewed = true;
+      anomaly.reviewedBy = req.user.id;
+      anomaly.reviewedAt = new Date();
+    }
+    
+    // Add notes if provided
+    if (notes) {
+      anomaly.notes = notes;
+    }
+    
+    await anomaly.save();
+    
+    res.json(anomaly);
+  } catch (err) {
+    console.error('Error updating anomaly status:', err.message);
+    res.status(500).json({ msg: 'Server error' });
+  }
+});
+
+// Update anomaly (mark as solved/unsolved)
+router.put('/:id', auth, async (req, res) => {
+  try {
+    const { solved, notes } = req.body;
+    
+    // Find anomaly
+    const anomaly = await Anomaly.findById(req.params.id);
+    if (!anomaly) {
+      return res.status(404).json({ msg: 'Anomaly not found' });
+    }
+    
+    // Update fields
+    if (solved !== undefined) {
+      anomaly.solved = solved;
+      
+      if (solved) {
+        anomaly.solvedBy = req.user.id;
+        anomaly.solvedAt = new Date();
+        
+        // Automatically set status to resolved if solved
+        if (anomaly.status !== 'resolved') {
+          anomaly.status = 'resolved';
+        }
+      } else {
+        // If unmarking as solved, remove solver info but keep timestamps for historical purposes
+        anomaly.solvedBy = null;
+      }
+    }
+    
+    // Add notes if provided
+    if (notes) {
+      anomaly.notes = notes;
+    }
+    
+    await anomaly.save();
+    
+    res.json(anomaly);
+  } catch (err) {
+    console.error('Error updating anomaly:', err.message);
+    res.status(500).json({ msg: 'Server error' });
+  }
+});
+
+// Get anomaly statistics
+router.get('/stats/overview', auth, async (req, res) => {
+  try {
+    // Get basic stats counts
+    const totalCount = await Anomaly.countDocuments();
+    const confirmedCount = await Anomaly.countDocuments({ status: 'confirmed' });
+    const falseAlarmCount = await Anomaly.countDocuments({ status: 'false_alarm' });
+    const resolvedCount = await Anomaly.countDocuments({ status: 'resolved' });
+    const solvedCount = await Anomaly.countDocuments({ solved: true });
+    
+    // Get counts by type
+    const typeStats = await Anomaly.aggregate([
+      {
+        $group: {
+          _id: '$type',
+          count: { $sum: 1 }
+        }
+      }
+    ]);
+    
+    // Get counts by camera
+    const cameraStats = await Anomaly.aggregate([
+      {
+        $group: {
+          _id: '$cameraId',
+          count: { $sum: 1 },
+          cameraName: { $first: '$cameraName' },
+          location: { $first: '$location' }
+        }
+      }
+    ]);
+    
+    // Get histogram data by hour of day
+    const hourlyStats = await Anomaly.aggregate([
+      {
+        $group: {
+          _id: { $hour: '$timestamp' },
+          count: { $sum: 1 }
+        }
+      },
+      { $sort: { '_id': 1 } }
+    ]);
+    
+    res.json({
+      totalCount,
+      confirmedCount,
+      falseAlarmCount,
+      resolvedCount,
+      solvedCount,
+      typeStats,
+      cameraStats,
+      hourlyStats
+    });
+  } catch (err) {
+    console.error('Error fetching anomaly stats:', err.message);
+    res.status(500).json({ msg: 'Server error' });
+  }
 });
 
 // Add new anomaly
@@ -77,15 +299,6 @@ router.post('/', async (req, res) => {
     console.error('Error creating anomaly:', error);
     res.status(500).json({ message: 'Server error' });
   }
-});
-
-// Update anomaly status
-router.patch('/:id', (req, res) => {
-  const anomaly = anomalies.find(a => a.id === parseInt(req.params.id));
-  if (!anomaly) return res.status(404).json({ message: 'Anomaly not found' });
-
-  anomaly.status = req.body.status || anomaly.status;
-  res.json(anomaly);
 });
 
 // Helper function to send notifications

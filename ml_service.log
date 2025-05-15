@@ -1,0 +1,17 @@
+[2025-05-15 01:25:09 +0600] [42792] [INFO] Starting gunicorn 23.0.0
+[2025-05-15 01:25:09 +0600] [42792] [ERROR] Connection in use: ('0.0.0.0', 5001)
+[2025-05-15 01:25:09 +0600] [42792] [ERROR] connection to ('0.0.0.0', 5001) failed: [Errno 98] Address already in use
+[2025-05-15 01:25:10 +0600] [42792] [INFO] Listening at: http://0.0.0.0:5001 (42792)
+[2025-05-15 01:25:10 +0600] [42792] [INFO] Using worker: sync
+[2025-05-15 01:25:10 +0600] [42834] [INFO] Booting worker with pid: 42834
+[2025-05-15 01:25:10 +0600] [42792] [INFO] Handling signal: winch
+2025-05-15 01:25:10,777 - ML_Service - INFO - Starting ML service with model path: /home/rokon/System_project/SecuritySurvillance/ml_service/models
+2025-05-15 01:25:11.807535: I tensorflow/core/util/port.cc:113] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+2025-05-15 01:25:11.893857: I tensorflow/core/platform/cpu_feature_guard.cc:182] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.
+To enable the following instructions: AVX2 AVX512F AVX512_VNNI FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.
+2025-05-15 01:25:16,796 - ViolenceDetector - INFO - Loading MoViNet A2 model from TF Hub...
+2025-05-15 01:25:16,796 - absl - INFO - Using /tmp/tfhub_modules to cache modules.
+2025-05-15 01:25:40,609 - absl - INFO - Fingerprint not found. Saved model loading will continue.
+2025-05-15 01:25:40,619 - absl - INFO - path_and_singleprint metric could not be logged. Saved model loading will continue.
+2025-05-15 01:25:40,620 - ViolenceDetector - INFO - Successfully loaded MoViNet model from https://tfhub.dev/tensorflow/movinet/a2/base/kinetics-600/classification/3
+2025-05-15 01:25:40,620 - ViolenceDetector - INFO - Violence detector initialized successfully

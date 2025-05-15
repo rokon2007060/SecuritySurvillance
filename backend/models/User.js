@@ -23,7 +23,7 @@ const userSchema = new mongoose.Schema({
   },
   role: {
     type: String,
-    enum: ['admin', 'operator', 'viewer'],
+    enum: ['admin', 'security_officer', 'gatekeeper', 'operator', 'viewer'],
     default: 'viewer'
   },
   firstName: {
@@ -37,6 +37,10 @@ const userSchema = new mongoose.Schema({
   phone: {
     type: String,
     trim: true
+  },
+  emailVerified: {
+    type: Boolean,
+    default: false
   },
   notifications: {
     email: {
@@ -65,8 +69,75 @@ const userSchema = new mongoose.Schema({
       type: String,
       enum: ['light', 'dark', 'system'],
       default: 'system'
+    },
+    alertMinSeverity: {
+      type: String,
+      enum: ['low', 'medium', 'high'],
+      default: 'medium'
+    },
+    twoFactorEnabled: {
+      type: Boolean,
+      default: false
+    },
+    notificationDelay: {
+      type: Number, // Seconds to wait before sending notifications (useful for reducing false positives)
+      default: 0
     }
   },
+  cameraAssignments: [{
+    camera: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Camera'
+    },
+    accessLevel: {
+      type: String,
+      enum: ['view', 'manage', 'admin'],
+      default: 'view'
+    },
+    // Zone-specific assignments
+    zones: [{
+      type: mongoose.Schema.Types.ObjectId
+    }]
+  }],
+  // For Security Officers and Gatekeepers - which areas they're responsible for
+  responsibleAreas: [{
+    name: String,
+    description: String,
+    cameras: [{
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Camera'
+    }]
+  }],
+  // For escalation chain
+  escalationLevel: {
+    type: Number,
+    default: 1,
+    min: 1,
+    max: 3
+  },
+  // Security officers and gatekeepers can be assigned to shifts
+  shifts: [{
+    day: Number, // 0-6 for Sunday-Saturday
+    startTime: String, // HH:MM format
+    endTime: String    // HH:MM format
+  }],
+  // For two-factor authentication
+  twoFactor: {
+    enabled: {
+      type: Boolean,
+      default: false
+    },
+    secret: String,
+    backupCodes: [String]
+  },
+  // Recent login activity for security monitoring
+  loginHistory: [{
+    timestamp: Date,
+    ip: String,
+    device: String,
+    location: String,
+    successful: Boolean
+  }],
   lastLogin: {
     type: Date
   },
@@ -110,17 +181,136 @@ userSchema.methods.comparePassword = async function(candidatePassword) {
 };
 
 // Indexes for faster queries
-userSchema.index({ username: 1 });
-userSchema.index({ email: 1 });
 userSchema.index({ role: 1 });
 userSchema.index({ status: 1 });
+userSchema.index({ 'cameraAssignments.camera': 1 });
+userSchema.index({ 'responsibleAreas.cameras': 1 });
+
+// Method to check if user has specific permission
+userSchema.methods.hasPermission = function(permission) {
+  const adminPermissions = [
+    'manage_users', 'manage_cameras', 'manage_zones', 
+    'manage_alerts', 'manage_settings', 'view_all_cameras',
+    'view_analytics', 'acknowledge_alerts', 'export_data',
+    'manage_ptz', 'trigger_emergency'
+  ];
+  
+  const securityOfficerPermissions = [
+    'view_assigned_cameras', 'acknowledge_alerts', 
+    'view_limited_analytics', 'manage_assigned_zones',
+    'control_assigned_ptz'
+  ];
+  
+  const gatekeeperPermissions = [
+    'view_gate_cameras', 'acknowledge_gate_alerts',
+    'control_gate_ptz'
+  ];
+  
+  const operatorPermissions = [
+    'view_assigned_cameras', 'acknowledge_alerts'
+  ];
+  
+  const viewerPermissions = [
+    'view_assigned_cameras'
+  ];
+  
+  if (this.role === 'admin' && adminPermissions.includes(permission)) {
+    return true;
+  }
+  
+  if (this.role === 'security_officer' && securityOfficerPermissions.includes(permission)) {
+    return true;
+  }
+  
+  if (this.role === 'gatekeeper' && gatekeeperPermissions.includes(permission)) {
+    return true;
+  }
+  
+  if (this.role === 'operator' && operatorPermissions.includes(permission)) {
+    return true;
+  }
+  
+  if (this.role === 'viewer' && viewerPermissions.includes(permission)) {
+    return true;
+  }
+  
+  return false;
+};
+
+// Method to get assigned cameras
+userSchema.methods.getAssignedCameras = async function() {
+  // Admin can access all cameras
+  if (this.role === 'admin') {
+    const Camera = mongoose.model('Camera');
+    return Camera.find({ status: 'active' });
+  }
+  
+  // For other roles, get specifically assigned cameras
+  if (!this.cameraAssignments || this.cameraAssignments.length === 0) {
+    // Check responsible areas if no direct camera assignments
+    if (this.responsibleAreas && this.responsibleAreas.length > 0) {
+      const cameraIds = new Set();
+      
+      this.responsibleAreas.forEach(area => {
+        if (area.cameras && area.cameras.length > 0) {
+          area.cameras.forEach(cameraId => cameraIds.add(cameraId.toString()));
+        }
+      });
+      
+      if (cameraIds.size > 0) {
+        const Camera = mongoose.model('Camera');
+        return Camera.find({ 
+          _id: { $in: Array.from(cameraIds) },
+          status: 'active'
+        });
+      }
+    }
+    
+    return [];
+  }
+  
+  const cameraIds = this.cameraAssignments.map(ca => ca.camera);
+  const Camera = mongoose.model('Camera');
+  return Camera.find({ 
+    _id: { $in: cameraIds },
+    status: 'active' 
+  });
+};
 
 // Method to get user's assigned anomalies
 userSchema.methods.getAssignedAnomalies = async function() {
   const Anomaly = mongoose.model('Anomaly');
-  return Anomaly.find({ assignedTo: this._id, status: { $ne: 'resolved' } })
-    .sort({ 'metadata.timestamp': -1 })
+  
+  // If user is admin, get all unresolved anomalies
+  if (this.role === 'admin') {
+    return Anomaly.find({ status: { $ne: 'resolved' } })
+      .sort({ 'timestamp': -1 })
+      .populate('cameraId', 'name location');
+  }
+  
+  // For gatekeeper, only get anomalies for gate cameras
+  if (this.role === 'gatekeeper') {
+    const assignedCameras = await this.getAssignedCameras();
+    const cameraIds = assignedCameras.map(c => c._id);
+    
+    return Anomaly.find({ 
+      cameraId: { $in: cameraIds },
+      status: { $ne: 'resolved' }
+    })
+    .sort({ 'timestamp': -1 })
     .populate('cameraId', 'name location');
+  }
+  
+  // For security officers and other roles, get anomalies based on assigned cameras
+  const assignedCameras = await this.getAssignedCameras();
+  const cameraIds = assignedCameras.map(c => c._id);
+  
+  return Anomaly.find({ 
+    cameraId: { $in: cameraIds },
+    status: { $ne: 'resolved' }
+  })
+  .sort({ 'timestamp': -1 })
+  .populate('cameraId', 'name location');
 };
 
 module.exports = mongoose.model('User', userSchema); 
