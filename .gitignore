@@ -48,4 +48,5 @@ yarn-error.log*
 
 # OS
 .DS_Store
-Thumbs.db 
+Thumbs.db backend/.env
+backend/.env.bak
