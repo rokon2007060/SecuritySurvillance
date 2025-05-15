@@ -39,9 +39,13 @@ import {
   Videocam as VideocamIcon,
   Notifications as NotificationsIcon,
   Settings as SettingsIcon,
-  Security as SecurityIcon
+  Security as SecurityIcon,
+  Message as MessageIcon,
+  Fullscreen as FullscreenIcon
 } from '@mui/icons-material';
 import axios from 'axios';
+import WebcamProcessor from '../components/WebcamProcessor';
+import Messaging from '../components/Messaging';
 
 // TabPanel component for tab content
 function TabPanel(props) {
@@ -122,6 +126,10 @@ const AdminDashboard = () => {
   // Alert/notification
   const [alertMessage, setAlertMessage] = useState(null);
   const [alertSeverity, setAlertSeverity] = useState('info');
+
+  // For live camera feeds (new)
+  const [fullscreenCamera, setFullscreenCamera] = useState(null);
+  const [liveCameras, setLiveCameras] = useState([]);
   
   const handleTabChange = (event, newValue) => {
     setTabValue(newValue);
@@ -163,6 +171,8 @@ const AdminDashboard = () => {
         }
       });
       setCameras(response.data);
+      // Also set the cameras for live feeds
+      setLiveCameras(response.data);
     } catch (error) {
       console.error('Error fetching cameras:', error);
       showAlert('Error fetching cameras: ' + (error.response?.data?.msg || error.message), 'error');
@@ -398,8 +408,71 @@ const AdminDashboard = () => {
     }, 5000);
   };
 
+  // New function to handle fullscreen toggle (for live feeds)
+  const handleToggleFullscreen = (cameraId) => {
+    setFullscreenCamera(fullscreenCamera === cameraId ? null : cameraId);
+  };
+
+  // New function to handle motion detected events
+  const handleMotionDetected = (cameraId, data) => {
+    console.log(`Motion detected on camera ${cameraId}`, data);
+    // Admin can see alerts but doesn't need special handling here
+  };
+
   return (
     <Container maxWidth="xl">
+      {/* Fullscreen camera view */}
+      {fullscreenCamera && (
+        <Box sx={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'black',
+          zIndex: 2000,
+          display: 'flex',
+          flexDirection: 'column'
+        }}>
+          <Box sx={{
+            position: 'absolute',
+            top: 16,
+            right: 16,
+            zIndex: 2001,
+            display: 'flex',
+            gap: 2
+          }}>
+            <IconButton
+              onClick={() => handleToggleFullscreen(null)}
+              sx={{ color: 'white', backgroundColor: 'rgba(0,0,0,0.5)' }}
+            >
+              <FullscreenIcon />
+            </IconButton>
+          </Box>
+          
+          {liveCameras.map(camera => (
+            camera._id === fullscreenCamera && (
+              <Box key={camera._id} sx={{ flex: 1 }}>
+                <WebcamProcessor
+                  cameraId={camera._id}
+                  type={camera.type}
+                  ipAddress={camera.ipAddress}
+                  streamConfig={camera.streamConfig}
+                  onMotionDetected={(data) => handleMotionDetected(camera._id, data)}
+                  onRecordingStart={() => console.log('Recording started on:', camera._id)}
+                  onRecordingStop={(data) => console.log('Recording stopped:', data)}
+                  isFullscreen={true}
+                  onFullscreenToggle={() => handleToggleFullscreen(camera._id)}
+                  cameraLocation={camera.location}
+                  allowRecording={true}  // Admins can record
+                  allowPTZ={true}        // Admins can control PTZ
+                />
+              </Box>
+            )
+          ))}
+        </Box>
+      )}
+
       <Typography variant="h4" component="h1" gutterBottom sx={{ my: 3 }}>
         <SecurityIcon sx={{ mr: 1, verticalAlign: 'middle' }} />
         Admin Dashboard
@@ -414,9 +487,11 @@ const AdminDashboard = () => {
           <Tabs value={tabValue} onChange={handleTabChange} aria-label="admin tabs">
             <Tab label="User Management" icon={<PersonIcon />} iconPosition="start" />
             <Tab label="Camera Assignments" icon={<VideocamIcon />} iconPosition="start" />
+            <Tab label="Live Feeds" icon={<VideocamIcon />} iconPosition="start" />
             <Tab label="Alert Configuration" icon={<NotificationsIcon />} iconPosition="start" />
             <Tab label="System Settings" icon={<SettingsIcon />} iconPosition="start" />
             <Tab label="Statistics" icon={<SecurityIcon />} iconPosition="start" />
+            <Tab label="Messaging" icon={<MessageIcon />} iconPosition="start" />
           </Tabs>
         </Box>
         
@@ -541,8 +616,81 @@ const AdminDashboard = () => {
           </TableContainer>
         </TabPanel>
         
-        {/* Alert Configuration Tab */}
+        {/* Live Feeds Tab (NEW) */}
         <TabPanel value={tabValue} index={2}>
+          <Box sx={{ mb: 3 }}>
+            <Typography variant="h6" gutterBottom>
+              Live Camera Feeds
+            </Typography>
+            <Typography variant="body2" color="textSecondary">
+              Monitor all active cameras in real-time. You have full administrative access to control PTZ and recording functions.
+            </Typography>
+          </Box>
+
+          {liveCameras.length === 0 ? (
+            <Alert severity="info">No cameras are currently available in the system.</Alert>
+          ) : (
+            <Grid container spacing={3}>
+              {liveCameras.map(camera => (
+                <Grid item xs={12} md={6} lg={4} key={camera._id}>
+                  <Paper sx={{ p: 2 }}>
+                    <Box sx={{ 
+                      display: 'flex', 
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      mb: 1
+                    }}>
+                      <Typography variant="h6">
+                        {camera.name} - {camera.location}
+                      </Typography>
+                      <IconButton onClick={() => handleToggleFullscreen(camera._id)} size="small">
+                        <FullscreenIcon fontSize="small" />
+                      </IconButton>
+                    </Box>
+                    <Box sx={{ 
+                      position: 'relative', 
+                      width: '100%', 
+                      height: '300px',
+                      borderRadius: 1,
+                      overflow: 'hidden'
+                    }}>
+                      <WebcamProcessor
+                        cameraId={camera._id}
+                        type={camera.type}
+                        ipAddress={camera.ipAddress}
+                        streamConfig={camera.streamConfig}
+                        onMotionDetected={(data) => handleMotionDetected(camera._id, data)}
+                        onRecordingStart={() => console.log('Recording started on:', camera._id)}
+                        onRecordingStop={(data) => console.log('Recording stopped:', data)}
+                        isFullscreen={false}
+                        onFullscreenToggle={() => handleToggleFullscreen(camera._id)}
+                        cameraLocation={camera.location}
+                        allowRecording={true}  // Admins can record
+                        allowPTZ={true}        // Admins can control PTZ
+                      />
+                    </Box>
+                    <Box sx={{ mt: 1, display: 'flex', justifyContent: 'space-between' }}>
+                      <Typography variant="body2" color="textSecondary">
+                        Status: <span style={{ 
+                          color: camera.status === 'active' ? 'green' : 'red',
+                          fontWeight: 'bold'
+                        }}>
+                          {camera.status}
+                        </span>
+                      </Typography>
+                      <Typography variant="body2" color="textSecondary">
+                        Last Active: {new Date(camera.lastActive).toLocaleString()}
+                      </Typography>
+                    </Box>
+                  </Paper>
+                </Grid>
+              ))}
+            </Grid>
+          )}
+        </TabPanel>
+        
+        {/* Alert Configuration Tab */}
+        <TabPanel value={tabValue} index={3}>
           <Grid container spacing={4}>
             <Grid item xs={12} md={6}>
               <Typography variant="h6" gutterBottom>Detection Thresholds</Typography>
@@ -719,7 +867,7 @@ const AdminDashboard = () => {
         </TabPanel>
         
         {/* System Settings Tab */}
-        <TabPanel value={tabValue} index={3}>
+        <TabPanel value={tabValue} index={4}>
           <Typography variant="h6">System Settings</Typography>
           <Typography variant="body1" color="text.secondary">
             Advanced configuration settings will be implemented here.
@@ -727,7 +875,7 @@ const AdminDashboard = () => {
         </TabPanel>
         
         {/* System Statistics Tab */}
-        <TabPanel value={tabValue} index={4}>
+        <TabPanel value={tabValue} index={5}>
           <Typography variant="h5" gutterBottom>System Statistics</Typography>
           
           {/* Summary Cards */}
@@ -844,6 +992,11 @@ const AdminDashboard = () => {
               </Paper>
             </Grid>
           </Grid>
+        </TabPanel>
+
+        {/* Messaging Tab (NEW) */}
+        <TabPanel value={tabValue} index={6}>
+          <Messaging />
         </TabPanel>
       </Paper>
       

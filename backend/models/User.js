@@ -42,6 +42,14 @@ const userSchema = new mongoose.Schema({
     type: Boolean,
     default: false
   },
+  createdBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User'
+  },
+  requirePasswordChange: {
+    type: Boolean,
+    default: false
+  },
   notifications: {
     email: {
       type: Boolean,

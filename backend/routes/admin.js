@@ -1,6 +1,5 @@
 const express = require('express');
 const router = express.Router();
-const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 const Camera = require('../models/Camera');
@@ -8,51 +7,23 @@ const Anomaly = require('../models/Anomaly');
 const Notification = require('../models/Notification');
 const auth = require('../middleware/auth');
 const mongoose = require('mongoose');
+const Zone = require('../models/Zone');
 
-// Authentication middleware for admin-only routes
-const adminAuth = async (req, res, next) => {
-  try {
-    // Check for token
-    const token = req.header('x-auth-token');
-    if (!token) {
-      return res.status(401).json({ msg: 'No token, authorization denied' });
-    }
-
-    // Verify token
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'defaultsecret');
-    
-    // Get user from token
-    const user = await User.findById(decoded.user.id);
-    if (!user) {
-      return res.status(404).json({ msg: 'User not found' });
-    }
-    
-    // Check if admin
-    if (user.role !== 'admin') {
-      return res.status(403).json({ msg: 'Access denied. Admin privileges required.' });
-    }
-    
-    // Add user to request
-    req.user = user;
-    next();
-  } catch (err) {
-    console.error('Admin auth error:', err.message);
-    res.status(401).json({ msg: 'Token is not valid' });
-  }
-};
-
-// Middleware to check if user is admin
-const isAdmin = async (req, res, next) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ msg: 'Access denied. Admin privileges required.' });
+// Admin role middleware
+const roleCheck = (role) => (req, res, next) => {
+  if (req.user.role !== role) {
+    return res.status(403).json({ msg: 'Not authorized' });
   }
   next();
 };
 
+// Apply the roleCheck middleware to all admin routes
+router.use(auth, roleCheck('admin'));
+
 // Admin: User Management -----------------------------------------------
 
 // Get all users
-router.get('/users', adminAuth, async (req, res) => {
+router.get('/users', async (req, res) => {
   try {
     const users = await User.find().select('-password');
     res.json(users);
@@ -62,32 +33,40 @@ router.get('/users', adminAuth, async (req, res) => {
   }
 });
 
-// Create new user
-router.post('/users', adminAuth, async (req, res) => {
+// Create/add new user (admin only)
+router.post('/users', async (req, res) => {
   try {
-    const { username, email, password, role, firstName, lastName, phone, notifications } = req.body;
+    const { username, email, password, role, firstName, lastName, phoneNumber } = req.body;
     
+    // Validate required fields
+    if (!username || !email || !password) {
+      return res.status(400).json({ msg: 'Username, email, and password are required' });
+    }
+
     // Check if user already exists
-    let user = await User.findOne({ $or: [{ email }, { username }] });
-    if (user) {
+    const existingUser = await User.findOne({ $or: [{ email }, { username }] });
+    if (existingUser) {
       return res.status(400).json({ msg: 'User already exists' });
     }
-    
-    // Create user
-    user = new User({
+
+    // Create new user with admin as creator
+    const user = new User({
       username,
       email,
-      password,
-      role,
-      firstName,
-      lastName,
-      phone,
-      notifications
+      password, // Will be hashed by the pre-save middleware
+      role: role || 'viewer',
+      firstName: firstName || '',
+      lastName: lastName || '',
+      phone: phoneNumber || '',
+      createdBy: req.user.id, // Set admin as creator
+      emailVerified: true, // Admin-created accounts don't need email verification
+      requirePasswordChange: true, // User will need to change password on first login
+      status: 'active'
     });
-    
+
     await user.save();
-    
-    res.json({ 
+
+    res.status(201).json({ 
       msg: 'User created successfully',
       user: {
         id: user._id,
@@ -96,14 +75,14 @@ router.post('/users', adminAuth, async (req, res) => {
         role: user.role
       }
     });
-  } catch (err) {
-    console.error('Error creating user:', err.message);
+  } catch (error) {
+    console.error('Error creating user:', error);
     res.status(500).json({ msg: 'Server error' });
   }
 });
 
 // Update user
-router.put('/users/:id', adminAuth, async (req, res) => {
+router.put('/users/:id', async (req, res) => {
   try {
     const { role, status, firstName, lastName, phone, notifications, preferences } = req.body;
     
@@ -141,7 +120,7 @@ router.put('/users/:id', adminAuth, async (req, res) => {
 });
 
 // Delete user
-router.delete('/users/:id', adminAuth, async (req, res) => {
+router.delete('/users/:id', async (req, res) => {
   try {
     // Find user
     const user = await User.findById(req.params.id);
@@ -169,7 +148,7 @@ router.delete('/users/:id', adminAuth, async (req, res) => {
 // Admin: Camera Assignments -----------------------------------------------
 
 // Get all camera assignments
-router.get('/camera-assignments', adminAuth, async (req, res) => {
+router.get('/camera-assignments', async (req, res) => {
   try {
     const users = await User.find({ 'cameraAssignments.0': { $exists: true } })
       .select('username email role cameraAssignments')
@@ -183,7 +162,7 @@ router.get('/camera-assignments', adminAuth, async (req, res) => {
 });
 
 // Assign camera to user
-router.post('/camera-assignments', adminAuth, async (req, res) => {
+router.post('/camera-assignments', async (req, res) => {
   try {
     const { userId, cameraId, accessLevel } = req.body;
     
@@ -241,7 +220,7 @@ router.post('/camera-assignments', adminAuth, async (req, res) => {
 });
 
 // Remove camera assignment
-router.delete('/camera-assignments/:userId/:cameraId', adminAuth, async (req, res) => {
+router.delete('/camera-assignments/:userId/:cameraId', async (req, res) => {
   try {
     const { userId, cameraId } = req.params;
     
@@ -268,7 +247,7 @@ router.delete('/camera-assignments/:userId/:cameraId', adminAuth, async (req, re
 // Admin: Alert Configuration -----------------------------------------------
 
 // Get alert configuration
-router.get('/alert-config', adminAuth, async (req, res) => {
+router.get('/alert-config', async (req, res) => {
   try {
     // This would typically come from a settings collection
     // For now we'll return default values
@@ -299,7 +278,7 @@ router.get('/alert-config', adminAuth, async (req, res) => {
 });
 
 // Update alert thresholds
-router.put('/alert-thresholds', adminAuth, async (req, res) => {
+router.put('/alert-thresholds', async (req, res) => {
   try {
     const { violence, unauthorized_access, suspicious_behavior, loitering, distress } = req.body;
     
@@ -324,7 +303,7 @@ router.put('/alert-thresholds', adminAuth, async (req, res) => {
 // Admin: System Statistics -----------------------------------------------
 
 // Get system statistics
-router.get('/statistics', adminAuth, async (req, res) => {
+router.get('/statistics', async (req, res) => {
   try {
     // Get counts of various entities
     const userCount = await User.countDocuments();
@@ -381,7 +360,7 @@ router.get('/statistics', adminAuth, async (req, res) => {
 });
 
 // Get system dashboard stats
-router.get('/dashboard', auth, async (req, res) => {
+router.get('/dashboard', async (req, res) => {
   try {
     // Get counts by collection
     const [userCount, cameraCount, anomalyCount, activeUsers] = await Promise.all([
@@ -506,7 +485,7 @@ router.get('/dashboard', auth, async (req, res) => {
 });
 
 // Get active user sessions (for real-time monitoring)
-router.get('/active-sessions', auth, async (req, res) => {
+router.get('/active-sessions', async (req, res) => {
   try {
     // Get users who were active in the last 30 minutes
     const thirtyMinutesAgo = new Date(Date.now() - 30 * 60 * 1000);
@@ -525,7 +504,7 @@ router.get('/active-sessions', auth, async (req, res) => {
 });
 
 // Get anomaly heatmap data
-router.get('/heatmap', auth, async (req, res) => {
+router.get('/heatmap', async (req, res) => {
   try {
     const { timeframe = '24h' } = req.query;
     
@@ -631,7 +610,7 @@ router.get('/heatmap', auth, async (req, res) => {
 });
 
 // Assign cameras to users
-router.post('/assign-cameras', auth, async (req, res) => {
+router.post('/assign-cameras', async (req, res) => {
   try {
     const { userId, cameraAssignments } = req.body;
     
@@ -674,7 +653,7 @@ router.post('/assign-cameras', auth, async (req, res) => {
 });
 
 // Adjust camera detection settings
-router.put('/camera-settings/:id', auth, async (req, res) => {
+router.put('/camera-settings/:id', async (req, res) => {
   try {
     const { detectionSensitivity, motionDetection, schedules, zones } = req.body;
     
@@ -714,7 +693,7 @@ router.put('/camera-settings/:id', auth, async (req, res) => {
 });
 
 // Get system logs
-router.get('/system-logs', auth, async (req, res) => {
+router.get('/system-logs', async (req, res) => {
   try {
     const { type = 'all', limit = 100, skip = 0 } = req.query;
     
@@ -752,7 +731,7 @@ router.get('/system-logs', auth, async (req, res) => {
 });
 
 // Export anomaly data for reporting
-router.get('/export-anomalies', auth, async (req, res) => {
+router.get('/export-anomalies', async (req, res) => {
   try {
     const { 
       format = 'json', 

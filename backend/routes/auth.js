@@ -30,8 +30,8 @@ router.post('/login', async (req, res) => {
       return res.status(403).json({ msg: 'Account is inactive or suspended' });
     }
 
-    // Check if email is verified
-    if (!user.emailVerified) {
+    // Check if email is verified, but skip for admin-created accounts
+    if (!user.emailVerified && !user.createdBy) {
       return res.status(403).json({ 
         msg: 'Please verify your email before logging in',
         emailVerificationRequired: true,
@@ -44,7 +44,7 @@ router.post('/login', async (req, res) => {
     await user.save();
 
     // Check if user requires 2FA
-    const requires2FA = twoFactorAuth.requires2FA(user);
+    const requires2FA = user.preferences.twoFactorEnabled || user.role === 'admin';
 
     // Create JWT token
     const token = jwt.sign(
@@ -213,6 +213,7 @@ router.post('/register', async (req, res) => {
     // For security, only allow admin role during first-time setup
     // or if an existing admin is creating the user
     const finalRole = role || 'viewer';
+    const isMandatory2FA = finalRole === 'admin'; // Only mandate 2FA for admin roles
 
     // Create new user with enhanced details
     user = new User({
@@ -234,7 +235,7 @@ router.post('/register', async (req, res) => {
         timezone: 'UTC',
         theme: 'system',
         alertMinSeverity: 'medium',
-        twoFactorEnabled: finalRole === 'admin' // Automatically enable 2FA for admins
+        twoFactorEnabled: isMandatory2FA // Automatically enable 2FA for admins
       },
       status: 'active'
     });
@@ -400,6 +401,83 @@ router.get('/me', auth, async (req, res) => {
     res.json(user);
   } catch (error) {
     console.error('Error getting user data:', error);
+    res.status(500).json({ msg: 'Server error' });
+  }
+});
+
+// Change password route (protected route)
+router.post('/change-password', auth, async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    
+    // Validate input
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ msg: 'Current password and new password are required' });
+    }
+    
+    if (newPassword.length < 6) {
+      return res.status(400).json({ msg: 'New password must be at least 6 characters long' });
+    }
+    
+    // Get user with password
+    const user = await User.findById(req.user.id);
+    
+    if (!user) {
+      return res.status(404).json({ msg: 'User not found' });
+    }
+    
+    // Verify current password
+    const isMatch = await user.comparePassword(currentPassword);
+    
+    if (!isMatch) {
+      return res.status(400).json({ msg: 'Current password is incorrect' });
+    }
+    
+    // Update password
+    user.password = newPassword; // Will be hashed by the pre-save middleware
+    await user.save();
+    
+    res.json({ msg: 'Password changed successfully' });
+  } catch (error) {
+    console.error('Error changing password:', error);
+    res.status(500).json({ msg: 'Server error' });
+  }
+});
+
+// Route for admin to set initial password for users (protected route)
+router.post('/set-password', auth, async (req, res) => {
+  try {
+    const { userId, password } = req.body;
+    
+    // Check if user is admin
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ msg: 'Not authorized' });
+    }
+    
+    // Validate input
+    if (!userId || !password) {
+      return res.status(400).json({ msg: 'User ID and password are required' });
+    }
+    
+    if (password.length < 6) {
+      return res.status(400).json({ msg: 'Password must be at least 6 characters long' });
+    }
+    
+    // Find user
+    const user = await User.findById(userId);
+    
+    if (!user) {
+      return res.status(404).json({ msg: 'User not found' });
+    }
+    
+    // Update password
+    user.password = password; // Will be hashed by the pre-save middleware
+    user.requirePasswordChange = true; // Require user to change password on next login
+    await user.save();
+    
+    res.json({ msg: 'Password set successfully' });
+  } catch (error) {
+    console.error('Error setting password:', error);
     res.status(500).json({ msg: 'Server error' });
   }
 });

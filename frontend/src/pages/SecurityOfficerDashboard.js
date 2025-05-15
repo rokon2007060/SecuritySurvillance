@@ -23,15 +23,21 @@ import {
   MenuItem,
   Divider,
   Alert,
-  CircularProgress
+  CircularProgress,
+  IconButton
 } from '@mui/material';
 import {
   Assignment as AssignmentIcon,
   ViewList as ViewListIcon,
-  Security as SecurityIcon
+  Security as SecurityIcon,
+  Videocam as VideocamIcon,
+  Message as MessageIcon,
+  Fullscreen as FullscreenIcon
 } from '@mui/icons-material';
 import axios from 'axios';
 import { useUser } from '../context/UserContext';
+import WebcamProcessor from '../components/WebcamProcessor';
+import Messaging from '../components/Messaging';
 
 // TabPanel component
 function TabPanel(props) {
@@ -66,6 +72,7 @@ const SecurityOfficerDashboard = () => {
   const [selectedAnomaly, setSelectedAnomaly] = useState(null);
   const [acknowledgmentNotes, setAcknowledgmentNotes] = useState('');
   const [escalationLevel, setEscalationLevel] = useState('');
+  const [fullscreenCamera, setFullscreenCamera] = useState(null);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -158,6 +165,15 @@ const SecurityOfficerDashboard = () => {
         return 'default';
     }
   };
+
+  const toggleFullscreen = (cameraId) => {
+    setFullscreenCamera(fullscreenCamera === cameraId ? null : cameraId);
+  };
+
+  const handleMotionDetected = (cameraId, data) => {
+    console.log(`Motion detected on camera ${cameraId}`, data);
+    // Security officer specific handling could be added here
+  };
   
   if (loading) {
     return (
@@ -177,6 +193,58 @@ const SecurityOfficerDashboard = () => {
 
   return (
     <Container maxWidth="lg" sx={{ mt: 4, mb: 4 }}>
+      {/* Fullscreen camera view */}
+      {fullscreenCamera && (
+        <Box sx={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'black',
+          zIndex: 2000,
+          display: 'flex',
+          flexDirection: 'column'
+        }}>
+          <Box sx={{
+            position: 'absolute',
+            top: 16,
+            right: 16,
+            zIndex: 2001,
+            display: 'flex',
+            gap: 2
+          }}>
+            <IconButton
+              onClick={() => toggleFullscreen(null)}
+              sx={{ color: 'white', backgroundColor: 'rgba(0,0,0,0.5)' }}
+            >
+              <FullscreenIcon />
+            </IconButton>
+          </Box>
+          
+          {assignedCameras.map(camera => (
+            camera._id === fullscreenCamera && (
+              <Box key={camera._id} sx={{ flex: 1 }}>
+                <WebcamProcessor
+                  cameraId={camera._id}
+                  type={camera.type}
+                  ipAddress={camera.ipAddress}
+                  streamConfig={camera.streamConfig}
+                  onMotionDetected={(data) => handleMotionDetected(camera._id, data)}
+                  onRecordingStart={() => console.log('Recording started on:', camera._id)}
+                  onRecordingStop={(data) => console.log('Recording stopped:', data)}
+                  isFullscreen={true}
+                  onFullscreenToggle={() => toggleFullscreen(camera._id)}
+                  cameraLocation={camera.location}
+                  allowRecording={true} // Security officers can record
+                  allowPTZ={true} // Security officers can control PTZ
+                />
+              </Box>
+            )
+          ))}
+        </Box>
+      )}
+      
       <Typography variant="h4" gutterBottom display="flex" alignItems="center">
         <SecurityIcon sx={{ mr: 1 }} />
         Security Officer Dashboard
@@ -190,6 +258,8 @@ const SecurityOfficerDashboard = () => {
         <Tabs value={tabValue} onChange={handleTabChange}>
           <Tab label="Active Anomalies" icon={<AssignmentIcon />} iconPosition="start" />
           <Tab label="Assigned Areas" icon={<ViewListIcon />} iconPosition="start" />
+          <Tab label="Live Cameras" icon={<VideocamIcon />} iconPosition="start" />
+          <Tab label="Messages" icon={<MessageIcon />} iconPosition="start" />
         </Tabs>
       </Box>
       
@@ -257,11 +327,11 @@ const SecurityOfficerDashboard = () => {
       
       <TabPanel value={tabValue} index={1}>
         <Typography variant="h6" gutterBottom>
-          Your Assigned Areas
+          Assigned Security Areas
         </Typography>
         
         {assignedAreas.length === 0 ? (
-          <Alert severity="info">No areas have been assigned to you yet.</Alert>
+          <Alert severity="info">No areas currently assigned to you.</Alert>
         ) : (
           <Grid container spacing={3}>
             {assignedAreas.map(area => (
@@ -271,77 +341,147 @@ const SecurityOfficerDashboard = () => {
                   <Typography variant="body2" color="textSecondary" paragraph>
                     {area.description}
                   </Typography>
-                  
+                  <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+                    {area.tags.map(tag => (
+                      <Chip 
+                        key={tag}
+                        label={tag}
+                        size="small"
+                        color="primary"
+                        variant="outlined"
+                      />
+                    ))}
+                  </Box>
                   <Divider sx={{ my: 2 }} />
-                  
-                  <Typography variant="subtitle2" gutterBottom>
-                    Cameras in this area:
+                  <Typography variant="subtitle2">
+                    Cameras in this area: {area.cameras?.length || 0}
                   </Typography>
-                  
-                  <List dense>
-                    {area.cameras && area.cameras.length > 0 ? (
-                      area.cameras.map(camera => (
-                        <ListItem key={camera._id}>
-                          <ListItemText 
-                            primary={camera.name} 
-                            secondary={camera.location} 
-                          />
-                        </ListItem>
-                      ))
-                    ) : (
-                      <ListItem>
-                        <ListItemText primary="No cameras assigned to this area" />
-                      </ListItem>
-                    )}
-                  </List>
+                  <Typography variant="subtitle2">
+                    Risk level: 
+                    <Chip 
+                      label={area.riskLevel} 
+                      color={getSeverityColor(area.riskLevel)}
+                      size="small"
+                      sx={{ ml: 1 }}
+                    />
+                  </Typography>
                 </Paper>
               </Grid>
             ))}
           </Grid>
         )}
       </TabPanel>
+
+      <TabPanel value={tabValue} index={2}>
+        <Typography variant="h6" gutterBottom>
+          Live Camera Feeds
+        </Typography>
+        
+        {assignedCameras.length === 0 ? (
+          <Alert severity="info">No cameras assigned to you.</Alert>
+        ) : (
+          <Grid container spacing={3}>
+            {assignedCameras.map(camera => (
+              <Grid item xs={12} md={6} key={camera._id}>
+                <Paper sx={{ p: 2 }}>
+                  <Box sx={{ 
+                    display: 'flex', 
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    mb: 1
+                  }}>
+                    <Typography variant="h6">
+                      {camera.name} - {camera.location}
+                    </Typography>
+                    <IconButton onClick={() => toggleFullscreen(camera._id)} size="small">
+                      <FullscreenIcon fontSize="small" />
+                    </IconButton>
+                  </Box>
+                  <Box sx={{ 
+                    position: 'relative', 
+                    width: '100%', 
+                    height: '300px',
+                    borderRadius: 1,
+                    overflow: 'hidden'
+                  }}>
+                    <WebcamProcessor
+                      cameraId={camera._id}
+                      type={camera.type}
+                      ipAddress={camera.ipAddress}
+                      streamConfig={camera.streamConfig}
+                      onMotionDetected={(data) => handleMotionDetected(camera._id, data)}
+                      onRecordingStart={() => console.log('Recording started on:', camera._id)}
+                      onRecordingStop={(data) => console.log('Recording stopped:', data)}
+                      isFullscreen={false}
+                      onFullscreenToggle={() => toggleFullscreen(camera._id)}
+                      cameraLocation={camera.location}
+                      allowRecording={true} // Security officers can record
+                      allowPTZ={true} // Security officers can control PTZ
+                    />
+                  </Box>
+                  <Box sx={{ mt: 1, display: 'flex', justifyContent: 'space-between' }}>
+                    <Typography variant="body2" color="textSecondary">
+                      Status: <span style={{ 
+                        color: camera.status === 'active' ? 'green' : 'red',
+                        fontWeight: 'bold'
+                      }}>
+                        {camera.status}
+                      </span>
+                    </Typography>
+                    <Typography variant="body2" color="textSecondary">
+                      Last Active: {new Date(camera.lastActive || Date.now()).toLocaleString()}
+                    </Typography>
+                  </Box>
+                </Paper>
+              </Grid>
+            ))}
+          </Grid>
+        )}
+      </TabPanel>
+
+      <TabPanel value={tabValue} index={3}>
+        <Messaging />
+      </TabPanel>
       
-      {/* Acknowledge Dialog */}
-      <Dialog open={acknowledgeDialogOpen} onClose={() => setAcknowledgeDialogOpen(false)} maxWidth="sm" fullWidth>
+      {/* Acknowledge Anomaly Dialog */}
+      <Dialog open={acknowledgeDialogOpen} onClose={() => setAcknowledgeDialogOpen(false)}>
         <DialogTitle>Acknowledge Anomaly</DialogTitle>
         <DialogContent>
-          {selectedAnomaly && (
-            <>
-              <Typography variant="subtitle1" gutterBottom>
-                {selectedAnomaly.type} at {selectedAnomaly.location}
-              </Typography>
-              
-              <TextField
-                label="Acknowledgment Notes"
-                value={acknowledgmentNotes}
-                onChange={(e) => setAcknowledgmentNotes(e.target.value)}
-                multiline
-                rows={4}
-                fullWidth
-                margin="normal"
-              />
-              
-              <FormControl fullWidth margin="normal">
-                <InputLabel>Escalation Level</InputLabel>
-                <Select
-                  value={escalationLevel}
-                  onChange={(e) => setEscalationLevel(e.target.value)}
-                  label="Escalation Level"
-                >
-                  <MenuItem value="low">Low</MenuItem>
-                  <MenuItem value="medium">Medium</MenuItem>
-                  <MenuItem value="high">High</MenuItem>
-                </Select>
-              </FormControl>
-            </>
-          )}
+          <Typography variant="body1" paragraph>
+            You are acknowledging a {selectedAnomaly?.severityLevel || 'medium'} severity {selectedAnomaly?.type || 'unknown'} anomaly
+            detected at {selectedAnomaly?.location || 'Unknown location'}.
+          </Typography>
+          
+          <FormControl fullWidth margin="normal">
+            <InputLabel id="escalation-level-label">Escalation Level</InputLabel>
+            <Select
+              labelId="escalation-level-label"
+              value={escalationLevel}
+              onChange={(e) => setEscalationLevel(e.target.value)}
+              label="Escalation Level"
+            >
+              <MenuItem value="low">Low - Routine Follow-up</MenuItem>
+              <MenuItem value="medium">Medium - Supervisor Attention</MenuItem>
+              <MenuItem value="high">High - Immediate Response</MenuItem>
+            </Select>
+          </FormControl>
+          
+          <TextField
+            margin="normal"
+            label="Notes"
+            multiline
+            rows={4}
+            fullWidth
+            value={acknowledgmentNotes}
+            onChange={(e) => setAcknowledgmentNotes(e.target.value)}
+          />
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setAcknowledgeDialogOpen(false)}>Cancel</Button>
           <Button 
-            onClick={handleAcknowledgeSubmit} 
             variant="contained" 
             color="primary"
+            onClick={handleAcknowledgeSubmit}
           >
             Confirm
           </Button>

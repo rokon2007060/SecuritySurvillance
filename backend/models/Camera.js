@@ -42,118 +42,117 @@ const cameraSchema = new mongoose.Schema({
     required: true,
     trim: true
   },
+  description: {
+    type: String,
+    trim: true
+  },
   type: {
     type: String,
-    required: true,
-    enum: ['webcam', 'ip_camera', 'ptz_camera'],
+    enum: ['webcam', 'ipcam', 'rtsp'],
     default: 'webcam'
   },
   ipAddress: {
     type: String,
     trim: true
   },
-  status: {
-    type: String,
-    required: true,
-    enum: ['active', 'inactive', 'maintenance', 'error'],
-    default: 'active'
-  },
   streamConfig: {
-    url: {
-      type: String,
-      trim: true
-    },
+    url: String,
+    username: String,
+    password: String,
+    port: Number,
+    path: String,
     protocol: {
       type: String,
       enum: ['rtsp', 'http', 'https', 'ws', 'wss'],
-      default: 'http'
+      default: 'rtsp'
     },
-    port: {
-      type: Number,
-      default: 80
-    },
-    username: String,
-    password: String,
-    resolution: {
-      width: {
-        type: Number,
-        default: 1280
-      },
-      height: {
-        type: Number,
-        default: 720
-      }
-    },
-    fps: {
-      type: Number,
-      default: 30
+    format: {
+      type: String,
+      enum: ['mjpeg', 'h264', 'raw'],
+      default: 'h264'
     }
   },
-  settings: {
-    detectionSensitivity: {
+  status: {
+    type: String,
+    enum: ['active', 'inactive', 'maintenance', 'error'],
+    default: 'inactive'
+  },
+  recordingSettings: {
+    enabled: {
+      type: Boolean,
+      default: false
+    },
+    schedule: {
+      type: String,
+      enum: ['24/7', 'business-hours', 'night', 'custom'],
+      default: '24/7'
+    },
+    retention: {
+      type: Number,  // Days to keep recordings
+      default: 30
+    },
+    motionOnly: {
+      type: Boolean,
+      default: false
+    }
+  },
+  motionDetection: {
+    enabled: {
+      type: Boolean,
+      default: true
+    },
+    sensitivity: {
       type: Number,
       min: 0,
-      max: 1,
-      default: 0.7
+      max: 100,
+      default: 50
     },
-    motionDetection: {
-      enabled: {
-        type: Boolean,
-        default: true
-      },
-      threshold: {
-        type: Number,
-        min: 0,
-        max: 1,
-        default: 0.5
-      }
-    },
-    recording: {
-      enabled: {
-        type: Boolean,
-        default: true
-      },
-      duration: {
-        type: Number,
-        default: 30
-      }
-    },
-    ptz: {
-      enabled: {
-        type: Boolean,
-        default: false
-      },
-      autoTrack: {
-        type: Boolean,
-        default: false
-      },
-      presets: [{
-        name: String,
-        position: {
-          pan: Number,
-          tilt: Number,
-          zoom: Number
-        }
-      }]
-    },
-    // Schedule-based sensitivity settings
-    schedules: [{
-      name: String,
-      days: [Number], // 0-6 for Sunday-Saturday
-      startTime: String, // HH:MM format
-      endTime: String,   // HH:MM format
-      sensitivity: Number
+    regions: [{
+      x: Number,
+      y: Number,
+      width: Number,
+      height: Number
     }]
   },
-  // List of zones within this camera's view
-  zones: [zoneSchema],
+  ptz: {
+    enabled: {
+      type: Boolean,
+      default: false
+    },
+    capabilities: {
+      pan: Boolean,
+      tilt: Boolean,
+      zoom: Boolean
+    },
+    presets: [{
+      name: String,
+      position: {
+        pan: Number,
+        tilt: Number,
+        zoom: Number
+      }
+    }]
+  },
+  analytics: {
+    enabled: {
+      type: Boolean,
+      default: true
+    },
+    features: {
+      faceDetection: Boolean,
+      objectDetection: Boolean,
+      motionTracking: Boolean,
+      crowdAnalysis: Boolean,
+      violence: Boolean
+    }
+  },
+  resolution: {
+    width: Number,
+    height: Number
+  },
   lastActive: {
     type: Date,
     default: Date.now
-  },
-  lastError: {
-    message: String,
-    timestamp: Date
   },
   createdAt: {
     type: Date,
@@ -162,31 +161,81 @@ const cameraSchema = new mongoose.Schema({
   updatedAt: {
     type: Date,
     default: Date.now
+  },
+  zones: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Zone'
+  }],
+  accessLevel: {
+    type: String,
+    enum: ['public', 'restricted', 'private'],
+    default: 'restricted'
   }
 });
 
-// Update the updatedAt field before saving
+// Update updatedAt timestamp before saving
 cameraSchema.pre('save', function(next) {
   this.updatedAt = Date.now();
   next();
 });
 
-// Method to get stream URL
+// Create indexes for faster queries
+cameraSchema.index({ status: 1 });
+cameraSchema.index({ location: 1 });
+cameraSchema.index({ type: 1 });
+cameraSchema.index({ 'zones': 1 });
+cameraSchema.index({ 'lastActive': 1 });
+
+// Method to check if camera is online and streaming
+cameraSchema.methods.isOnline = function() {
+  // If lastActive was within the last 5 minutes and status is active
+  const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
+  return this.status === 'active' && this.lastActive > fiveMinutesAgo;
+};
+
+// Method to generate stream URL based on configuration
 cameraSchema.methods.getStreamUrl = function() {
   if (this.type === 'webcam') {
+    // For webcams use websocket stream from our server
     return `/api/cameras/${this._id}/stream`;
-  }
-  
-  const { url, protocol, port, username, password } = this.streamConfig;
-  if (!url) return null;
+  } else if (this.type === 'ipcam') {
+    // For IP cameras, use their direct stream URL if available
+    if (this.streamConfig && this.streamConfig.url) {
+      return this.streamConfig.url;
+    }
 
-  let streamUrl = url;
-  if (username && password) {
-    const auth = `${username}:${password}@`;
-    streamUrl = streamUrl.replace('://', `://${auth}`);
+    // Otherwise construct URL from components
+    if (this.ipAddress) {
+      const protocol = this.streamConfig?.protocol || 'http';
+      const port = this.streamConfig?.port || 80;
+      const path = this.streamConfig?.path || '/video';
+      return `${protocol}://${this.ipAddress}:${port}${path}`;
+    }
+  } else if (this.type === 'rtsp') {
+    // RTSP streams
+    if (this.streamConfig && this.streamConfig.url) {
+      // Return a server-proxied version since browsers can't handle RTSP directly
+      return `/api/cameras/${this._id}/stream?proxy=true`;
+    }
   }
   
-  return streamUrl;
+  return null;
+};
+
+// Update camera status based on stream activity
+cameraSchema.methods.updateStatus = async function(isStreaming) {
+  if (isStreaming) {
+    this.status = 'active';
+    this.lastActive = Date.now();
+  } else {
+    // Only set to inactive if it's been more than 5 minutes since last activity
+    const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
+    if (this.lastActive < fiveMinutesAgo) {
+      this.status = 'inactive';
+    }
+  }
+  
+  await this.save();
 };
 
 // Method to check camera status

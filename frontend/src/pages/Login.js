@@ -8,7 +8,11 @@ import {
   Typography,
   Box,
   Alert,
-  CircularProgress
+  CircularProgress,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions
 } from '@mui/material';
 import axios from 'axios';
 import TwoFactorVerify from '../components/TwoFactorVerify';
@@ -29,6 +33,12 @@ const Login = () => {
   // Add email verification related states
   const [needsEmailVerification, setNeedsEmailVerification] = useState(false);
   const [verificationEmail, setVerificationEmail] = useState('');
+  
+  // Add password change dialog related states
+  const [showPasswordChangeDialog, setShowPasswordChangeDialog] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [passwordChangeError, setPasswordChangeError] = useState(null);
   
   const navigate = useNavigate();
 
@@ -65,8 +75,15 @@ const Login = () => {
         password
       });
       
+      // Check if user needs to change password
+      if (response.data.requirePasswordChange) {
+        // Store temporary token and show password change dialog
+        setTemporaryToken(response.data.token);
+        setUserData(response.data.user);
+        setShowPasswordChangeDialog(true);
+      }
       // Check if 2FA is required
-      if (response.data.requires2FA) {
+      else if (response.data.requires2FA) {
         // Store the temporary token and show 2FA form
         setTemporaryToken(response.data.token);
         setUserData(response.data.user);
@@ -113,48 +130,90 @@ const Login = () => {
     setUserData(null);
   };
   
-  // Handle email verification alert dismissal
-  const handleEmailVerificationDismiss = () => {
-    setNeedsEmailVerification(false);
+  // Handle password change
+  const handlePasswordChange = async () => {
+    // Validate passwords
+    if (newPassword !== confirmNewPassword) {
+      setPasswordChangeError('Passwords do not match');
+      return;
+    }
+    
+    if (newPassword.length < 6) {
+      setPasswordChangeError('Password must be at least 6 characters long');
+      return;
+    }
+    
+    try {
+      setLoading(true);
+      setPasswordChangeError(null);
+      
+      // Call the change password API
+      await axios.post(
+        'http://localhost:5000/api/auth/change-password', 
+        {
+          currentPassword: password,
+          newPassword
+        },
+        {
+          headers: {
+            'x-auth-token': temporaryToken
+          }
+        }
+      );
+      
+      // Success - store token and redirect
+      localStorage.setItem('token', temporaryToken);
+      
+      // Reset states
+      setShowPasswordChangeDialog(false);
+      setTemporaryToken('');
+      setUserData(null);
+      
+      // Navigate to dashboard
+      navigate('/');
+    } catch (error) {
+      console.error('Password change error:', error);
+      setPasswordChangeError(error.response?.data?.msg || 'Failed to change password');
+    } finally {
+      setLoading(false);
+    }
+  };
+  
+  // Handle password change cancellation
+  const handlePasswordChangeCancel = () => {
+    setShowPasswordChangeDialog(false);
+    setTemporaryToken('');
+    setUserData(null);
   };
 
-  // If showing 2FA form, render the TwoFactorVerify component
+  // If showing 2FA form
   if (showTwoFactorForm) {
     return (
-      <Container maxWidth="sm" sx={{ mt: 8 }}>
-        <TwoFactorVerify 
-          token={temporaryToken} 
-          onVerify={handleTwoFactorSuccess} 
-          onCancel={handleTwoFactorCancel} 
-        />
-      </Container>
+      <TwoFactorVerify 
+        token={temporaryToken} 
+        onVerify={handleTwoFactorSuccess} 
+        onCancel={handleTwoFactorCancel} 
+      />
     );
   }
 
-  // Otherwise, render normal login form
   return (
     <Container maxWidth="sm" sx={{ mt: 8 }}>
+      {needsEmailVerification && (
+        <EmailVerificationAlert 
+          email={verificationEmail} 
+          onClose={() => setNeedsEmailVerification(false)} 
+        />
+      )}
+      
       <Paper elevation={3} sx={{ p: 4 }}>
-        <Typography variant="h4" component="h1" align="center" gutterBottom>
-          Security Surveillance Login
+        <Typography variant="h4" align="center" gutterBottom>
+          Login
         </Typography>
         
         {error && (
-          <Alert severity="error" sx={{ mb: 3 }}>
+          <Alert severity="error" sx={{ mb: 2 }}>
             {error}
-          </Alert>
-        )}
-        
-        {needsEmailVerification && (
-          <EmailVerificationAlert 
-            email={verificationEmail}
-            onClose={handleEmailVerificationDismiss}
-          />
-        )}
-        
-        {isFirstTimeSetup && (
-          <Alert severity="info" sx={{ mb: 3 }}>
-            System setup required. Please <Link to="/register">register an admin account</Link> to continue.
           </Alert>
         )}
         
@@ -165,8 +224,9 @@ const Login = () => {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             fullWidth
-            required
             margin="normal"
+            required
+            autoFocus
           />
           
           <TextField
@@ -175,8 +235,8 @@ const Login = () => {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             fullWidth
-            required
             margin="normal"
+            required
           />
           
           <Box sx={{ mt: 3 }}>
@@ -186,19 +246,71 @@ const Login = () => {
               color="primary"
               fullWidth
               size="large"
-              disabled={loading || isFirstTimeSetup}
+              disabled={loading}
             >
               {loading ? <CircularProgress size={24} /> : 'Login'}
             </Button>
           </Box>
         </form>
-        
-        <Box sx={{ mt: 2, textAlign: 'center' }}>
-          <Typography variant="body2">
-            Don't have an account? <Link to="/register">Register as Admin</Link>
-          </Typography>
-        </Box>
       </Paper>
+      
+      {/* Password Change Dialog */}
+      <Dialog 
+        open={showPasswordChangeDialog} 
+        onClose={handlePasswordChangeCancel}
+        maxWidth="sm"
+        fullWidth
+      >
+        <DialogTitle>Change Password</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" paragraph>
+            You need to change your password before continuing.
+          </Typography>
+          
+          {passwordChangeError && (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {passwordChangeError}
+            </Alert>
+          )}
+          
+          <TextField
+            label="New Password"
+            type="password"
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            fullWidth
+            margin="normal"
+            required
+            autoFocus
+          />
+          
+          <TextField
+            label="Confirm New Password"
+            type="password"
+            value={confirmNewPassword}
+            onChange={(e) => setConfirmNewPassword(e.target.value)}
+            fullWidth
+            margin="normal"
+            required
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button 
+            onClick={handlePasswordChangeCancel}
+            disabled={loading}
+          >
+            Cancel
+          </Button>
+          <Button 
+            onClick={handlePasswordChange}
+            variant="contained"
+            color="primary"
+            disabled={loading || !newPassword || !confirmNewPassword}
+          >
+            {loading ? <CircularProgress size={24} /> : 'Change Password'}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Container>
   );
 };

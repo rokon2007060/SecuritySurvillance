@@ -7,6 +7,7 @@ const twilio = require('twilio');
 const Anomaly = require('../models/Anomaly');
 const auth = require('../middleware/auth');
 const anomalyController = require('../controllers/anomalyController');
+const User = require('../models/User');
 
 // Configure email transporter (optional)
 let transporter;
@@ -339,5 +340,25 @@ async function sendNotifications(anomaly) {
     }
   }
 }
+
+// @route    GET api/anomalies/active
+// @desc     Get active anomalies for the current user
+// @access   Private
+router.get('/active', auth, async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      return res.status(404).json({ msg: 'User not found' });
+    }
+
+    // Get anomalies assigned to the user based on role
+    const anomalies = await user.getAssignedAnomalies();
+    
+    res.json(anomalies);
+  } catch (error) {
+    console.error('Error fetching active anomalies:', error);
+    res.status(500).json({ msg: 'Server error' });
+  }
+});
 
 module.exports = router; 

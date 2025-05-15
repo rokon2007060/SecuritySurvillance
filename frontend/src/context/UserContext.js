@@ -61,6 +61,14 @@ export const UserProvider = ({ children }) => {
   const isGatekeeper = () => {
     return user && user.role === 'gatekeeper';
   };
+  
+  const isOperator = () => {
+    return user && user.role === 'operator';
+  };
+  
+  const isViewer = () => {
+    return user && user.role === 'viewer';
+  };
 
   return (
     <UserContext.Provider 
@@ -71,6 +79,8 @@ export const UserProvider = ({ children }) => {
         isAdmin, 
         isSecurityOfficer, 
         isGatekeeper,
+        isOperator,
+        isViewer,
         logout 
       }}
     >

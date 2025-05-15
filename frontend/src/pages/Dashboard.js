@@ -19,17 +19,21 @@ import {
   DialogContent,
   DialogActions,
   Snackbar,
-  IconButton ,
-  Tooltip as MuiTooltip
+  IconButton,
+  Tooltip as MuiTooltip,
+  Drawer
 } from '@mui/material';
 import {
   Fullscreen as FullscreenIcon,
   FullscreenExit as FullscreenExitIcon,
   Notifications as NotificationsIcon,
   NotificationsOff as NotificationsOffIcon,
-  Settings as SettingsIcon
+  Settings as SettingsIcon,
+  Message as MessageIcon,
+  Close as CloseIcon
 } from '@mui/icons-material';
 import WebcamProcessor from '../components/WebcamProcessor';
+import Messaging from '../components/Messaging';
 import {
   XAxis,
   YAxis,
@@ -41,8 +45,10 @@ import {
   Line
 } from 'recharts';
 import axios from 'axios';
+import { useUser } from '../context/UserContext';
 
 const Dashboard = () => {
+  const { user } = useUser();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [cameras, setCameras] = useState([]);
@@ -57,6 +63,7 @@ const Dashboard = () => {
   const [showSettings, setShowSettings] = useState(false);
   const [viewMode, setViewMode] = useState('grid'); // 'grid' or 'list'
   const [selectedCameraType, setSelectedCameraType] = useState('all'); // 'all', 'webcam', 'ipcam'
+  const [showMessaging, setShowMessaging] = useState(false);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -65,8 +72,12 @@ const Dashboard = () => {
         const token = localStorage.getItem('token');
         const headers = { 'x-auth-token': token };
 
-        // Fetch cameras
-        const camerasResponse = await axios.get('http://localhost:5000/api/cameras', { headers });
+        // Fetch cameras - if admin, get all cameras, otherwise get assigned cameras
+        const endpoint = user?.role === 'admin' ? 
+          'http://localhost:5000/api/cameras' : 
+          'http://localhost:5000/api/cameras/assigned';
+        
+        const camerasResponse = await axios.get(endpoint, { headers });
         setCameras(camerasResponse.data);
 
         // Fetch dashboard statistics
@@ -89,7 +100,7 @@ const Dashboard = () => {
     const interval = setInterval(fetchData, 30000); // Refresh every 30 seconds
 
     return () => clearInterval(interval);
-  }, []);
+  }, [user]);
 
   const handleMotionDetected = (cameraId, data) => {
     if (!alertsEnabled) return;
@@ -134,6 +145,10 @@ const Dashboard = () => {
     if (selectedCameraType === 'all') return true;
     return camera.type === selectedCameraType;
   });
+
+  const toggleMessaging = () => {
+    setShowMessaging(!showMessaging);
+  };
 
   if (loading) {
     return (
@@ -217,7 +232,9 @@ const Dashboard = () => {
           alignItems: 'center',
           mb: 3
         }}>
-          <Typography variant="h4">Security Dashboard</Typography>
+          <Typography variant="h4">
+            {user?.role === 'admin' ? 'Admin Dashboard' : 'Security Dashboard'}
+          </Typography>
           
           <Box sx={{ display: 'flex', gap: 2 }}>
             <FormControl size="small" sx={{ minWidth: 120 }}>
@@ -253,6 +270,12 @@ const Dashboard = () => {
                 color={alertsEnabled ? "primary" : "default"}
               >
                 {alertsEnabled ? <NotificationsIcon /> : <NotificationsOffIcon />}
+              </IconButton>
+            </MuiTooltip>
+            
+            <MuiTooltip title="Messaging">
+              <IconButton onClick={toggleMessaging} color={showMessaging ? "primary" : "default"}>
+                <MessageIcon />
               </IconButton>
             </MuiTooltip>
             
@@ -464,6 +487,24 @@ const Dashboard = () => {
           </Paper>
         </Grid>
       </Box>
+      
+      {/* Messaging Drawer */}
+      <Drawer
+        anchor="right"
+        open={showMessaging}
+        onClose={() => setShowMessaging(false)}
+        sx={{ '& .MuiDrawer-paper': { width: { xs: '100%', sm: '80%', md: '50%' } } }}
+      >
+        <Box sx={{ p: 2 }}>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+            <Typography variant="h6">Messaging</Typography>
+            <IconButton onClick={() => setShowMessaging(false)}>
+              <CloseIcon />
+            </IconButton>
+          </Box>
+          <Messaging />
+        </Box>
+      </Drawer>
       
       {/* Alerts Snackbar */}
       <Snackbar

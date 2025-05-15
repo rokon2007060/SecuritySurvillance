@@ -27,6 +27,8 @@ import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
 import ExitToAppIcon from '@mui/icons-material/ExitToApp';
 import AccountCircleIcon from '@mui/icons-material/AccountCircle';
 import MeetingRoomIcon from '@mui/icons-material/MeetingRoom';
+import LocalPoliceIcon from '@mui/icons-material/LocalPolice';
+import VisibilityIcon from '@mui/icons-material/Visibility';
 import { useUser } from '../context/UserContext';
 
 const drawerWidth = 240;
@@ -36,7 +38,7 @@ function Layout({ children }) {
   const [anchorEl, setAnchorEl] = useState(null);
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, isAdmin, isSecurityOfficer, isGatekeeper, logout } = useUser();
+  const { user, isAdmin, isSecurityOfficer, isGatekeeper, isOperator, isViewer, logout } = useUser();
 
   const handleDrawerToggle = () => {
     setMobileOpen(!mobileOpen);
@@ -74,6 +76,14 @@ function Layout({ children }) {
     } else if (isGatekeeper()) {
       return [
         { text: 'Gatekeeper Dashboard', icon: <MeetingRoomIcon />, path: '/gatekeeper-dashboard' },
+      ];
+    } else if (isOperator()) {
+      return [
+        { text: 'Operator Dashboard', icon: <LocalPoliceIcon />, path: '/operator-dashboard' },
+      ];
+    } else if (isViewer()) {
+      return [
+        { text: 'Viewer Dashboard', icon: <VisibilityIcon />, path: '/viewer-dashboard' },
       ];
     }
     return [];
