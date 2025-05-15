@@ -25,23 +25,28 @@ echo "Waiting for ML service to initialize..."
 sleep 5
 
 # Start backend server in background
-echo "Starting backend service on port 5000..."
-cd backend
-node server.js &
+echo "Starting backend server..."
+cd backend && npm start > ../backend.log 2>&1 &
 BACKEND_PID=$!
-cd ..
-echo "Backend server started with PID: $BACKEND_PID"
+echo "Backend started with PID: $BACKEND_PID"
 
-# Wait for backend to initialize
-echo "Waiting for backend server to initialize..."
+# Wait for backend to start
+echo "Waiting for backend to initialize (5 seconds)..."
 sleep 5
 
 # Start frontend development server
-echo "Starting frontend development server..."
-cd frontend
-npm start
+echo "Starting frontend server..."
+cd frontend && npm start > ../frontend.log 2>&1 &
+FRONTEND_PID=$!
+echo "Frontend started with PID: $FRONTEND_PID"
 
-# The script will wait here until the frontend server is terminated
+echo "All services started. Use the following commands to view logs:"
+echo "tail -f backend.log - for backend logs"
+echo "tail -f frontend.log - for frontend logs"
+echo "tail -f ml_service.log - for ML service logs"
+
+echo "Press Ctrl+C to stop all services"
+wait
 
 # When frontend is terminated, clean up other processes
 echo "Shutting down services..."

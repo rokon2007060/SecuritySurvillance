@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Container,
   Typography,
@@ -21,19 +22,26 @@ import {
   DialogActions,
   TextField,
   FormControlLabel,
-  Switch
+  Switch,
+  Tabs,
+  Tab
 } from '@mui/material';
 import {
   MeetingRoom as MeetingRoomIcon,
   Warning as WarningIcon,
   CheckCircle as CheckCircleIcon,
-  Block as BlockIcon
+  Block as BlockIcon,
+  Fullscreen as FullscreenIcon,
+  Message as MessageIcon
 } from '@mui/icons-material';
 import axios from 'axios';
 import { useUser } from '../context/UserContext';
+import WebcamProcessor from '../components/WebcamProcessor';
+import Messaging from '../components/Messaging';
 
 const GatekeeperDashboard = () => {
   const { user } = useUser();
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [gateCameras, setGateCameras] = useState([]);
@@ -46,6 +54,8 @@ const GatekeeperDashboard = () => {
     isPreApproved: false
   });
   const [currentTime, setCurrentTime] = useState(new Date());
+  const [selectedTab, setSelectedTab] = useState(0);
+  const [fullscreenCamera, setFullscreenCamera] = useState(null);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -168,6 +178,19 @@ const GatekeeperDashboard = () => {
     }
   };
   
+  const handleTabChange = (event, newValue) => {
+    setSelectedTab(newValue);
+  };
+
+  const handleMotionDetected = (cameraId, data) => {
+    console.log(`Motion detected on camera ${cameraId}`, data);
+    // You could add specific handling for entrance motion detection here
+  };
+
+  const toggleFullscreen = (cameraId) => {
+    setFullscreenCamera(fullscreenCamera === cameraId ? null : cameraId);
+  };
+  
   if (loading) {
     return (
       <Container sx={{ py: 4, textAlign: 'center' }}>
@@ -186,6 +209,56 @@ const GatekeeperDashboard = () => {
 
   return (
     <Container maxWidth="lg" sx={{ mt: 4, mb: 4 }}>
+      {/* Fullscreen camera view */}
+      {fullscreenCamera && (
+        <Box sx={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'black',
+          zIndex: 2000,
+          display: 'flex',
+          flexDirection: 'column'
+        }}>
+          <Box sx={{
+            position: 'absolute',
+            top: 16,
+            right: 16,
+            zIndex: 2001,
+            display: 'flex',
+            gap: 2
+          }}>
+            <IconButton
+              onClick={() => toggleFullscreen(null)}
+              sx={{ color: 'white', backgroundColor: 'rgba(0,0,0,0.5)' }}
+            >
+              <FullscreenIcon />
+            </IconButton>
+          </Box>
+          
+          {gateCameras.map(camera => (
+            camera._id === fullscreenCamera && (
+              <Box key={camera._id} sx={{ flex: 1 }}>
+                <WebcamProcessor
+                  cameraId={camera._id}
+                  type={camera.type}
+                  ipAddress={camera.ipAddress}
+                  streamConfig={camera.streamConfig}
+                  onMotionDetected={(data) => handleMotionDetected(camera._id, data)}
+                  isFullscreen={true}
+                  onFullscreenToggle={() => toggleFullscreen(camera._id)}
+                  cameraLocation={camera.location}
+                  allowRecording={true} // Gatekeepers can record
+                  allowPTZ={true} // Gatekeepers can control PTZ
+                />
+              </Box>
+            )
+          ))}
+        </Box>
+      )}
+      
       <Typography variant="h4" gutterBottom display="flex" alignItems="center">
         <MeetingRoomIcon sx={{ mr: 1 }} />
         Gatekeeper Dashboard
@@ -195,141 +268,210 @@ const GatekeeperDashboard = () => {
         Welcome back, {user?.firstName || user?.username || 'Gatekeeper'}! Current time: {currentTime.toLocaleTimeString()}
       </Typography>
       
-      <Box sx={{ mb: 4, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Typography variant="h6">Entry Points Overview</Typography>
-        <Button 
-          variant="contained" 
-          color="primary"
-          onClick={handleNewAccessRequest}
-        >
-          New Access Request
-        </Button>
-      </Box>
-      
-      <Grid container spacing={3}>
-        {gateCameras.map(camera => (
-          <Grid item xs={12} md={6} key={camera._id}>
-            <Paper sx={{ p: 2 }}>
-              <Typography variant="h6" gutterBottom>
-                {camera.name}
-                <Chip 
-                  label={camera.status} 
-                  color={camera.status === 'active' ? 'success' : 'error'}
-                  size="small"
-                  sx={{ ml: 2 }}
-                />
-              </Typography>
-              
-              <Typography variant="body2" color="textSecondary" paragraph>
-                Location: {camera.location}
-              </Typography>
-              
-              <Box sx={{ height: '180px', backgroundColor: '#111', display: 'flex', justifyContent: 'center', alignItems: 'center', mb: 2 }}>
-                <Typography variant="body2" color="textSecondary">
-                  Camera Feed Placeholder
-                </Typography>
-              </Box>
-              
-              <Button 
-                variant="outlined" 
-                fullWidth 
-                onClick={() => navigate(`/cameras?id=${camera._id}`)}
-              >
-                View Live Feed
-              </Button>
-            </Paper>
-          </Grid>
-        ))}
-      </Grid>
-      
-      <Box sx={{ mt: 4 }}>
-        <Typography variant="h6" gutterBottom display="flex" alignItems="center">
-          <WarningIcon sx={{ mr: 1 }} />
-          Recent Entry Alerts
-        </Typography>
-        
+      <Box sx={{ mb: 4 }}>
         <Paper>
+          <Tabs value={selectedTab} onChange={handleTabChange} variant="fullWidth">
+            <Tab label="Entry Points" />
+            <Tab label="Entrance Alerts" />
+            <Tab label="Messages" />
+          </Tabs>
+        </Paper>
+      </Box>
+
+      {/* Entry Points Tab */}
+      {selectedTab === 0 && (
+        <>
+          <Box sx={{ mb: 2, display: 'flex', justifyContent: 'flex-end' }}>
+            <Button 
+              variant="contained" 
+              color="primary"
+              onClick={handleNewAccessRequest}
+            >
+              New Access Request
+            </Button>
+          </Box>
+
+          <Grid container spacing={3}>
+            {gateCameras.length === 0 ? (
+              <Grid item xs={12}>
+                <Alert severity="info">No gate cameras are currently assigned to you.</Alert>
+              </Grid>
+            ) : (
+              gateCameras.map(camera => (
+                <Grid item xs={12} md={6} key={camera._id}>
+                  <Paper sx={{ p: 2 }}>
+                    <Box sx={{ 
+                      display: 'flex', 
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      mb: 1
+                    }}>
+                      <Typography variant="h6">
+                        {camera.name} - {camera.location}
+                        <Chip 
+                          label={camera.status} 
+                          color={camera.status === 'active' ? 'success' : 'error'}
+                          size="small"
+                          sx={{ ml: 2 }}
+                        />
+                      </Typography>
+                      <IconButton onClick={() => toggleFullscreen(camera._id)} size="small">
+                        <FullscreenIcon fontSize="small" />
+                      </IconButton>
+                    </Box>
+                    
+                    <Box sx={{ 
+                      position: 'relative', 
+                      width: '100%', 
+                      height: '300px',
+                      borderRadius: 1,
+                      overflow: 'hidden'
+                    }}>
+                      <WebcamProcessor
+                        cameraId={camera._id}
+                        type={camera.type}
+                        ipAddress={camera.ipAddress}
+                        streamConfig={camera.streamConfig}
+                        onMotionDetected={(data) => handleMotionDetected(camera._id, data)}
+                        isFullscreen={false}
+                        onFullscreenToggle={() => toggleFullscreen(camera._id)}
+                        cameraLocation={camera.location}
+                        allowRecording={true} // Gatekeepers can record
+                        allowPTZ={true} // Gatekeepers can control PTZ
+                      />
+                    </Box>
+                    
+                    <Box sx={{ mt: 1, display: 'flex', justifyContent: 'space-between' }}>
+                      <Typography variant="body2" color="textSecondary">
+                        Position: {camera.location}
+                      </Typography>
+                      <Typography variant="body2" color="textSecondary">
+                        Last Activity: {new Date(camera.lastActive || Date.now()).toLocaleTimeString()}
+                      </Typography>
+                    </Box>
+                  </Paper>
+                </Grid>
+              ))
+            )}
+          </Grid>
+        </>
+      )}
+      
+      {/* Entrance Alerts Tab */}
+      {selectedTab === 1 && (
+        <Box>
+          <Typography variant="h6" gutterBottom display="flex" alignItems="center">
+            <WarningIcon sx={{ mr: 1 }} />
+            Recent Entry Alerts
+          </Typography>
+          
           {entranceAlerts.length === 0 ? (
-            <Box sx={{ p: 3, textAlign: 'center' }}>
-              <Alert severity="info">No recent entrance alerts</Alert>
-            </Box>
+            <Alert severity="success">No pending alerts. All entrances are secure.</Alert>
           ) : (
-            <List>
+            <List sx={{ bgcolor: 'background.paper' }}>
               {entranceAlerts.map((alert, index) => (
                 <React.Fragment key={alert._id}>
+                  {index > 0 && <Divider />}
                   <ListItem>
                     <ListItemText
-                      primary={alert.type}
+                      primary={
+                        <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                          <Typography variant="h6">
+                            {alert.type} at {alert.location}
+                          </Typography>
+                          <Chip 
+                            label={alert.status}
+                            color={getAlertStatusColor(alert.status)}
+                            size="small"
+                            sx={{ ml: 2 }}
+                          />
+                        </Box>
+                      }
                       secondary={
                         <>
-                          <Typography component="span" variant="body2" color="textPrimary">
-                            {alert.location} - {new Date(alert.timestamp).toLocaleString()}
+                          <Typography component="span" variant="body2">
+                            Time: {new Date(alert.timestamp).toLocaleString()}
                           </Typography>
                           <br />
-                          {alert.description}
+                          <Typography component="span" variant="body2">
+                            {alert.details}
+                          </Typography>
                         </>
                       }
                     />
                     <ListItemSecondaryAction>
-                      <Chip 
-                        label={alert.status} 
-                        color={getAlertStatusColor(alert.status)}
-                        size="small"
-                        sx={{ mr: 1 }}
-                      />
                       {alert.status === 'new' && (
-                        <IconButton 
-                          edge="end" 
+                        <Button
+                          variant="contained"
                           color="primary"
+                          startIcon={<CheckCircleIcon />}
                           onClick={() => handleAcknowledgeAlert(alert._id)}
                         >
-                          <CheckCircleIcon />
-                        </IconButton>
+                          Acknowledge
+                        </Button>
+                      )}
+                      {alert.status === 'acknowledged' && (
+                        <Button
+                          variant="contained"
+                          color="secondary"
+                          startIcon={<BlockIcon />}
+                          onClick={() => {/* Handle deny access */}}
+                        >
+                          Deny Access
+                        </Button>
                       )}
                     </ListItemSecondaryAction>
                   </ListItem>
-                  {index < entranceAlerts.length - 1 && <Divider />}
                 </React.Fragment>
               ))}
             </List>
           )}
-        </Paper>
-      </Box>
+        </Box>
+      )}
+
+      {/* Messages Tab */}
+      {selectedTab === 2 && (
+        <Messaging />
+      )}
       
       {/* Access Request Dialog */}
-      <Dialog open={accessRequestDialogOpen} onClose={() => setAccessRequestDialogOpen(false)} maxWidth="sm" fullWidth>
+      <Dialog open={accessRequestDialogOpen} onClose={() => setAccessRequestDialogOpen(false)}>
         <DialogTitle>New Access Request</DialogTitle>
         <DialogContent>
           <TextField
-            label="Visitor Name"
+            autoFocus
+            margin="dense"
+            id="name"
             name="name"
+            label="Visitor Name"
+            type="text"
+            fullWidth
             value={accessRequest.name}
             onChange={handleInputChange}
-            fullWidth
-            margin="normal"
-            required
           />
           
           <TextField
-            label="ID Number"
+            margin="dense"
+            id="id"
             name="id"
+            label="ID Number"
+            type="text"
+            fullWidth
             value={accessRequest.id}
             onChange={handleInputChange}
-            fullWidth
-            margin="normal"
-            required
           />
           
           <TextField
-            label="Reason for Visit"
+            margin="dense"
+            id="reason"
             name="reason"
+            label="Reason for Visit"
+            type="text"
+            multiline
+            rows={4}
+            fullWidth
             value={accessRequest.reason}
             onChange={handleInputChange}
-            multiline
-            rows={3}
-            fullWidth
-            margin="normal"
-            required
           />
           
           <FormControlLabel
@@ -337,21 +479,16 @@ const GatekeeperDashboard = () => {
               <Switch
                 checked={accessRequest.isPreApproved}
                 onChange={handleSwitchChange}
+                name="isPreApproved"
                 color="primary"
               />
             }
             label="Pre-approved visitor"
-            sx={{ mt: 2 }}
           />
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setAccessRequestDialogOpen(false)}>Cancel</Button>
-          <Button 
-            onClick={handleSubmitRequest} 
-            variant="contained" 
-            color="primary"
-            disabled={!accessRequest.name || !accessRequest.id || !accessRequest.reason}
-          >
+          <Button onClick={handleSubmitRequest} color="primary" variant="contained">
             Submit
           </Button>
         </DialogActions>

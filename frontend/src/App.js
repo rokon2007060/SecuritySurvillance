@@ -10,6 +10,8 @@ import Settings from './pages/Settings';
 import AdminDashboard from './pages/AdminDashboard';
 import SecurityOfficerDashboard from './pages/SecurityOfficerDashboard';
 import GatekeeperDashboard from './pages/GatekeeperDashboard';
+import OperatorDashboard from './pages/OperatorDashboard';
+import ViewerDashboard from './pages/ViewerDashboard';
 import AnomalyReview from './pages/AnomalyReview';
 import Login from './pages/Login';
 import Register from './pages/Register';
@@ -55,7 +57,7 @@ const ProtectedRoute = ({ element, requiredRoles = null }) => {
 };
 
 function AppRoutes() {
-  const { user, loading } = useUser();
+  const { user, loading, isAdmin, isSecurityOfficer, isGatekeeper, isOperator, isViewer } = useUser();
   const [isFirstTimeSetup, setIsFirstTimeSetup] = useState(false);
   
   // Function to check if this is first time setup
@@ -82,6 +84,49 @@ function AppRoutes() {
     );
   }
   
+  // Redirect to appropriate dashboard based on role
+  const getHomePage = () => {
+    if (!user) return <Navigate to="/login" replace />;
+    
+    if (isAdmin()) {
+      return (
+        <Layout>
+          <AdminDashboard />
+        </Layout>
+      );
+    } else if (isSecurityOfficer()) {
+      return (
+        <Layout>
+          <SecurityOfficerDashboard />
+        </Layout>
+      );
+    } else if (isGatekeeper()) {
+      return (
+        <Layout>
+          <GatekeeperDashboard />
+        </Layout>
+      );
+    } else if (isOperator()) {
+      return (
+        <Layout>
+          <OperatorDashboard />
+        </Layout>
+      );
+    } else if (isViewer()) {
+      return (
+        <Layout>
+          <ViewerDashboard />
+        </Layout>
+      );
+    } else {
+      return (
+        <Layout>
+          <Dashboard />
+        </Layout>
+      );
+    }
+  };
+  
   return (
     <Routes>
       {/* Public routes */}
@@ -94,17 +139,10 @@ function AppRoutes() {
         <Route path="*" element={<Navigate to="/register" replace />} />
       )}
       
-      {/* Protected routes */}
-      <Route path="/" element={
-        <ProtectedRoute 
-          element={
-            <Layout>
-              <Dashboard />
-            </Layout>
-          } 
-        />
-      } />
+      {/* Home route - redirects to role-specific dashboard */}
+      <Route path="/" element={getHomePage()} />
       
+      {/* Protected routes accessible to all authenticated users */}
       <Route path="/cameras" element={
         <ProtectedRoute 
           element={
@@ -156,6 +194,28 @@ function AppRoutes() {
             </Layout>
           }
           requiredRoles={['gatekeeper']}
+        />
+      } />
+      
+      <Route path="/operator-dashboard" element={
+        <ProtectedRoute 
+          element={
+            <Layout>
+              <OperatorDashboard />
+            </Layout>
+          }
+          requiredRoles={['operator']}
+        />
+      } />
+      
+      <Route path="/viewer-dashboard" element={
+        <ProtectedRoute 
+          element={
+            <Layout>
+              <ViewerDashboard />
+            </Layout>
+          }
+          requiredRoles={['viewer']}
         />
       } />
       
