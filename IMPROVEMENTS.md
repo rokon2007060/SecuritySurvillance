@@ -102,3 +102,207 @@ This document summarizes the enhancements made to fix the ML service issues and 
 - Optimize frame processing rate
 - Implement frame skipping under high load
 - Add worker threads for parallel processing 
+
+# Security Surveillance System Improvements Plan
+
+## Overview
+
+This document outlines the implementation plan for enhancing the Security Surveillance System based on the feature requirements assessment. Features are prioritized based on importance and dependencies.
+
+## Feature Implementation Roadmap
+
+### 1. CCTV Surveillance & Real-Time Video Analysis
+
+- **Fix MoviNet Configuration for Multiple Anomaly Types**:
+  - Enhance the current anomaly detection logic to improve accuracy for different events
+  - Test with different anomaly scenarios to ensure proper classification
+  - Priority: High
+  - File paths:
+    - ml_service/app/services/violence_detector.py
+    - ml_service/app/routes.py
+
+- **Implement FaceNet Integration**:
+  - Add FaceNet model for face recognition capabilities
+  - Create masked face detection capability 
+  - Add known/unknown face classification
+  - Priority: Medium
+  - New files:
+    - ml_service/app/services/face_detector.py
+    - ml_service/app/routes/face_detection.py
+
+### 2. AI Anomaly Detection Module
+
+- **Improve Temporal Context Filtering**:
+  - Enhance frame buffer processing to reduce false positives
+  - Implement temporal smoothing for confidence scores
+  - Priority: High
+  - File paths:
+    - ml_service/app/services/violence_detector.py
+
+- **Implement Heatmap Overlay for Flagged Zones**:
+  - Create a heatmap generation service
+  - Store anomaly location data for heatmap creation
+  - Implement frontend visualization
+  - Priority: Medium
+  - New files:
+    - backend/services/heatmap_service.js
+    - frontend/src/components/AnomalyHeatmap.js
+
+### 3. User Authentication + Role-Based Access
+
+- **Implement 2FA for Admin Users**:
+  - Add email/OTP-based 2FA for admin accounts
+  - Implement 2FA middleware for protected routes
+  - Priority: High
+  - New files:
+    - backend/services/twoFactorAuth.js
+    - backend/middleware/twoFactorVerify.js
+    - frontend/src/components/TwoFactorSetup.js
+    - frontend/src/components/TwoFactorVerify.js
+
+### 4. Smart Alert Routing & Escalation System
+
+- **Test and Fix Alert Delivery**:
+  - Ensure email, SMS, and in-app notifications work correctly
+  - Implement proper error handling for notification failures
+  - Priority: High
+  - File paths:
+    - backend/services/notification_service.js
+
+- **Enhance Incident Acknowledgment System**:
+  - Implement "Acknowledged", "False Positive", and "Escalate Further" options
+  - Add escalation workflow for unacknowledged alerts
+  - Priority: Medium
+  - File paths:
+    - backend/models/Anomaly.js (add acknowledgment fields)
+    - frontend/src/pages/AnomalyReview.js (enhance UI)
+
+### 5. Admin Dashboard - Central Command Center
+
+- **Implement Schedule-based Sensitivity**:
+  - Add time-based sensitivity settings for detection thresholds
+  - Create UI controls for scheduling sensitivity changes
+  - Priority: Medium
+  - New files:
+    - backend/models/ScheduleSetting.js
+    - backend/services/schedule_service.js
+    - frontend/src/components/ScheduleConfig.js
+
+- **Implement AI Learning Feedback**:
+  - Allow admins to flag false positives/negatives
+  - Create feedback data collection for ML model improvement
+  - Priority: Medium
+  - New files:
+    - backend/models/MLFeedback.js
+    - backend/routes/ml_feedback.js
+    - frontend/src/components/FeedbackForm.js
+
+### 6. Reporting, Logs & Analytics
+
+- **Implement Exportable Reports**:
+  - Create PDF/CSV export functionality for anomaly data
+  - Add reporting UI with filters and export options
+  - Priority: Medium
+  - New files:
+    - backend/services/report_service.js
+    - frontend/src/components/ReportGenerator.js
+
+- **Implement Incident Timeline View**:
+  - Create visual timeline of anomaly detections
+  - Add time slider for browsing historical events
+  - Priority: Medium
+  - New files:
+    - frontend/src/components/AnomalyTimeline.js
+
+### 7. Advanced Features
+
+- **Implement Auto PTZ Camera Integration**:
+  - Add support for controlling PTZ cameras
+  - Create auto-focus on anomaly regions
+  - Priority: Low
+  - New files:
+    - backend/services/ptz_service.js
+    - frontend/src/components/PTZControls.js
+
+- **Implement Smart Zone Masking**:
+  - Add UI for defining non-sensitive areas
+  - Modify detection to ignore masked zones
+  - Priority: Medium
+  - New files:
+    - backend/models/ZoneMask.js
+    - frontend/src/components/ZoneMaskEditor.js
+
+- **Implement AI-Assisted Crowd Control**:
+  - Add people counting functionality
+  - Create threshold triggers for crowded areas
+  - Priority: Medium
+  - New files:
+    - ml_service/app/services/crowd_detector.py
+    - frontend/src/components/CrowdMonitor.js
+
+- **Implement Audio Detection**:
+  - Add audio capture and analysis capabilities
+  - Integrate audio signals with anomaly detection
+  - Priority: Low
+  - New files:
+    - ml_service/app/services/audio_detector.py
+    - frontend/src/components/AudioMonitor.js
+
+- **Implement Emergency Response Triggers**:
+  - Create emergency response UI
+  - Add API for triggering emergency systems
+  - Priority: Medium
+  - New files:
+    - backend/services/emergency_service.js
+    - frontend/src/components/EmergencyTrigger.js
+
+### 8. Mobile-First Monitoring
+
+- **Implement PWA Capabilities**:
+  - Configure frontend for Progressive Web App
+  - Add offline capabilities and mobile optimization
+  - Priority: Medium
+  - File paths:
+    - frontend/public/manifest.json
+    - frontend/src/service-worker.js
+
+- **Implement Map View with Anomaly Pins**:
+  - Add interactive map of camera locations
+  - Create anomaly pin visualization on map
+  - Priority: Medium
+  - New files:
+    - frontend/src/components/CameraMap.js
+    - frontend/src/components/AnomalyMap.js
+
+## Implementation Plan
+
+1. **First Phase (Essential Features)**:
+   - Fix MoviNet configuration
+   - Improve temporal context filtering
+   - Implement 2FA for admin users
+   - Test and fix alert delivery
+   - Enhance incident acknowledgment
+
+2. **Second Phase (Core Enhancements)**:
+   - Implement FaceNet integration
+   - Create heatmap overlay
+   - Add schedule-based sensitivity
+   - Implement AI learning feedback
+   - Implement exportable reports and analytics
+   - Add smart zone masking
+
+3. **Third Phase (Advanced Features)**:
+   - Implement PTZ camera integration
+   - Add crowd control features
+   - Integrate audio detection
+   - Create emergency response triggers
+   - Develop PWA capabilities
+   - Implement map view with anomaly pins
+
+## Getting Started
+
+To begin implementing these improvements:
+
+1. Start with fixing existing features in Phase 1
+2. Run comprehensive tests after each implementation
+3. Follow the priority markings for optimal development flow 

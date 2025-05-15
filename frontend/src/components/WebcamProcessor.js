@@ -94,6 +94,9 @@ const WebcamProcessor = ({
   const [anomalyAlert, setAnomalyAlert] = useState(null);
   const [alertVisible, setAlertVisible] = useState(false);
 
+  // Add frameCount state variable
+  const [frameCount, setFrameCount] = useState(0);
+
   // Process each video frame with zoom and pan
   const processFrame = useCallback(() => {
     if (!videoRef.current || !canvasRef.current) return;
@@ -181,21 +184,31 @@ const WebcamProcessor = ({
       ctx.stroke();
     }
 
-    // Send frame to backend for ML processing
-    if (isCameraOn && canvasRef.current) {
-      const frameData = canvas.toDataURL('image/jpeg', 0.5);
-      console.log('Sending frame to backend for ML processing');
-      webSocketService.send({
-        type: 'frame',
-        cameraId: cameraId,
-        frame: frameData,
-        cameraLocation: cameraLocation
-      });
+    // Send frame to backend for ML processing with rate limiting
+    if (isCameraOn && canvasRef.current && wsConnected) {
+      // Only send every 8th frame to reduce load (approx 3-4 FPS from 30 FPS video)
+      if (frameCount % 8 === 0) {
+        // Get frame data from canvas at reduced quality (0.5) to minimize data size
+        const frameData = canvas.toDataURL('image/jpeg', 0.5);
+        
+        // Send frame with camera metadata
+        webSocketService.send({
+          type: 'frame',
+          cameraId: cameraId,
+          frame: frameData,
+          cameraLocation: cameraLocation || 'Unknown Location',
+          cameraName: type === 'webcam' ? 'Webcam' : 'IP Camera'
+        });
+        
+        console.log('Sent frame to ML service for analysis');
+      }
+      // Use the state setter function to update frameCount
+      setFrameCount(prevCount => prevCount + 1);
     }
 
     const id = requestAnimationFrame(processFrame);
     setFrameId(id);
-  }, [zoomLevel, panOffset, isSelectingRegion, selectionStart, selectionEnd, selectedRegion, cameraId, cameraLocation, isCameraOn]);
+  }, [zoomLevel, panOffset, isSelectingRegion, selectionStart, selectionEnd, selectedRegion, cameraId, cameraLocation, isCameraOn, wsConnected]);
 
   // Add this helper function to rate limit frame sending (10 FPS max)
   const shouldSendFrame = (() => {
@@ -481,70 +494,83 @@ const WebcamProcessor = ({
     setCurrentPreset(preset);
   };
 
-  // Replace your current WebSocket useEffect with this more robust version
+  // Setup WebSocket connection and event listeners
   useEffect(() => {
-    // Only establish connection when the component is truly ready
-    if (!isCameraOn) return;
-    
-    // Connect to WebSocket if not already connected
+    // Initialize WebSocket connection
     webSocketService.connect();
     
-    // Register message handler
-    const unsubscribe = webSocketService.addListener('message', handleWebSocketMessage);
-    
-    return () => {
-      unsubscribe();
-      // Don't disconnect here - let the service manage the connection
-    };
-  }, [isCameraOn]); // Only react to camera state changes
-
-  // Add a separate handler function
-  const handleWebSocketMessage = useCallback((message) => {
-    console.log('Received WebSocket message:', message);
-    
-    if (message.type === 'anomaly_detected') {
-      console.log('ANOMALY DETECTED!', message.data);
-      
-      // Set the anomaly data
-      setAnomalyAlert({
-        type: message.data.type || 'violence',
-        confidence: message.data.confidence,
-        timestamp: message.data.timestamp || new Date().toISOString()
-      });
-
-      // Show the alert
-      setAlertVisible(true);
-      setMotionDetected(true);
-      
-      // Call the parent handler if provided
-      if (onMotionDetected) {
-        onMotionDetected({
-          cameraId,
-          timestamp: message.data.timestamp || new Date().toISOString(),
-          confidence: message.data.confidence,
-          anomalyId: message.data.id,
-          type: message.data.type || 'violence'
+    // Listen for messages from the server
+    const messageListener = (message) => {
+      // Handle anomaly detected messages
+      if (message.type === 'anomaly_detected') {
+        console.log('Anomaly detected:', message.data);
+        
+        // Set anomaly alert with data from ML service
+        setAnomalyAlert({
+          type: message.data.type || 'unknown',
+          confidence: message.data.confidence || 0,
+          severity: message.data.severityLevel || 'medium',
+          boundingBox: message.data.boundingBox || null,
+          timestamp: message.data.timestamp || new Date().toISOString()
         });
-      }
-      
-      // Dispatch a custom event for test mode
-      const anomalyEvent = new CustomEvent('anomaly-detected', {
-        detail: {
-          cameraId,
-          timestamp: message.data.timestamp || new Date().toISOString(),
-          confidence: message.data.confidence,
-          type: message.data.type || 'violence'
+        
+        // Show alert and trigger callback if provided
+        setAlertVisible(true);
+        if (onMotionDetected) {
+          onMotionDetected({
+            type: 'anomaly',
+            details: message.data
+          });
         }
-      });
-      window.dispatchEvent(anomalyEvent);
+        
+        // Auto-hide alert after 10 seconds
+        setTimeout(() => {
+          setAlertVisible(false);
+        }, 10000);
+      }
+    };
+    
+    // Add connection status listeners
+    const openListener = () => {
+      console.log('WebSocket connected');
+      setWsConnected(true);
       
-      // Hide alert after 10 seconds
-      setTimeout(() => {
-        setAlertVisible(false);
-        setMotionDetected(false);
-      }, 10000);
-    }
-  }, [cameraId, onMotionDetected]);
+      // Send camera info when connection is established
+      webSocketService.send({
+        type: 'camera_info',
+        cameraId: cameraId,
+        cameraName: type === 'webcam' ? 'Webcam' : 'IP Camera',
+        cameraLocation: cameraLocation || 'Unknown Location'
+      });
+    };
+    
+    const closeListener = () => {
+      console.log('WebSocket disconnected');
+      setWsConnected(false);
+      // Increment reconnect attempts for UI feedback
+      setReconnectAttempt(prev => prev + 1);
+    };
+    
+    const errorListener = (error) => {
+      console.error('WebSocket error:', error);
+      setError('Connection error: ' + (error.message || 'Unknown error'));
+    };
+    
+    // Register all listeners
+    webSocketService.addListener('message', messageListener);
+    webSocketService.addListener('open', openListener);
+    webSocketService.addListener('close', closeListener);
+    webSocketService.addListener('error', errorListener);
+    
+    // Cleanup function
+    return () => {
+      // Remove all listeners when component unmounts
+      webSocketService.removeListener('message', messageListener);
+      webSocketService.removeListener('open', openListener);
+      webSocketService.removeListener('close', closeListener);
+      webSocketService.removeListener('error', errorListener);
+    };
+  }, [cameraId, cameraLocation, type, onMotionDetected]);
 
   // Get available cameras
   const getAvailableCameras = async () => {
@@ -985,33 +1011,6 @@ const WebcamProcessor = ({
     }
     return "Retry connection";
   };
-
-  // Update useEffect to track connection status
-  useEffect(() => {
-    if (!isCameraOn) return;
-    
-    webSocketService.connect();
-    
-    const onOpen = () => setWsConnected(true);
-    const onClose = () => setWsConnected(false);
-    const onMessage = handleWebSocketMessage;
-    
-    const unsubscribeOpen = webSocketService.addListener('open', onOpen);
-    const unsubscribeClose = webSocketService.addListener('close', onClose);
-    const unsubscribeMessage = webSocketService.addListener('message', onMessage);
-    
-    // Check initial connection state
-    setWsConnected(
-      webSocketService.socket && 
-      webSocketService.socket.readyState === WebSocket.OPEN
-    );
-    
-    return () => {
-      unsubscribeOpen();
-      unsubscribeClose();
-      unsubscribeMessage();
-    };
-  }, [isCameraOn, handleWebSocketMessage]);
 
   // Update the testViolenceDetection function to actually call the test endpoint
   const testViolenceDetection = async () => {
@@ -1539,37 +1538,39 @@ const WebcamProcessor = ({
         </Tooltip>
       )}
 
-      {/* Violence alert */}
+      {/* Anomaly Alert Overlay */}
       {alertVisible && anomalyAlert && (
-        <Box sx={{
-          position: 'absolute',
-          top: '50%',
-          left: '50%',
-          transform: 'translate(-50%, -50%)',
-          backgroundColor: 'rgba(255,0,0,0.9)',
-          color: 'white',
-          padding: '20px',
-          borderRadius: '8px',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          zIndex: 999,
-          minWidth: '280px',
-          boxShadow: '0px 0px 20px rgba(0,0,0,0.5)'
-        }}>
-          <AlertIcon sx={{ fontSize: 64, mb: 1 }} />
-          <Typography variant="h5" fontWeight="bold" textAlign="center">
-            VIOLENCE DETECTED
-          </Typography>
-          <Typography variant="body1" sx={{ mt: 1 }} textAlign="center">
-            Type: {anomalyAlert.type || 'Unknown'}
-          </Typography>
-          <Typography variant="body1" sx={{ mt: 0.5 }} textAlign="center">
-            Confidence: {(anomalyAlert.confidence * 100).toFixed(1)}%
-          </Typography>
-          <Typography variant="body2" sx={{ mt: 2, opacity: 0.8 }} textAlign="center">
-            {new Date(anomalyAlert.timestamp).toLocaleTimeString()}
-          </Typography>
+        <Box 
+          sx={{
+            position: 'absolute',
+            top: 10,
+            left: 10,
+            right: 10,
+            padding: 2,
+            backgroundColor: 'rgba(0, 0, 0, 0.7)',
+            color: 'white',
+            borderRadius: 1,
+            display: 'flex',
+            alignItems: 'center',
+            zIndex: 10
+          }}
+        >
+          <AlertIcon 
+            sx={{ 
+              mr: 2, 
+              color: anomalyAlert.severity === 'high' ? 'error.main' : 
+                     anomalyAlert.severity === 'medium' ? 'warning.main' : 'info.main' 
+            }} 
+          />
+          <Box>
+            <Typography variant="subtitle1">
+              {anomalyAlert.type.toUpperCase()} Detected!
+            </Typography>
+            <Typography variant="body2">
+              Confidence: {(anomalyAlert.confidence * 100).toFixed(1)}% | 
+              Severity: {anomalyAlert.severity}
+            </Typography>
+          </Box>
         </Box>
       )}
 

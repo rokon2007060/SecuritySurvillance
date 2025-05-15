@@ -16,7 +16,7 @@ A modern, automated security surveillance system for real-time violence and anom
 
 The system follows a microservice architecture:
 
-- **Frontend**: React + WebSocket + TailwindCSS
+- **Frontend**: React + Material UI + WebSocket
 - **Backend**: Node.js + Express + MongoDB + Socket.IO
 - **ML Service**: Python + Flask + OpenCV + TensorFlow/MoViNet
 - **Notification**: Twilio (SMS), SendGrid (Email)
@@ -26,52 +26,26 @@ The system follows a microservice architecture:
 ## Prerequisites
 
 - Node.js (v14 or higher)
-- Python 3.9+
-- Docker and Docker Compose (recommended)
+- Python 3.9+ with venv
 - MongoDB (local or remote)
 - SMTP server access (for email notifications)
 - Twilio account (for SMS notifications)
 
 ## Installation
 
-### Option 1: Using Docker (Recommended)
+### Option 1: Quick Setup (Recommended)
 
-1. Clone the repository:
-   ```bash
-   git clone <repository-url>
-   cd SecuritySurvillance
-   ```
+Use the provided shell script to start all services at once:
 
-2. Create a `.env` file in the root directory:
-   ```
-   # Backend settings
-   NODE_ENV=development
-   PORT=5000
-   MONGODB_URI=mongodb://mongodb:27017/anomaly-detection
-   ML_SERVICE_URL=http://ml_service:5001
-   JWT_SECRET=your_jwt_secret
+```bash
+# Make the script executable if needed
+chmod +x start.sh
 
-   # Notification services
-   EMAIL_SERVICE=gmail
-   EMAIL_USER=your_email@gmail.com
-   EMAIL_PASS=your_email_password
-   TWILIO_ACCOUNT_SID=your_twilio_sid
-   TWILIO_AUTH_TOKEN=your_twilio_token
-   TWILIO_PHONE_NUMBER=your_twilio_phone
-   ADMIN_EMAIL=admin@example.com
-   SECURITY_PHONE=+1234567890
-   DASHBOARD_URL=http://localhost:3000/dashboard
-   ```
+# Run the system
+./start.sh
+```
 
-3. Build and start the containers:
-   ```bash
-   docker-compose up --build
-   ```
-
-4. Access the application:
-   - Frontend: http://localhost:3000
-   - Backend API: http://localhost:5000
-   - ML Service: http://localhost:5001
+This will start the ML service, backend server, and frontend development server all at once.
 
 ### Option 2: Manual Setup
 
@@ -79,7 +53,7 @@ The system follows a microservice architecture:
    ```bash
    git clone <repository-url>
    cd SecuritySurvillance
-   npm install
+   npm run install-all
    ```
 
 2. Set up Python environment for ML service:
@@ -91,61 +65,87 @@ The system follows a microservice architecture:
    ```
 
 3. Create `.env` files:
-   - In `/backend` directory (same as Docker env)
+   - In `/backend` directory:
+     ```
+     PORT=5000
+     MONGODB_URI=mongodb://localhost:27017/anomaly-detection
+     ML_SERVICE_URL=http://localhost:5001
+     JWT_SECRET=your_jwt_secret
+     EMAIL_SERVICE=gmail
+     EMAIL_USER=your_email@gmail.com
+     EMAIL_PASS=your_email_password
+     TWILIO_ACCOUNT_SID=your_twilio_sid
+     TWILIO_AUTH_TOKEN=your_twilio_token
+     TWILIO_PHONE_NUMBER=your_twilio_phone
+     ADMIN_EMAIL=admin@example.com
+     SECURITY_PHONE=+1234567890
+     DASHBOARD_URL=http://localhost:3000/dashboard
+     ```
    - In `/ml_service` directory:
      ```
      FLASK_APP=wsgi.py
      FLASK_ENV=development
+     PORT=5001
+     TF_CPP_MIN_LOG_LEVEL=2
      ```
 
 4. Start the MongoDB service (installation required)
 
-5. Start the backend server:
+5. Start all services in separate terminals:
+
+   **ML Service**
    ```bash
+   cd ml_service
+   source venv/bin/activate  # or venv\Scripts\activate on Windows
+   # Option 1: Using gunicorn (recommended for production)
+   gunicorn --bind 0.0.0.0:5001 wsgi:app
+   # Option 2: Using Flask development server
+   python app.py
+   ```
+
+   **Backend**
+   ```bash
+   # IMPORTANT: Always run from the backend directory
    cd backend
    npm start
    ```
 
-6. Start the ML service:
-   ```bash
-   cd ml_service
-   source venv/bin/activate
-   python wsgi.py
-   ```
-
-7. Start the frontend:
+   **Frontend**
    ```bash
    cd frontend
    npm start
    ```
 
-## ML Service
+6. Access the application at http://localhost:3000
 
-The ML microservice uses MoViNet A2 for violence detection, with a fallback to a custom CNN+LSTM model. The service provides:
+## Troubleshooting
 
-- Real-time anomaly detection on video frames
-- Bounding box detection for regions of interest
-- Confidence scoring for detected anomalies
-- Severity level classification (low/medium/high)
+### Common Issues
 
-### ML Model Testing
+1. **"Cannot find module './routes/reporting'"**: The reporting.js file has been added in this update. If you still see this error, ensure you're running the server from the backend directory.
 
-Test the ML service independently with:
+2. **"Anomalies.map is not a function"**: Fixed in this update by ensuring the anomalies state is always initialized as an array.
 
-```bash
-curl -X GET http://localhost:5001/test-video
-```
+3. **ML Service startup issues**: 
+   - Make sure you run ML service commands from the ml_service directory
+   - Use the new app.py script for direct launching or gunicorn for production
 
-### ML Model Retraining (Optional)
+4. **Port conflicts**: If you see "Something is already running on port 3000", answer "Y" to run on a different port or find and terminate the existing process.
 
-The ML model can be retrained with collected feedback data:
+5. **"Cannot find module '/home/rokon/System_project/SecuritySurvillance/server.js'"**: Always run the server from the correct directory (cd backend && npm start).
 
-1. Collect anomaly data with feedback in MongoDB
-2. Run the model training script:
-   ```bash
-   cd ml_service
-   python scripts/train_model.py
-   ```
+6. **TensorFlow Hardware Warnings**: These can be safely ignored, or set environment variable `TF_CPP_MIN_LOG_LEVEL=2`
+
+7. **CUDA Errors**: The system is optimized for CPU usage; GPU is optional
+
+8. **WebSocket Connection Issues**: Check your CORS settings and network configuration
+
+9. **MongoDB Connection Issues**: Verify MongoDB is running and connection string is correct
+
+### Logs
+
+- Backend logs: Check console or logs in `backend/logs/`
+- ML service logs: Check console or logs in `ml_service/logs/`
 
 ## API Endpoints
 
@@ -161,44 +161,18 @@ The ML model can be retrained with collected feedback data:
 - `GET /api/anomalies/:id`: Get anomaly details
 - `PUT /api/anomalies/:id`: Update anomaly (e.g., mark as reviewed)
 - `GET /api/dashboard/stats`: Get dashboard statistics
+- `GET /api/reporting/summary`: Get summary reporting statistics
+- `GET /api/reporting/camera/:id`: Get anomaly reports by camera
+- `GET /api/reporting/export`: Export anomaly data (admin only)
+- `GET /api/reporting/export-data`: Export anomaly data with format options (admin only)
+- `GET /api/reporting/trends`: Get time-based trend data for anomalies
 
 ### ML Service API
 
 - `GET /health`: Health check
 - `POST /detect`: Detect anomalies in a frame
+- `POST /detect-batch`: Process a batch of frames (more accurate)
 - `GET /test-video`: Run detection on a test video
-
-## WebSocket Communication
-
-The frontend communicates with the backend using WebSockets:
-
-1. Frontend connects to `/ws/video-feed`
-2. Frontend sends camera frames in base64 format
-3. Backend sends frames to ML service for processing
-4. When anomalies are detected, backend sends alerts via WebSocket
-5. Frontend displays alerts and highlights anomalies
-
-## Troubleshooting
-
-### Common Issues
-
-1. **TensorFlow Hardware Warnings**: Set environment variable `TF_CPP_MIN_LOG_LEVEL=2`
-2. **CUDA Errors**: The system is optimized for CPU usage; GPU is optional
-3. **WebSocket Connection Issues**: Check your CORS settings and network configuration
-4. **MongoDB Connection Issues**: Verify MongoDB is running and connection string is correct
-
-### Logs
-
-- Backend logs: Check console or logs in `backend/logs/`
-- ML service logs: Check console or logs in `ml_service/logs/`
-
-## Contributing
-
-1. Fork the repository
-2. Create your feature branch: `git checkout -b feature/amazing-feature`
-3. Commit your changes: `git commit -m 'Add some amazing feature'`
-4. Push to the branch: `git push origin feature/amazing-feature`
-5. Open a Pull Request
 
 ## License
 

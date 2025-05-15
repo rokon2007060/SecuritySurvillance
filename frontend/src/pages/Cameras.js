@@ -14,9 +14,37 @@ import {
   DialogActions,
   IconButton,
   Snackbar,
-  Alert
+  Alert,
+  Tabs,
+  Tab,
+  Paper
 } from '@mui/material';
-import { Add as AddIcon, Delete as DeleteIcon, Edit as EditIcon } from '@mui/icons-material';
+import { Add as AddIcon, Delete as DeleteIcon, Edit as EditIcon, Videocam as VideocamIcon } from '@mui/icons-material';
+import axios from 'axios';
+import WebcamProcessor from '../components/WebcamProcessor';
+import PTZControls from '../components/PTZControls';
+import CameraZoneEditor from '../components/CameraZoneEditor';
+
+// TabPanel component for tab content
+function TabPanel(props) {
+  const { children, value, index, ...other } = props;
+
+  return (
+    <div
+      role="tabpanel"
+      hidden={value !== index}
+      id={`camera-tabpanel-${index}`}
+      aria-labelledby={`camera-tab-${index}`}
+      {...other}
+    >
+      {value === index && (
+        <Box sx={{ p: 3 }}>
+          {children}
+        </Box>
+      )}
+    </div>
+  );
+}
 
 const Cameras = () => {
   const [cameras, setCameras] = useState([]);
@@ -26,9 +54,20 @@ const Cameras = () => {
     name: '',
     location: '',
     ipAddress: '',
-    status: 'active'
+    status: 'active',
+    type: 'fixed', // 'fixed' or 'ptz'
+    settings: {
+      ptz: {
+        autoTrack: false,
+        presets: []
+      },
+      zones: []
+    }
   });
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
+  const [selectedCamera, setSelectedCamera] = useState(null);
+  const [tabValue, setTabValue] = useState(0);
+  const [viewMode, setViewMode] = useState('list'); // 'list' or 'detail'
 
   useEffect(() => {
     fetchCameras();
@@ -36,9 +75,13 @@ const Cameras = () => {
 
   const fetchCameras = async () => {
     try {
-      const response = await fetch('http://localhost:5000/api/cameras');
-      const data = await response.json();
-      setCameras(data);
+      const token = localStorage.getItem('token');
+      const response = await axios.get('http://localhost:5000/api/cameras', {
+        headers: {
+          'x-auth-token': token
+        }
+      });
+      setCameras(response.data);
     } catch (error) {
       console.error('Error fetching cameras:', error);
       setSnackbar({
@@ -52,14 +95,32 @@ const Cameras = () => {
   const handleOpen = (camera = null) => {
     if (camera) {
       setEditingCamera(camera);
-      setFormData(camera);
+      setFormData({
+        ...camera,
+        type: camera.type || 'fixed',
+        settings: camera.settings || {
+          ptz: {
+            autoTrack: false,
+            presets: []
+          },
+          zones: []
+        }
+      });
     } else {
       setEditingCamera(null);
       setFormData({
         name: '',
         location: '',
         ipAddress: '',
-        status: 'active'
+        status: 'active',
+        type: 'fixed',
+        settings: {
+          ptz: {
+            autoTrack: false,
+            presets: []
+          },
+          zones: []
+        }
       });
     }
     setOpen(true);
@@ -72,15 +133,37 @@ const Cameras = () => {
       name: '',
       location: '',
       ipAddress: '',
-      status: 'active'
+      status: 'active',
+      type: 'fixed',
+      settings: {
+        ptz: {
+          autoTrack: false,
+          presets: []
+        },
+        zones: []
+      }
     });
   };
 
   const handleChange = (e) => {
+    const { name, value } = e.target;
+    
+    if (name.includes('.')) {
+      // Handle nested properties
+      const [parent, child] = name.split('.');
+      setFormData({
+        ...formData,
+        [parent]: {
+          ...formData[parent],
+          [child]: value
+        }
+      });
+    } else {
     setFormData({
       ...formData,
-      [e.target.name]: e.target.value
+        [name]: value
     });
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -91,16 +174,17 @@ const Cameras = () => {
         : 'http://localhost:5000/api/cameras';
       
       const method = editingCamera ? 'PUT' : 'POST';
+      const token = localStorage.getItem('token');
       
-      const response = await fetch(url, {
+      await axios({
         method,
+        url,
         headers: {
           'Content-Type': 'application/json',
+          'x-auth-token': token
         },
-        body: JSON.stringify(formData),
+        data: formData
       });
-
-      if (!response.ok) throw new Error('Failed to save camera');
 
       setSnackbar({
         open: true,
@@ -124,11 +208,12 @@ const Cameras = () => {
     if (!window.confirm('Are you sure you want to delete this camera?')) return;
 
     try {
-      const response = await fetch(`http://localhost:5000/api/cameras/${id}`, {
-        method: 'DELETE',
+      const token = localStorage.getItem('token');
+      await axios.delete(`http://localhost:5000/api/cameras/${id}`, {
+        headers: {
+          'x-auth-token': token
+        }
       });
-
-      if (!response.ok) throw new Error('Failed to delete camera');
 
       setSnackbar({
         open: true,
@@ -137,6 +222,11 @@ const Cameras = () => {
       });
       
       fetchCameras();
+      
+      if (selectedCamera && selectedCamera._id === id) {
+        setSelectedCamera(null);
+        setViewMode('list');
+      }
     } catch (error) {
       console.error('Error deleting camera:', error);
       setSnackbar({
@@ -146,9 +236,66 @@ const Cameras = () => {
       });
     }
   };
+  
+  const handleCameraSelect = (camera) => {
+    setSelectedCamera(camera);
+    setViewMode('detail');
+    setTabValue(0);
+  };
+  
+  const handleBackToList = () => {
+    setSelectedCamera(null);
+    setViewMode('list');
+  };
+  
+  const handleTabChange = (event, newValue) => {
+    setTabValue(newValue);
+  };
+  
+  const handleZonesUpdated = async (updatedZones) => {
+    try {
+      if (!selectedCamera) return;
+      
+      const token = localStorage.getItem('token');
+      await axios.put(`http://localhost:5000/api/cameras/${selectedCamera._id}`, {
+        settings: {
+          ...selectedCamera.settings,
+          zones: updatedZones
+        }
+      }, {
+        headers: {
+          'x-auth-token': token
+        }
+      });
+      
+      // Update the selected camera in state
+      setSelectedCamera({
+        ...selectedCamera,
+        settings: {
+          ...selectedCamera.settings,
+          zones: updatedZones
+        }
+      });
+      
+      setSnackbar({
+        open: true,
+        message: 'Camera zones updated successfully',
+        severity: 'success'
+      });
+    } catch (error) {
+      console.error('Error updating camera zones:', error);
+      setSnackbar({
+        open: true,
+        message: 'Failed to update camera zones',
+        severity: 'error'
+      });
+    }
+  };
 
   return (
     <Box sx={{ p: 3 }}>
+      {viewMode === 'list' ? (
+        <>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 3 }}>
         <Typography variant="h4">Camera Management</Typography>
         <Button
@@ -175,11 +322,20 @@ const Cameras = () => {
                 <Typography color="textSecondary" gutterBottom>
                   IP Address: {camera.ipAddress}
                 </Typography>
+                    <Typography color="textSecondary" gutterBottom>
+                      Type: {camera.type === 'ptz' ? 'PTZ Camera' : 'Fixed Camera'}
+                    </Typography>
                 <Typography color="textSecondary">
                   Status: {camera.status}
                 </Typography>
               </CardContent>
               <CardActions>
+                    <Button
+                      startIcon={<VideocamIcon />}
+                      onClick={() => handleCameraSelect(camera)}
+                    >
+                      View
+                    </Button>
                 <IconButton
                   color="primary"
                   onClick={() => handleOpen(camera)}
@@ -197,64 +353,151 @@ const Cameras = () => {
           </Grid>
         ))}
       </Grid>
+        </>
+      ) : (
+        // Camera detail view
+        <>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 3 }}>
+            <Box>
+              <Button variant="outlined" onClick={handleBackToList} sx={{ mr: 2 }}>
+                Back to List
+              </Button>
+              <Typography variant="h4" component="span">
+                {selectedCamera.name} - {selectedCamera.location}
+              </Typography>
+            </Box>
+            <Box>
+              <Button
+                variant="outlined"
+                color="primary"
+                onClick={() => handleOpen(selectedCamera)}
+                sx={{ mr: 2 }}
+              >
+                Edit
+              </Button>
+              <Button
+                variant="outlined"
+                color="error"
+                onClick={() => handleDelete(selectedCamera._id)}
+              >
+                Delete
+              </Button>
+            </Box>
+          </Box>
+          
+          <Paper sx={{ mb: 3 }}>
+            <Tabs value={tabValue} onChange={handleTabChange} centered>
+              <Tab label="Live View" />
+              {selectedCamera.type === 'ptz' && <Tab label="PTZ Controls" />}
+              <Tab label="Zone Editor" />
+            </Tabs>
+          </Paper>
+          
+          <TabPanel value={tabValue} index={0}>
+            <WebcamProcessor 
+              cameraId={selectedCamera._id}
+              type={selectedCamera.ipAddress ? 'ip' : 'webcam'}
+              ipAddress={selectedCamera.ipAddress}
+              cameraLocation={selectedCamera.location}
+            />
+          </TabPanel>
+          
+          {selectedCamera.type === 'ptz' && (
+            <TabPanel value={tabValue} index={1}>
+              <PTZControls 
+                cameraId={selectedCamera._id}
+                onError={(message) => setSnackbar({
+                  open: true,
+                  message,
+                  severity: 'error'
+                })}
+              />
+            </TabPanel>
+          )}
+          
+          <TabPanel value={tabValue} index={selectedCamera.type === 'ptz' ? 2 : 1}>
+            <CameraZoneEditor 
+              cameraId={selectedCamera._id}
+              onZonesUpdated={handleZonesUpdated}
+            />
+          </TabPanel>
+        </>
+      )}
 
-      <Dialog open={open} onClose={handleClose}>
-        <DialogTitle>
-          {editingCamera ? 'Edit Camera' : 'Add New Camera'}
-        </DialogTitle>
+      {/* Camera Form Dialog */}
+      <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
+        <DialogTitle>{editingCamera ? 'Edit Camera' : 'Add Camera'}</DialogTitle>
         <form onSubmit={handleSubmit}>
           <DialogContent>
             <TextField
-              autoFocus
-              margin="dense"
               name="name"
               label="Camera Name"
-              type="text"
-              fullWidth
               value={formData.name}
               onChange={handleChange}
+              fullWidth
+              margin="normal"
               required
             />
             <TextField
-              margin="dense"
               name="location"
               label="Location"
-              type="text"
-              fullWidth
               value={formData.location}
               onChange={handleChange}
+              fullWidth
+              margin="normal"
               required
             />
             <TextField
-              margin="dense"
               name="ipAddress"
               label="IP Address"
-              type="text"
-              fullWidth
               value={formData.ipAddress}
               onChange={handleChange}
-              required
+              fullWidth
+              margin="normal"
+              helperText="Leave empty for local webcam"
             />
             <TextField
-              margin="dense"
+              select
               name="status"
               label="Status"
-              type="text"
-              fullWidth
               value={formData.status}
               onChange={handleChange}
-              required
-            />
+              fullWidth
+              margin="normal"
+              SelectProps={{
+                native: true,
+              }}
+            >
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+              <option value="maintenance">Maintenance</option>
+            </TextField>
+            <TextField
+              select
+              name="type"
+              label="Camera Type"
+              value={formData.type}
+              onChange={handleChange}
+              fullWidth
+              margin="normal"
+              SelectProps={{
+                native: true,
+              }}
+            >
+              <option value="fixed">Fixed Camera</option>
+              <option value="ptz">PTZ Camera</option>
+            </TextField>
           </DialogContent>
           <DialogActions>
             <Button onClick={handleClose}>Cancel</Button>
             <Button type="submit" variant="contained" color="primary">
-              {editingCamera ? 'Update' : 'Add'}
+              Save
             </Button>
           </DialogActions>
         </form>
       </Dialog>
 
+      {/* Snackbar for notifications */}
       <Snackbar
         open={snackbar.open}
         autoHideDuration={6000}
@@ -263,7 +506,6 @@ const Cameras = () => {
         <Alert
           onClose={() => setSnackbar({ ...snackbar, open: false })}
           severity={snackbar.severity}
-          sx={{ width: '100%' }}
         >
           {snackbar.message}
         </Alert>

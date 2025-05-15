@@ -31,8 +31,6 @@ import {
 } from '@mui/icons-material';
 import WebcamProcessor from '../components/WebcamProcessor';
 import {
-  BarChart,
-  Bar,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -63,30 +61,21 @@ const Dashboard = () => {
   useEffect(() => {
     const fetchData = async () => {
       try {
+        // Get the auth token
+        const token = localStorage.getItem('token');
+        const headers = { 'x-auth-token': token };
+
         // Fetch cameras
-        const camerasResponse = await axios.get('http://localhost:5000/api/cameras');
+        const camerasResponse = await axios.get('http://localhost:5000/api/cameras', { headers });
         setCameras(camerasResponse.data);
 
-        // Fetch stats
-        // const statsResponse = await axios.get('http://localhost:5000/api/stats');
-        // setStats({
-        //   totalAnomalies: statsResponse.data.totalAnomalies,
-        //   activeCameras: statsResponse.data.activeCameras,
-        //   recentAnomalies: statsResponse.data.recentAnomalies
-        // });
-
-
-
-        // Mock stats since endpoint doesn't exist
-        const mockStats = {
-          totalAnomalies: camerasResponse.data.length * 5,
-          activeCameras: camerasResponse.data.filter(cam => cam.status === 'active').length,
-          recentAnomalies: Array(24).fill().map((_, i) => ({
-            timestamp: new Date(Date.now() - i * 3600000).toISOString(),
-            count: Math.floor(Math.random() * 5)
-          }))
-        };
-        setStats(mockStats);
+        // Fetch dashboard statistics
+        const statsResponse = await axios.get('http://localhost:5000/api/dashboard/stats', { headers });
+        setStats({
+          totalAnomalies: statsResponse.data.totalAnomalies || 0,
+          activeCameras: statsResponse.data.activeCameras || 0,
+          recentAnomalies: statsResponse.data.recentAnomalies || []
+        });
 
         setLoading(false);
       } catch (err) {

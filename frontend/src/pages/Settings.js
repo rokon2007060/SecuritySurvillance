@@ -10,8 +10,11 @@ import {
   FormControlLabel,
   Divider,
   Snackbar,
-  Alert
+  Alert,
+  Container
 } from '@mui/material';
+import TwoFactorSetup from '../components/TwoFactorSetup';
+import axios from 'axios';
 
 const Settings = () => {
   const [settings, setSettings] = useState({
@@ -22,18 +25,56 @@ const Settings = () => {
     phoneNumber: '',
     notificationInterval: 5
   });
+  const [user, setUser] = useState(null);
+  const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    fetchUserData();
     fetchSettings();
   }, []);
 
+  const fetchUserData = async () => {
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) return;
+
+      const response = await axios.get('http://localhost:5000/api/auth/me', {
+        headers: {
+          'x-auth-token': token
+        }
+      });
+
+      setUser(response.data);
+      
+      // Check if 2FA is enabled
+      setTwoFactorEnabled(response.data.preferences?.twoFactorEnabled || false);
+    } catch (error) {
+      console.error('Error fetching user data:', error);
+      setSnackbar({
+        open: true,
+        message: 'Failed to fetch user data',
+        severity: 'error'
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const fetchSettings = async () => {
     try {
-      const response = await fetch('http://localhost:5000/api/settings');
-      if (response.ok) {
-        const data = await response.json();
-        setSettings(data);
+      const token = localStorage.getItem('token');
+      if (!token) return;
+
+      const response = await axios.get('http://localhost:5000/api/settings', {
+        headers: {
+          'x-auth-token': token
+        }
+      });
+      
+      if (response.data) {
+        setSettings(response.data);
       }
     } catch (error) {
       console.error('Error fetching settings:', error);
@@ -56,15 +97,19 @@ const Settings = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      const response = await fetch('http://localhost:5000/api/settings', {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(settings),
-      });
+      const token = localStorage.getItem('token');
+      if (!token) return;
 
-      if (!response.ok) throw new Error('Failed to update settings');
+      const response = await axios.put(
+        'http://localhost:5000/api/settings',
+        settings,
+        {
+        headers: {
+            'x-auth-token': token,
+            'Content-Type': 'application/json'
+          }
+        }
+      );
 
       setSnackbar({
         open: true,
@@ -81,11 +126,23 @@ const Settings = () => {
     }
   };
 
+  const handleTwoFactorStatusChange = (enabled) => {
+    setTwoFactorEnabled(enabled);
+  };
+
   return (
+    <Container maxWidth="md">
     <Box sx={{ p: 3 }}>
       <Typography variant="h4" gutterBottom>
-        Settings
+          Account Settings
       </Typography>
+
+        {/* Two-Factor Authentication Setup */}
+        <TwoFactorSetup 
+          isEnabled={twoFactorEnabled} 
+          onStatusChange={handleTwoFactorStatusChange}
+          user={user}
+        />
 
       <Card sx={{ mb: 3 }}>
         <CardContent>
@@ -191,6 +248,7 @@ const Settings = () => {
         </Alert>
       </Snackbar>
     </Box>
+    </Container>
   );
 };
 

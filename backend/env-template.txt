@@ -1,0 +1,11 @@
+JWT_SECRET=security_surveillance_jwt_secret_key
+MONGO_URI=mongodb://localhost:27017/security-surveillance
+
+# Email Configuration
+EMAIL_SERVICE=gmail
+EMAIL_HOST=smtp.gmail.com
+EMAIL_PORT=587
+EMAIL_SECURE=false
+EMAIL_USER=asrkn3789@gmail.com
+EMAIL_PASSWORD=rtbkqobkpqjtbkbe
+EMAIL_FROM="Security System <asrkn3789@gmail.com>" 
