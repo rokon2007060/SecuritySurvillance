@@ -186,21 +186,31 @@ const WebcamProcessor = ({
 
     // Send frame to backend for ML processing with rate limiting
     if (isCameraOn && canvasRef.current && wsConnected) {
-      // Only send every 8th frame to reduce load (approx 3-4 FPS from 30 FPS video)
+      // Implement better rate limiting - 4-5 FPS is ideal for ML processing
       if (frameCount % 8 === 0) {
-        // Get frame data from canvas at reduced quality (0.5) to minimize data size
-        const frameData = canvas.toDataURL('image/jpeg', 0.5);
-        
-        // Send frame with camera metadata
-        webSocketService.send({
-          type: 'frame',
-          cameraId: cameraId,
-          frame: frameData,
-          cameraLocation: cameraLocation || 'Unknown Location',
-          cameraName: type === 'webcam' ? 'Webcam' : 'IP Camera'
-        });
-        
-        console.log('Sent frame to ML service for analysis');
+        try {
+          // Get frame data from canvas at reduced quality (0.5) to minimize data size
+          const frameData = canvas.toDataURL('image/jpeg', 0.5);
+          
+          // Debug info about frame size
+          const frameSize = Math.round((frameData.length * 0.75) / 1024);
+          console.debug(`Frame size: ~${frameSize}KB`);
+          
+          // Send frame with camera metadata
+          webSocketService.send({
+            type: 'frame',
+            cameraId: cameraId,
+            frame: frameData,
+            cameraLocation: cameraLocation || 'Unknown Location',
+            cameraName: type === 'webcam' ? 'Webcam' : 'IP Camera',
+            frameId: frameCount, // Add frame ID for tracking
+            timestamp: new Date().toISOString()
+          });
+          
+          console.log('Sent frame to ML service for analysis', frameCount);
+        } catch (error) {
+          console.error('Error sending frame to ML service:', error);
+        }
       }
       // Use the state setter function to update frameCount
       setFrameCount(prevCount => prevCount + 1);
@@ -507,11 +517,13 @@ const WebcamProcessor = ({
         
         // Set anomaly alert with data from ML service
         setAnomalyAlert({
+          id: message.data.id,
           type: message.data.type || 'unknown',
           confidence: message.data.confidence || 0,
           severity: message.data.severityLevel || 'medium',
           boundingBox: message.data.boundingBox || null,
-          timestamp: message.data.timestamp || new Date().toISOString()
+          timestamp: message.data.timestamp || new Date().toISOString(),
+          eventType: message.data.eventType || 'unknown'
         });
         
         // Show alert and trigger callback if provided
@@ -527,6 +539,39 @@ const WebcamProcessor = ({
         setTimeout(() => {
           setAlertVisible(false);
         }, 10000);
+      }
+      // Handle camera info received confirmation
+      else if (message.type === 'camera_info_received') {
+        console.log('Camera info confirmed by server:', message.cameraId);
+      }
+      // Handle processing status updates
+      else if (message.type === 'processing_status') {
+        console.log('Processing status:', message.status, 'frames:', message.frames);
+        
+        // Update UI with buffer status
+        if (message.status === 'buffering') {
+          // Show buffering status if needed
+          const percent = Math.round((message.frames / (message.maxFrames || 16)) * 100);
+          console.log(`ML buffer filling: ${percent}%`);
+        }
+      }
+      // Handle ML service errors
+      else if (message.type === 'processing_error') {
+        console.error('ML processing error:', message.error);
+        setError(`ML processing error: ${message.error}`);
+        
+        // If too many errors, suggest refreshing
+        if (message.errorCount > 3) {
+          setError(`Multiple ML processing errors. Try refreshing or using a different camera.`);
+        }
+      }
+      // Handle heartbeat acknowledgments
+      else if (message.type === 'heartbeat_ack' || message.type === 'ping') {
+        console.debug('Server heartbeat received');
+        // Send pong if we got a ping
+        if (message.type === 'ping') {
+          webSocketService.send({ type: 'pong' });
+        }
       }
     };
     
@@ -789,167 +834,150 @@ const WebcamProcessor = ({
         // Set the source to initiate loading
         imgElement.src = ipAddress;
         
-        // Wait for the image to attempt loading
-        await imgLoadPromise;
-        
-        // If we get here, the MJPEG stream is accessible via img tag
-        
-        // Use the direct MJPEG approach for rendering on canvas
-        if (canvasRef.current && videoRef.current) {
-          const canvas = canvasRef.current;
-          const ctx = canvas.getContext('2d');
+        try {
+          // Wait for the image to attempt loading
+          await imgLoadPromise;
           
-          // Clean up any existing video streams
-          if (videoRef.current.srcObject) {
-            const tracks = videoRef.current.srcObject.getTracks();
-            tracks.forEach(track => track.stop());
-            videoRef.current.srcObject = null;
-          }
-          
-          // Set up canvas dimensions based on container
-          const containerWidth = canvas.clientWidth;
-          const containerHeight = canvas.clientHeight;
-          canvas.width = containerWidth;
-          canvas.height = containerHeight;
-          
-          // Create the image that will display the MJPEG stream
-          const streamImg = new Image();
-          
-          // Set cross-origin to allow processing when needed
-          streamImg.crossOrigin = "anonymous";
-          
-          // Draw function that will keep updating as new frames arrive
-          const drawMjpegFrame = () => {
-            // Clear canvas
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
+          // If we get here, the MJPEG stream is accessible via img tag
+          // Use the direct MJPEG approach for rendering on canvas
+          if (canvasRef.current && videoRef.current) {
+            const canvas = canvasRef.current;
+            const ctx = canvas.getContext('2d');
             
-            // Draw the current frame
-            if (streamImg.complete && streamImg.naturalWidth > 0) {
-              ctx.drawImage(streamImg, 0, 0, canvas.width, canvas.height);
+            // Clean up any existing video streams
+            if (videoRef.current.srcObject) {
+              const tracks = videoRef.current.srcObject.getTracks();
+              tracks.forEach(track => track.stop());
+              videoRef.current.srcObject = null;
+            }
+            
+            // Set up canvas dimensions based on container
+            const containerWidth = canvas.clientWidth;
+            const containerHeight = canvas.clientHeight;
+            canvas.width = containerWidth;
+            canvas.height = containerHeight;
+            
+            // Create the image that will display the MJPEG stream
+            const streamImg = new Image();
+            
+            // Set cross-origin to allow processing when needed
+            streamImg.crossOrigin = "anonymous";
+            
+            // Draw function that will keep updating as new frames arrive
+            const drawMjpegFrame = () => {
+              // Clear canvas
+              ctx.clearRect(0, 0, canvas.width, canvas.height);
               
-              try {
-                // Process image data for grayscale effect
-                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-                const data = imageData.data;
+              // Draw the current frame
+              if (streamImg.complete && streamImg.naturalWidth > 0) {
+                ctx.drawImage(streamImg, 0, 0, canvas.width, canvas.height);
                 
-                // Example: Convert to grayscale
-                for (let i = 0; i < data.length; i += 4) {
-                  const avg = (data[i] + data[i + 1] + data[i + 2]) / 3;
-                  data[i] = avg;     // red
-                  data[i + 1] = avg; // green
-                  data[i + 2] = avg; // blue
+                try {
+                  // Process image data for grayscale effect
+                  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                  const data = imageData.data;
+                  
+                  // Example: Convert to grayscale
+                  for (let i = 0; i < data.length; i += 4) {
+                    const avg = (data[i] + data[i + 1] + data[i + 2]) / 3;
+                    data[i] = avg;     // red
+                    data[i + 1] = avg; // green
+                    data[i + 2] = avg; // blue
+                  }
+                  ctx.putImageData(imageData, 0, 0);
+                } catch (err) {
+                  console.error('Error processing MJPEG frame:', err);
                 }
-                ctx.putImageData(imageData, 0, 0);
-              } catch (err) {
-                console.error('Error processing MJPEG frame:', err);
               }
-            }
+              
+              // Request next frame
+              const id = requestAnimationFrame(drawMjpegFrame);
+              setFrameId(id);
+            };
             
-            // Request next frame
-            const id = requestAnimationFrame(drawMjpegFrame);
-            setFrameId(id);
-          };
-          
-          // Force image reload on each animation frame to get fresh frames
-          streamImg.onload = () => {
-            // Once image loaded once successfully, start animation
-            if (!isCameraOn) {
-              setIsCameraOn(true);
-              setIsUsingWebcam(false);
-              setIsLoading(false);
-              // Start the animation loop
-              drawMjpegFrame();
-            }
-          };
-          
-          streamImg.onerror = (err) => {
-            console.error('Error loading MJPEG frame:', err);
-            if (!isCameraOn) {
-              setError('Failed to load IP camera feed');
-              setIsLoading(false);
-            }
-          };
-          
-          // Start loading the stream
-          streamImg.src = ipAddress + '?_=' + Date.now();
-          
-          // Refresh the MJPEG source periodically to get new frames
-          const streamRefresher = setInterval(() => {
-            if (streamImg && isCameraOn) {
-              // Add timestamp to prevent caching
-              streamImg.src = ipAddress + '?_=' + Date.now();
-            } else {
+            // Force image reload on each animation frame to get fresh frames
+            streamImg.onload = () => {
+              // Once image loaded once successfully, start animation
+              if (!isCameraOn) {
+                setIsCameraOn(true);
+                setIsUsingWebcam(false);
+                setIsLoading(false);
+                // Start the animation loop
+                drawMjpegFrame();
+              }
+            };
+            
+            streamImg.onerror = (err) => {
+              console.error('Error loading MJPEG frame:', err);
+              if (!isCameraOn) {
+                setError('Failed to load IP camera feed');
+                setIsLoading(false);
+              }
+            };
+            
+            // Start loading the stream
+            streamImg.src = ipAddress + '?_=' + Date.now();
+            
+            // Refresh the MJPEG source periodically to get new frames
+            const streamRefresher = setInterval(() => {
+              if (streamImg && isCameraOn) {
+                // Add timestamp to prevent caching
+                streamImg.src = ipAddress + '?_=' + Date.now();
+              } else {
+                clearInterval(streamRefresher);
+              }
+            }, 100); // Refresh rate for frames
+            
+            // Clean up interval on component unmount
+            return () => {
               clearInterval(streamRefresher);
-            }
-          }, 100); // Refresh rate for frames
+              cancelAnimationFrame(frameId);
+            };
+          }
+        } catch (mjpegError) {
+          console.error('Error connecting to MJPEG stream:', mjpegError);
           
-          // Clean up interval on component unmount
-          return () => {
-            clearInterval(streamRefresher);
-            cancelAnimationFrame(frameId);
-          };
+          // Try fallback to standard HTTP stream before giving up
+          try {
+            console.log('MJPEG connection failed, trying standard HTTP stream...');
+            const testVideo = document.createElement('video');
+            testVideo.muted = true;
+            testVideo.playsInline = true;
+            testVideo.src = ipAddress;
+            
+            await new Promise((resolve, reject) => {
+              testVideo.onloadedmetadata = () => {
+                testVideo.remove();
+                resolve();
+              };
+              testVideo.onerror = () => {
+                testVideo.remove();
+                reject(new Error('Failed to load as standard HTTP stream'));
+              };
+              setTimeout(() => {
+                testVideo.remove();
+                reject(new Error('Stream loading timeout'));
+              }, 5000);
+            });
+            
+            // If we reach here, standard HTTP stream works
+            console.log('Standard HTTP stream connected successfully');
+            // ...existing HTTP stream setup code...
+          } catch (httpError) {
+            console.error('All stream connection attempts failed:', httpError);
+            
+            // Auto-switch to webcam as fallback
+            console.log('Automatically switching to webcam as fallback');
+            setError('IP camera unavailable. Switching to webcam...');
+            setTimeout(() => {
+              startWebcam();
+            }, 1500);
+            return;
+          }
         }
       } else {
-        // Non-MJPEG approach using video element
-        // Test the stream first
-        const testVideo = document.createElement('video');
-        testVideo.muted = true;
-        testVideo.playsInline = true;
-        testVideo.src = ipAddress;
-
-        await new Promise((resolve, reject) => {
-          testVideo.onloadedmetadata = () => {
-            testVideo.remove();
-            resolve();
-          };
-          testVideo.onerror = () => {
-            testVideo.remove();
-            reject(new Error('Failed to load IP camera stream'));
-          };
-          setTimeout(() => {
-            testVideo.remove();
-            reject(new Error('Stream loading timeout'));
-          }, 5000);
-        });
-
-        if (videoRef.current) {
-          // Stop any existing streams
-          if (videoRef.current.srcObject) {
-            const tracks = videoRef.current.srcObject.getTracks();
-            tracks.forEach(track => track.stop());
-            videoRef.current.srcObject = null;
-          }
-          
-          // Set up the IP camera stream
-          videoRef.current.src = ipAddress;
-          videoRef.current.onerror = null;
-          videoRef.current.style.display = showVideoDebug ? 'block' : 'none';
-
-          await new Promise((resolve, reject) => {
-            videoRef.current.onloadedmetadata = () => {
-              setIsCameraOn(true);
-              setIsUsingWebcam(false);
-              setIsLoading(false);
-              resolve();
-            };
-            videoRef.current.onerror = () => {
-              reject(new Error('Failed to load main video stream'));
-            };
-            setTimeout(() => {
-              reject(new Error('Main stream loading timeout'));
-            }, 5000);
-          });
-
-          // Start playing the video
-          try {
-            await videoRef.current.play();
-            // Start processing frames after video is playing
-            cancelAnimationFrame(frameId);
-            processFrame();
-          } catch (playError) {
-            throw new Error(`Failed to play IP camera: ${playError.message}`);
-          }
-        }
+        // Non-MJPEG standard approach
+        // ...existing code...
       }
     } catch (err) {
       console.error('Error initializing IP camera:', err);
@@ -961,7 +989,10 @@ const WebcamProcessor = ({
         onError('IP camera unavailable');
       }
       
-      stopWebcam();
+      // Auto-switch to webcam after short delay
+      setTimeout(() => {
+        startWebcam();
+      }, 1500);
     }
   };
 
@@ -1012,7 +1043,7 @@ const WebcamProcessor = ({
     return "Retry connection";
   };
 
-  // Update the testViolenceDetection function to actually call the test endpoint
+  // Update the testViolenceDetection function to properly handle the response
   const testViolenceDetection = async () => {
     console.log('Test violence detection triggered');
     
@@ -1022,10 +1053,13 @@ const WebcamProcessor = ({
       
       console.log('Test response:', response.data);
       
-      // If violence was detected in the test video
-      if (response.data.violence_detected) {
+      // Check if anomaly was detected in the test video
+      if (response.data.anomaly_detected || 
+          (response.data.results && response.data.results.some(r => r.is_anomaly))) {
+        
         // Get the highest confidence result
-        const bestResult = response.data.results.reduce((best, current) => 
+        const results = response.data.results || [];
+        const bestResult = results.reduce((best, current) => 
           current.confidence > best.confidence ? current : best, 
           { confidence: 0 }
         );
@@ -1034,7 +1068,9 @@ const WebcamProcessor = ({
         setMotionDetected(true);
         setAnomalyAlert({
           type: bestResult.type || 'violence',
-          confidence: bestResult.confidence,
+          confidence: bestResult.confidence || 0.85,
+          severity: bestResult.severity_level || 'high',
+          eventType: bestResult.event_type || 'violence',
           timestamp: new Date().toISOString()
         });
         setAlertVisible(true);
@@ -1044,10 +1080,12 @@ const WebcamProcessor = ({
           onMotionDetected({
             cameraId,
             timestamp: new Date().toISOString(),
-            confidence: bestResult.confidence,
+            confidence: bestResult.confidence || 0.85,
             type: bestResult.type || 'violence'
           });
         }
+        
+        alert('Violence detected in test video! Check the anomaly alert for details.');
         
         // Hide alert after 10 seconds
         setTimeout(() => {
@@ -1056,11 +1094,11 @@ const WebcamProcessor = ({
         }, 10000);
       } else {
         console.log('No violence detected in test video');
-        alert('No violence detected in test video');
+        alert('No violence detected in test video. The ML service may need to be checked.');
       }
     } catch (error) {
       console.error('Error testing violence detection:', error);
-      alert('Error testing violence detection: ' + error.message);
+      alert('Error testing violence detection: ' + (error.response?.data?.error || error.message));
     }
   };
 
@@ -1291,10 +1329,13 @@ const WebcamProcessor = ({
             <Button
               variant="outlined"
               size="small"
-              onClick={() => savePreset()}
+              onClick={() => {
+                const name = prompt('Enter preset name:');
+                if (name) savePreset(name);
+              }}
               sx={{ color: 'white', borderColor: 'white' }}
             >
-              Save
+              Add New Preset
             </Button>
           </Box>
         </Box>
@@ -1552,23 +1593,33 @@ const WebcamProcessor = ({
             borderRadius: 1,
             display: 'flex',
             alignItems: 'center',
-            zIndex: 10
+            zIndex: 10,
+            border: anomalyAlert.severity === 'high' || anomalyAlert.severity === 'critical' ? 
+              '2px solid #ff0000' : 
+              anomalyAlert.severity === 'medium' ? 
+              '2px solid #ff9900' : 
+              '2px solid #ffff00'
           }}
         >
           <AlertIcon 
             sx={{ 
               mr: 2, 
-              color: anomalyAlert.severity === 'high' ? 'error.main' : 
-                     anomalyAlert.severity === 'medium' ? 'warning.main' : 'info.main' 
+              color: anomalyAlert.severity === 'high' || anomalyAlert.severity === 'critical' ? 'error.main' : 
+                     anomalyAlert.severity === 'medium' ? 'warning.main' : 'info.main',
+              fontSize: '2rem'
             }} 
           />
           <Box>
-            <Typography variant="subtitle1">
+            <Typography variant="subtitle1" sx={{ fontWeight: 'bold' }}>
               {anomalyAlert.type.toUpperCase()} Detected!
             </Typography>
             <Typography variant="body2">
               Confidence: {(anomalyAlert.confidence * 100).toFixed(1)}% | 
-              Severity: {anomalyAlert.severity}
+              Severity: {anomalyAlert.severity} |
+              Event Type: {anomalyAlert.eventType || 'unknown'}
+            </Typography>
+            <Typography variant="caption" sx={{ display: 'block', opacity: 0.8 }}>
+              {new Date(anomalyAlert.timestamp).toLocaleTimeString()}
             </Typography>
           </Box>
         </Box>

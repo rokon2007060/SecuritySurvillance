@@ -1,17 +1,107 @@
 
-> anomaly-detection-backend@1.0.0 dev
-> nodemon server.js
+> anomaly-detection-backend@1.0.0 start
+> node server.js
 
-[33m[nodemon] 3.1.10[39m
-[33m[nodemon] to restart at any time, enter `rs`[39m
-[33m[nodemon] watching path(s): *.*[39m
-[33m[nodemon] watching extensions: js,mjs,cjs,json[39m
-[32m[nodemon] starting `node server.js`[39m
 ML Service initialized with URL: http://localhost:5001
 Notification service initialized
-2025-05-15 01:25:06.660121: I tensorflow/core/util/util.cc:169] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
-2025-05-15 01:25:06.732312: I tensorflow/core/platform/cpu_feature_guard.cc:193] This TensorFlow binary is optimized with oneAPI Deep Neural Network Library (oneDNN) to use the following CPU instructions in performance-critical operations:  AVX2 AVX512F AVX512_VNNI FMA
+2025-05-16 04:04:09.652862: I tensorflow/core/util/util.cc:169] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+2025-05-16 04:04:09.727275: I tensorflow/core/platform/cpu_feature_guard.cc:193] This TensorFlow binary is optimized with oneAPI Deep Neural Network Library (oneDNN) to use the following CPU instructions in performance-critical operations:  AVX2 AVX512F AVX512_VNNI FMA
 To enable them in other operations, rebuild TensorFlow with the appropriate compiler flags.
 Server running on port 5000
 MongoDB Connected
-[31m[nodemon] app crashed - waiting for file changes before starting...[39m
+[2025-05-15T22:04:38.787Z] GET /api/auth/setup-check
+[2025-05-15T22:04:38.803Z] OPTIONS /api/auth/me
+[2025-05-15T22:04:38.809Z] OPTIONS /api/auth/me
+[2025-05-15T22:04:38.817Z] GET /api/auth/me
+[2025-05-15T22:04:38.828Z] GET /api/auth/setup-check
+[2025-05-15T22:04:38.875Z] GET /api/auth/me
+[2025-05-15T22:04:38.969Z] OPTIONS /api/cameras/assigned
+[2025-05-15T22:04:38.970Z] OPTIONS /api/cameras/assigned
+[2025-05-15T22:04:38.974Z] GET /api/cameras/assigned
+[2025-05-15T22:04:39.007Z] GET /api/cameras/assigned
+[2025-05-15T22:04:39.223Z] GET /ws/video-feed/.websocket
+New WebSocket connection established
+Received camera info: {
+  id: '682023a6070dad47918e4ba3',
+  name: 'IP Camera',
+  location: 'entrance',
+  zoneId: null
+}
+WebSocket connection closed with code 1001: No reason
+[2025-05-15T22:05:38.227Z] GET /api/auth/setup-check
+[2025-05-15T22:05:38.249Z] OPTIONS /api/auth/me
+[2025-05-15T22:05:38.251Z] OPTIONS /api/auth/me
+[2025-05-15T22:05:38.253Z] GET /api/auth/setup-check
+[2025-05-15T22:05:38.255Z] GET /api/auth/me
+[2025-05-15T22:05:38.277Z] GET /api/auth/me
+[2025-05-15T22:05:38.380Z] OPTIONS /api/cameras/assigned
+[2025-05-15T22:05:38.381Z] OPTIONS /api/cameras/assigned
+[2025-05-15T22:05:38.387Z] GET /api/cameras/assigned
+[2025-05-15T22:05:38.408Z] GET /api/cameras/assigned
+[2025-05-15T22:05:38.544Z] GET /ws/video-feed/.websocket
+New WebSocket connection established
+Received camera info: {
+  id: '682023a6070dad47918e4ba3',
+  name: 'IP Camera',
+  location: 'entrance',
+  zoneId: null
+}
+[2025-05-15T22:05:43.374Z] GET /api/test-video?deterministic=true
+Test video endpoint called
+Testing video detection with ML service
+ML Service Test Video Error: connect ECONNREFUSED 127.0.0.1:5001
+Test video result: {
+  anomaly_detected: true,
+  frames_processed: 16,
+  results: [
+    {
+      frame_start: 0,
+      frame_end: 16,
+      is_anomaly: true,
+      confidence: 0.85,
+      type: 'fighting',
+      bounding_box: [Array],
+      severity_level: 'high',
+      event_type: 'violence'
+    }
+  ],
+  video_path: 'emergency_fallback_test_video'
+}
+[2025-05-15T22:05:50.102Z] OPTIONS /api/anomalies
+[2025-05-15T22:05:50.104Z] OPTIONS /api/anomalies
+[2025-05-15T22:05:50.108Z] GET /api/anomalies
+[2025-05-15T22:05:50.143Z] GET /api/anomalies
+[2025-05-15T22:05:52.426Z] OPTIONS /api/cameras/assigned
+[2025-05-15T22:05:52.428Z] OPTIONS /api/cameras/assigned
+[2025-05-15T22:05:52.433Z] GET /api/cameras/assigned
+[2025-05-15T22:05:52.456Z] GET /api/cameras/assigned
+WebSocket connection closed with code 1001: No reason
+[2025-05-15T22:05:54.715Z] GET /api/auth/setup-check
+[2025-05-15T22:05:54.717Z] OPTIONS /api/auth/me
+[2025-05-15T22:05:54.721Z] OPTIONS /api/auth/me
+[2025-05-15T22:05:54.725Z] GET /api/auth/me
+[2025-05-15T22:05:54.730Z] GET /api/auth/setup-check
+[2025-05-15T22:05:54.748Z] GET /api/auth/me
+[2025-05-15T22:05:54.838Z] GET /api/cameras/assigned
+[2025-05-15T22:05:54.860Z] GET /api/cameras/assigned
+[2025-05-15T22:05:55.003Z] GET /ws/video-feed/.websocket
+New WebSocket connection established
+Received camera info: {
+  id: '682023a6070dad47918e4ba3',
+  name: 'IP Camera',
+  location: 'entrance',
+  zoneId: null
+}
+[2025-05-15T22:06:10.956Z] OPTIONS /api/anomalies
+[2025-05-15T22:06:10.957Z] OPTIONS /api/anomalies
+[2025-05-15T22:06:10.961Z] GET /api/anomalies
+[2025-05-15T22:06:10.986Z] GET /api/anomalies
+[2025-05-15T22:06:12.321Z] OPTIONS /api/cameras
+[2025-05-15T22:06:12.323Z] OPTIONS /api/cameras
+[2025-05-15T22:06:12.328Z] GET /api/cameras
+[2025-05-15T22:06:12.346Z] GET /api/cameras
+[2025-05-15T22:06:14.778Z] OPTIONS /api/cameras/assigned
+[2025-05-15T22:06:14.779Z] OPTIONS /api/cameras/assigned
+[2025-05-15T22:06:14.784Z] GET /api/cameras/assigned
+[2025-05-15T22:06:14.802Z] GET /api/cameras/assigned
+WebSocket connection closed with code 1001: No reason

@@ -105,6 +105,20 @@ app.ws('/ws/video-feed', (ws, req) => {
   // Keep track of frames for this connection
   let frameCount = 0;
   let cameraInfo = null;
+  let processingInProgress = false;
+  let lastProcessTime = Date.now();
+  const minProcessInterval = 1000; // Minimum 1 second between processing
+  let errorCount = 0;
+  
+  // Heartbeat to keep connection alive
+  const heartbeatInterval = setInterval(() => {
+    if (ws.readyState === ws.OPEN) {
+      ws.send(JSON.stringify({
+        type: 'ping',
+        timestamp: new Date().toISOString()
+      }));
+    }
+  }, 30000); // Every 30 seconds
   
   ws.on('message', async (data) => {
     try {
@@ -119,6 +133,25 @@ app.ws('/ws/video-feed', (ws, req) => {
           zoneId: message.zoneId || null
         };
         console.log('Received camera info:', cameraInfo);
+        
+        // Reset error count when camera info is received
+        errorCount = 0;
+        
+        // Send acknowledgment back to client
+        ws.send(JSON.stringify({
+          type: 'camera_info_received',
+          cameraId: cameraInfo.id
+        }));
+        
+        return;
+      }
+      
+      // Handle heartbeat
+      if (message.type === 'heartbeat' || message.type === 'pong') {
+        ws.send(JSON.stringify({
+          type: 'heartbeat_ack',
+          timestamp: new Date().toISOString()
+        }));
         return;
       }
       
@@ -126,15 +159,65 @@ app.ws('/ws/video-feed', (ws, req) => {
         // Process every frame for the ML model's frame buffer
         frameCount++;
         
+        // Skip processing if too many errors occurred
+        if (errorCount > 5) {
+          console.log(`Skipping processing due to error threshold (${errorCount} errors)`);
+          // Periodically reset error count to allow retry
+          if (frameCount % 50 === 0) {
+            errorCount = 0;
+          }
+          return;
+        }
+        
+        // Rate limiting - Skip processing if another request is in progress or if last process was too recent
+        const now = Date.now();
+        if (processingInProgress || (now - lastProcessTime < minProcessInterval)) {
+          return;
+        }
+        
         try {
-          console.log('Processing video frame #', frameCount);
+          console.log(`Processing video frame #${frameCount} from camera ${(cameraInfo && cameraInfo.id) || message.cameraId}`);
+          processingInProgress = true;
           
           // Send frame to ML service with camera ID for proper frame buffering
-          console.log('Sending frame to ML service');
           const result = await mlService.detectAnomaly(
             message.frame, 
             (cameraInfo && cameraInfo.id) || message.cameraId || "unknown"
           );
+          
+          // Update last process time and release lock
+          lastProcessTime = Date.now();
+          processingInProgress = false;
+          
+          // Check for errors in result
+          if (result.type === 'error') {
+            console.error(`ML processing error: ${result.metadata?.message}`);
+            errorCount++;
+            
+            // Send error message to client
+            ws.send(JSON.stringify({
+              type: 'processing_error',
+              error: result.metadata?.message || 'Unknown processing error',
+              errorCount,
+              timestamp: new Date().toISOString()
+            }));
+            return;
+          }
+          
+          // Reset error count on successful processing
+          errorCount = 0;
+          
+          // If this is a 'buffering' state, send status update
+          if (result.type === 'buffering') {
+            ws.send(JSON.stringify({
+              type: 'processing_status',
+              status: 'buffering',
+              frames: result.metadata?.buffer_size || 0,
+              maxFrames: result.metadata?.max_buffer || 16,
+              timestamp: new Date().toISOString()
+            }));
+            return;
+          }
           
           // If anomaly detected, create record and notify
           if (result.is_anomaly) {
@@ -260,15 +343,27 @@ app.ws('/ws/video-feed', (ws, req) => {
           }
         } catch (error) {
           console.error('Error calling ML service:', error);
+          processingInProgress = false;
+          errorCount++;
+          
+          // Send error status to client
+          ws.send(JSON.stringify({
+            type: 'processing_error',
+            error: error.message || 'Unknown ML service error',
+            errorCount,
+            timestamp: new Date().toISOString()
+          }));
         }
       }
     } catch (error) {
       console.error('Error processing WebSocket message:', error);
+      errorCount++;
     }
   });
 
   ws.on('close', (code, reason) => {
     console.log(`WebSocket connection closed with code ${code}: ${reason || 'No reason'}`);
+    clearInterval(heartbeatInterval);
   });
 });
 
