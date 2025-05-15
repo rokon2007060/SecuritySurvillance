@@ -8,11 +8,15 @@ import Cameras from './pages/Cameras';
 import Anomalies from './pages/Anomalies';
 import Settings from './pages/Settings';
 import AdminDashboard from './pages/AdminDashboard';
+import SecurityOfficerDashboard from './pages/SecurityOfficerDashboard';
+import GatekeeperDashboard from './pages/GatekeeperDashboard';
 import AnomalyReview from './pages/AnomalyReview';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import VerifyEmail from './pages/VerifyEmail';
+import { UserProvider, useUser } from './context/UserContext';
 import axios from 'axios';
+import { CircularProgress, Box } from '@mui/material';
 
 const theme = createTheme({
   palette: {
@@ -26,10 +30,33 @@ const theme = createTheme({
   },
 });
 
-function App() {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+// Protected route component that checks user role
+const ProtectedRoute = ({ element, requiredRoles = null }) => {
+  const { user, loading } = useUser();
+  
+  if (loading) {
+    return (
+      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
+        <CircularProgress />
+      </Box>
+    );
+  }
+  
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+  
+  // If specific roles are required, check user role
+  if (requiredRoles && !requiredRoles.includes(user.role)) {
+    return <Navigate to="/" replace />;
+  }
+  
+  return element;
+};
+
+function AppRoutes() {
+  const { user, loading } = useUser();
   const [isFirstTimeSetup, setIsFirstTimeSetup] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
   
   // Function to check if this is first time setup
   const checkSetupStatus = async () => {
@@ -43,186 +70,142 @@ function App() {
     }
   };
   
-  // Function to validate token
-  const validateToken = async (token) => {
-    if (!token) {
-      console.log('No token provided for validation');
-      return false;
-    }
-    
-    try {
-      console.log('Validating token...');
-      
-      // Use the /me endpoint to check if token is valid
-      const response = await axios.get('http://localhost:5000/api/auth/me', {
-        headers: {
-          'x-auth-token': token
-        }
-      });
-      
-      console.log('Token validation successful:', response.data);
-      return true;
-    } catch (error) {
-      console.error('Token validation error:', error.message);
-      
-      if (error.response) {
-        console.error('Error response:', error.response.status, error.response.data);
-      }
-      
-      // Only clear token on auth errors (401, 403), not on network errors
-      if (error.response && (error.response.status === 401 || error.response.status === 403)) {
-        console.log('Clearing invalid token');
-        localStorage.removeItem('token');
-      }
-      
-      return false;
-    }
-  };
-  
   useEffect(() => {
-    const initApp = async () => {
-      setIsLoading(true);
-      
-      // FIXED: Removed the debug line that was clearing the token
-      // localStorage.removeItem('token');
-      
-      try {
-        // Check if token exists in localStorage
-        const token = localStorage.getItem('token');
-        console.log('Token found in localStorage:', !!token);
-        
-        if (token) {
-          // Validate the token
-          const isValid = await validateToken(token);
-          console.log('Token validation result:', isValid);
-          setIsAuthenticated(isValid);
-          
-          if (!isValid) {
-            // If token is invalid, clear it and redirect to login
-            localStorage.removeItem('token');
-          }
-        } else {
-          setIsAuthenticated(false);
-        }
-        
-        // Check if this is first-time setup
-        await checkSetupStatus();
-      } catch (error) {
-        console.error('Error during app initialization:', error);
-        setIsAuthenticated(false);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    
-    initApp();
+    checkSetupStatus();
   }, []);
   
-  if (isLoading) {
-    // You could add a loading spinner here if needed
-    return null;
+  if (loading) {
+    return (
+      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
+        <CircularProgress />
+      </Box>
+    );
   }
   
   return (
+    <Routes>
+      {/* Public routes */}
+      <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login />} />
+      <Route path="/register" element={user ? <Navigate to="/" replace /> : <Register />} />
+      <Route path="/verify-email" element={<VerifyEmail />} />
+      
+      {/* If first time setup, redirect to register */}
+      {isFirstTimeSetup && !user && (
+        <Route path="*" element={<Navigate to="/register" replace />} />
+      )}
+      
+      {/* Protected routes */}
+      <Route path="/" element={
+        <ProtectedRoute 
+          element={
+            <Layout>
+              <Dashboard />
+            </Layout>
+          } 
+        />
+      } />
+      
+      <Route path="/cameras" element={
+        <ProtectedRoute 
+          element={
+            <Layout>
+              <Cameras />
+            </Layout>
+          }
+        />
+      } />
+      
+      <Route path="/anomalies" element={
+        <ProtectedRoute 
+          element={
+            <Layout>
+              <Anomalies />
+            </Layout>
+          }
+        />
+      } />
+      
+      {/* Role-specific dashboards */}
+      <Route path="/admin-dashboard" element={
+        <ProtectedRoute 
+          element={
+            <Layout>
+              <AdminDashboard />
+            </Layout>
+          }
+          requiredRoles={['admin']}
+        />
+      } />
+      
+      <Route path="/security-dashboard" element={
+        <ProtectedRoute 
+          element={
+            <Layout>
+              <SecurityOfficerDashboard />
+            </Layout>
+          }
+          requiredRoles={['security_officer']}
+        />
+      } />
+      
+      <Route path="/gatekeeper-dashboard" element={
+        <ProtectedRoute 
+          element={
+            <Layout>
+              <GatekeeperDashboard />
+            </Layout>
+          }
+          requiredRoles={['gatekeeper']}
+        />
+      } />
+      
+      <Route path="/settings" element={
+        <ProtectedRoute 
+          element={
+            <Layout>
+              <Settings />
+            </Layout>
+          }
+        />
+      } />
+      
+      <Route path="/review" element={
+        <ProtectedRoute 
+          element={
+            <Layout>
+              <AnomalyReview />
+            </Layout>
+          }
+        />
+      } />
+      
+      <Route path="/review/:id" element={
+        <ProtectedRoute 
+          element={
+            <Layout>
+              <AnomalyReview />
+            </Layout>
+          }
+        />
+      } />
+      
+      {/* Catch all route - redirect to login */}
+      <Route path="*" element={
+        <Navigate to="/login" replace />
+      } />
+    </Routes>
+  );
+}
+
+function App() {
+  return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      <Router>
-        <Routes>
-          {/* Public routes */}
-          <Route path="/login" element={
-            isAuthenticated ? <Navigate to="/" replace /> : <Login />
-          } />
-          
-          <Route path="/register" element={
-            isAuthenticated ? 
-              <Navigate to="/" replace /> : 
-              <Register />
-          } />
-          
-          <Route path="/verify-email" element={<VerifyEmail />} />
-          
-          {/* If first time setup, redirect to register */}
-          {isFirstTimeSetup && !isAuthenticated && (
-            <Route path="*" element={<Navigate to="/register" replace />} />
-          )}
-          
-          {/* Protected routes */}
-          <Route path="/" element={
-            isAuthenticated ? (
-              <Layout>
-                <Dashboard />
-              </Layout>
-            ) : (
-              <Navigate to="/login" replace />
-            )
-          } />
-          
-          <Route path="/cameras" element={
-            isAuthenticated ? (
-              <Layout>
-                <Cameras />
-              </Layout>
-            ) : (
-              <Navigate to="/login" replace />
-            )
-          } />
-          
-          <Route path="/anomalies" element={
-            isAuthenticated ? (
-              <Layout>
-                <Anomalies />
-              </Layout>
-            ) : (
-              <Navigate to="/login" replace />
-            )
-          } />
-          
-          <Route path="/admin" element={
-            isAuthenticated ? (
-              <Layout>
-                <AdminDashboard />
-              </Layout>
-            ) : (
-              <Navigate to="/login" replace />
-            )
-          } />
-          
-          <Route path="/settings" element={
-            isAuthenticated ? (
-              <Layout>
-                <Settings />
-              </Layout>
-            ) : (
-              <Navigate to="/login" replace />
-            )
-          } />
-          
-          <Route path="/review" element={
-            isAuthenticated ? (
-              <Layout>
-                <AnomalyReview />
-              </Layout>
-            ) : (
-              <Navigate to="/login" replace />
-            )
-          } />
-          
-          <Route path="/review/:id" element={
-            isAuthenticated ? (
-              <Layout>
-                <AnomalyReview />
-              </Layout>
-            ) : (
-              <Navigate to="/login" replace />
-            )
-          } />
-          
-          {/* Catch all route - redirect to login */}
-          <Route path="*" element={
-            <Navigate to="/login" replace />
-          } />
-        </Routes>
-      </Router>
+      <UserProvider>
+        <Router>
+          <AppRoutes />
+        </Router>
+      </UserProvider>
     </ThemeProvider>
   );
 }

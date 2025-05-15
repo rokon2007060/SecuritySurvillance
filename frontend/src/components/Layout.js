@@ -1,39 +1,107 @@
-import React from 'react';
-import { Box, AppBar, Toolbar, Typography, Drawer, List, ListItem, ListItemIcon, ListItemText, IconButton } from '@mui/material';
+import React, { useState } from 'react';
+import { 
+  Box, 
+  AppBar, 
+  Toolbar, 
+  Typography, 
+  Drawer, 
+  List, 
+  ListItem, 
+  ListItemIcon, 
+  ListItemText, 
+  IconButton, 
+  Divider,
+  Menu,
+  MenuItem,
+  Button,
+  Avatar
+} from '@mui/material';
 import { useNavigate, useLocation } from 'react-router-dom';
 import DashboardIcon from '@mui/icons-material/Dashboard';
 import VideocamIcon from '@mui/icons-material/Videocam';
 import WarningIcon from '@mui/icons-material/Warning';
 import SettingsIcon from '@mui/icons-material/Settings';
 import MenuIcon from '@mui/icons-material/Menu';
+import SecurityIcon from '@mui/icons-material/Security';
+import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
+import ExitToAppIcon from '@mui/icons-material/ExitToApp';
+import AccountCircleIcon from '@mui/icons-material/AccountCircle';
+import MeetingRoomIcon from '@mui/icons-material/MeetingRoom';
+import { useUser } from '../context/UserContext';
 
 const drawerWidth = 240;
 
 function Layout({ children }) {
-  const [mobile, setMobile] = React.useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [anchorEl, setAnchorEl] = useState(null);
   const navigate = useNavigate();
   const location = useLocation();
+  const { user, isAdmin, isSecurityOfficer, isGatekeeper, logout } = useUser();
 
-  const menuItems = [
+  const handleDrawerToggle = () => {
+    setMobileOpen(!mobileOpen);
+  };
+
+  const handleMenuOpen = (event) => {
+    setAnchorEl(event.currentTarget);
+  };
+
+  const handleMenuClose = () => {
+    setAnchorEl(null);
+  };
+
+  const handleLogout = () => {
+    logout();
+    navigate('/login');
+    handleMenuClose();
+  };
+
+  const getCommonMenuItems = () => [
     { text: 'Dashboard', icon: <DashboardIcon />, path: '/' },
     { text: 'Cameras', icon: <VideocamIcon />, path: '/cameras' },
     { text: 'Anomalies', icon: <WarningIcon />, path: '/anomalies' },
+  ];
+
+  const getRoleSpecificMenuItems = () => {
+    if (isAdmin()) {
+      return [
+        { text: 'Admin Dashboard', icon: <AdminPanelSettingsIcon />, path: '/admin-dashboard' },
+      ];
+    } else if (isSecurityOfficer()) {
+      return [
+        { text: 'Security Dashboard', icon: <SecurityIcon />, path: '/security-dashboard' },
+      ];
+    } else if (isGatekeeper()) {
+      return [
+        { text: 'Gatekeeper Dashboard', icon: <MeetingRoomIcon />, path: '/gatekeeper-dashboard' },
+      ];
+    }
+    return [];
+  };
+
+  const menuItems = [
+    ...getCommonMenuItems(),
+    ...getRoleSpecificMenuItems(),
     { text: 'Settings', icon: <SettingsIcon />, path: '/settings' },
   ];
 
-  const handleDrawerToggle = () => {
-    setMobile(!mobile);
-  };
-
   const drawer = (
     <div>
-      <Toolbar />
+      <Toolbar>
+        <Typography variant="h6" noWrap>
+          Security System
+        </Typography>
+      </Toolbar>
+      <Divider />
       <List>
         {menuItems.map((item) => (
           <ListItem
             button
             key={item.text}
-            onClick={() => navigate(item.path)}
+            onClick={() => {
+              navigate(item.path);
+              setMobileOpen(false);
+            }}
             selected={location.pathname === item.path}
           >
             <ListItemIcon>{item.icon}</ListItemIcon>
@@ -57,9 +125,39 @@ function Layout({ children }) {
           >
             <MenuIcon />
           </IconButton>
-          <Typography variant="h6" noWrap component="div">
+          <Typography variant="h6" noWrap component="div" sx={{ flexGrow: 1 }}>
             Anomaly Detection System
           </Typography>
+          
+          {user && (
+            <>
+              <Button 
+                color="inherit" 
+                onClick={handleMenuOpen}
+                startIcon={<AccountCircleIcon />}
+              >
+                {user.username || user.email}
+              </Button>
+              <Menu
+                anchorEl={anchorEl}
+                open={Boolean(anchorEl)}
+                onClose={handleMenuClose}
+              >
+                <MenuItem disabled>
+                  <Typography variant="body2" color="textSecondary">
+                    Role: {user.role}
+                  </Typography>
+                </MenuItem>
+                <Divider />
+                <MenuItem onClick={handleLogout}>
+                  <ListItemIcon>
+                    <ExitToAppIcon fontSize="small" />
+                  </ListItemIcon>
+                  <ListItemText primary="Logout" />
+                </MenuItem>
+              </Menu>
+            </>
+          )}
         </Toolbar>
       </AppBar>
       <Box
@@ -68,7 +166,7 @@ function Layout({ children }) {
       >
         <Drawer
           variant="temporary"
-          open={mobile}
+          open={mobileOpen}
           onClose={handleDrawerToggle}
           ModalProps={{
             keepMounted: true,
