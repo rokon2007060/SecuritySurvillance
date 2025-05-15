@@ -23,7 +23,14 @@ class WebSocketService {
     this.isConnecting = true;
     console.log('Creating new WebSocket connection');
     
-    this.socket = new WebSocket(`ws://${window.location.hostname}:5000/ws/video-feed`);
+    // Create a more robust WebSocket URL that works across environments
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const host = window.location.hostname;
+    const port = process.env.NODE_ENV === 'production' ? window.location.port : '5000';
+    const wsUrl = `${protocol}//${host}${port ? ':' + port : ''}/ws/video-feed`;
+    
+    console.log(`Connecting to WebSocket at: ${wsUrl}`);
+    this.socket = new WebSocket(wsUrl);
     
     this.socket.onopen = () => {
       console.log('WebSocket connection established');

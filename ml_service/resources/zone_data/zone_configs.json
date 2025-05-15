@@ -1,0 +1,29 @@
+{
+    "entrance": {
+        "risk_level": "medium",
+        "allowed_behaviors": [
+            "running"
+        ],
+        "threshold_adjust": -0.05
+    },
+    "parking": {
+        "risk_level": "low",
+        "allowed_behaviors": [
+            "running"
+        ],
+        "threshold_adjust": -0.1
+    },
+    "lobby": {
+        "risk_level": "low",
+        "allowed_behaviors": [
+            "running",
+            "crowd_gathering"
+        ],
+        "threshold_adjust": -0.1
+    },
+    "restricted": {
+        "risk_level": "high",
+        "allowed_behaviors": [],
+        "threshold_adjust": 0.1
+    }
+}
