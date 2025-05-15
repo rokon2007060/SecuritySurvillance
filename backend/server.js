@@ -282,6 +282,8 @@ const apiRoutes = require('./routes/api');
 const adminRoutes = require('./routes/admin');
 const ptzRoutes = require('./routes/ptz'); // New PTZ routes
 const reportingRoutes = require('./routes/reporting'); // New reporting routes
+const securityRoutes = require('./routes/security'); // Security officer routes
+const gatekeeperRoutes = require('./routes/gatekeeper'); // Gatekeeper routes
 
 // Routes
 app.use('/api/auth', authRoutes);
@@ -292,6 +294,8 @@ app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/ptz', ptzRoutes); // Mount PTZ routes
 app.use('/api/reports', reportingRoutes); // Mount reporting routes
+app.use('/api/security', securityRoutes); // Mount security officer routes
+app.use('/api/gatekeeper', gatekeeperRoutes); // Mount gatekeeper routes
 app.use('/api', apiRoutes);
 
 // Test endpoint for ML service
