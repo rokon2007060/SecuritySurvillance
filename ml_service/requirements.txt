@@ -1,15 +1,15 @@
 # Core Dependencies
 flask==2.0.1
 flask-cors==3.0.10
-tensorflow==2.15.0
-tensorflow-hub==0.13.0
-numpy==1.24.3
+tensorflow>=2.19.0
+tensorflow-hub>=0.13.0
+numpy>=1.26.0
 opencv-python==4.8.0.74
 pyjwt==2.8.0
 gunicorn==23.0.0
 python-dotenv==0.19.0
 scipy==1.11.3
-matplotlib==3.10.3
+matplotlib==3.8.4
 pillow==11.2.1
 soundfile==0.12.1
 librosa==0.10.1
@@ -18,15 +18,15 @@ scikit-learn==1.6.1
 eventlet==0.33.0
 requests==2.32.3
 
-# ML Dependencies - Python 3.11 compatible versions (CPU-only)
-tensorflow-cpu==2.15.0
+# ML Dependencies - Python 3.12 compatible versions (CPU-only)
+tensorflow-cpu>=2.19.0
 
-# Model Optimization
-tensorflow-model-optimization==0.7.5
+# Model Optimization (Optional, not fully tested on Python 3.12)
+# tensorflow-model-optimization==0.8.0
 
-# Use CPU-only PyTorch (install separately with command below)
-# pip install torch==2.1.0 --extra-index-url https://download.pytorch.org/whl/cpu
+# Use CPU-only PyTorch (install separately if needed)
+# pip install torch==2.2.0 --index-url https://download.pytorch.org/whl/cpu
 
 # Optional for model conversion (only if needed)
-# onnx==1.14.0
-# onnxruntime-cpu==1.16.0
+# onnx==1.16.0
+# onnxruntime-cpu==1.18.0

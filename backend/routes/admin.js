@@ -185,7 +185,7 @@ router.post('/camera-assignments', async (req, res) => {
     
     // Check if assignment already exists
     const existingAssignment = user.cameraAssignments.find(
-      ca => ca.camera.toString() === cameraId
+      ca => ca.camera && ca.camera.toString() === cameraId.toString()
     );
     
     if (existingAssignment) {
@@ -232,7 +232,7 @@ router.delete('/camera-assignments/:userId/:cameraId', async (req, res) => {
     
     // Remove camera assignment
     user.cameraAssignments = user.cameraAssignments.filter(
-      ca => ca.camera.toString() !== cameraId
+      ca => ca.camera && ca.camera.toString() !== cameraId.toString()
     );
     
     await user.save();

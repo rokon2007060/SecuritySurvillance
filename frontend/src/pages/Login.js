@@ -91,7 +91,12 @@ const Login = () => {
       } else {
         // Normal login flow - store token and redirect
         localStorage.setItem('token', response.data.token);
-        navigate('/');
+        
+        // Force a page reload to ensure proper authentication state
+        console.log('Login successful, navigating to dashboard');
+        
+        // Use window.location instead of navigate for a full page refresh
+        window.location.href = '/';
       }
     } catch (error) {
       console.error('Login error:', error);

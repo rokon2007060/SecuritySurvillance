@@ -75,7 +75,7 @@ const cameraSchema = new mongoose.Schema({
   status: {
     type: String,
     enum: ['active', 'inactive', 'maintenance', 'error'],
-    default: 'inactive'
+    default: 'active'
   },
   recordingSettings: {
     enabled: {

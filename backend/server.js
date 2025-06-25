@@ -369,31 +369,58 @@ app.ws('/ws/video-feed', (ws, req) => {
 
 // Import routes
 const authRoutes = require('./routes/auth');
-const cameraRoutes = require('./routes/cameras');
-const anomalyRoutes = require('./routes/anomalies');
-const notificationRoutes = require('./routes/notifications');
-const dashboardRoutes = require('./routes/dashboard');
 const apiRoutes = require('./routes/api');
+const dashboardRoutes = require('./routes/dashboard');
+const anomalyRoutes = require('./routes/anomalies');
+const cameraRoutes = require('./routes/cameras');
 const adminRoutes = require('./routes/admin');
-const ptzRoutes = require('./routes/ptz'); // New PTZ routes
-const reportingRoutes = require('./routes/reporting'); // New reporting routes
-const securityRoutes = require('./routes/security'); // Security officer routes
-const gatekeeperRoutes = require('./routes/gatekeeper'); // Gatekeeper routes
-const messagesRoutes = require('./routes/messages'); // Messaging system routes
+const reportingRoutes = require('./routes/reporting');
+const securityRoutes = require('./routes/security');
+const gatekeeperRoutes = require('./routes/gatekeeper');
+const notificationRoutes = require('./routes/notifications');
+const messageRoutes = require('./routes/messages');
+const ptzRoutes = require('./routes/ptz');
 
-// Routes
+// Import new enhanced routes
+const userManagementRoutes = require('./routes/user-management');
+const cameraManagementRoutes = require('./routes/camera-management');
+const settingsRoutes = require('./routes/settings');
+const activityRoutes = require('./routes/activity');
+
+// Import activity logger middleware
+const ActivityLogger = require('./services/activity_logger');
+
+// API logging middleware for authenticated routes
+app.use('/api', (req, res, next) => {
+  if (req.user) {
+    ActivityLogger.createApiLogger({
+      excludePaths: ['/api/auth/login', '/api/auth/refresh'],
+      excludeBody: true
+    })(req, res, next);
+  } else {
+    next();
+  }
+});
+
+// Use routes
 app.use('/api/auth', authRoutes);
-app.use('/api/cameras', cameraRoutes);
-app.use('/api/anomalies', anomalyRoutes);
-app.use('/api/notifications', notificationRoutes);
-app.use('/api/dashboard', dashboardRoutes);
-app.use('/api/admin', adminRoutes);
-app.use('/api/ptz', ptzRoutes); // Mount PTZ routes
-app.use('/api/reports', reportingRoutes); // Mount reporting routes
-app.use('/api/security', securityRoutes); // Mount security officer routes
-app.use('/api/gatekeeper', gatekeeperRoutes); // Mount gatekeeper routes
-app.use('/api/messages', messagesRoutes); // Mount messaging routes
 app.use('/api', apiRoutes);
+app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/anomalies', anomalyRoutes);
+app.use('/api/cameras', cameraRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api/reporting', reportingRoutes);
+app.use('/api/security', securityRoutes);
+app.use('/api/gatekeeper', gatekeeperRoutes);
+app.use('/api/notifications', notificationRoutes);
+app.use('/api/messages', messageRoutes);
+app.use('/api/ptz', ptzRoutes);
+
+// Use new enhanced routes
+app.use('/api/user-management', userManagementRoutes);
+app.use('/api/camera-management', cameraManagementRoutes);
+app.use('/api/settings', settingsRoutes);
+app.use('/api/activity', activityRoutes);
 
 // Test endpoint for ML service
 app.post('/api/test-detection', async (req, res) => {

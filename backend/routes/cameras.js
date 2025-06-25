@@ -34,13 +34,20 @@ router.get('/', auth, async (req, res) => {
 // @access  Private
 router.get('/assigned', auth, async (req, res) => {
   try {
+    console.log(`Fetching assigned cameras for user ${req.user.id}`);
+    
     const user = await User.findById(req.user.id);
     if (!user) {
+      console.log('User not found');
       return res.status(404).json({ msg: 'User not found' });
     }
 
+    console.log(`User found: ${user.username}, role: ${user.role}`);
+    console.log('Camera assignments:', user.cameraAssignments);
+
     // Get cameras assigned to the user
     const cameras = await user.getAssignedCameras();
+    console.log(`Found ${cameras.length} assigned cameras`);
     
     res.json(cameras);
   } catch (error) {
@@ -219,6 +226,47 @@ router.ws('/:cameraId/stream', videoStreamController.handleStream);
 router.get('/active-streams', (req, res) => {
   const activeStreams = videoStreamController.getActiveStreams();
   res.json({ activeStreams });
+});
+
+// @route   GET api/cameras/test-assignments/:userId
+// @desc    Test route to check camera assignments for a specific user (Admin only)
+// @access  Private (Admin only)
+router.get('/test-assignments/:userId', auth, async (req, res) => {
+  try {
+    // Check if user is admin
+    const requestingUser = await User.findById(req.user.id).select('-password');
+    
+    if (requestingUser.role !== 'admin') {
+      return res.status(403).json({ msg: 'Not authorized to access this route' });
+    }
+    
+    const userId = req.params.userId;
+    const user = await User.findById(userId);
+    
+    if (!user) {
+      return res.status(404).json({ msg: 'User not found' });
+    }
+    
+    // Get user's camera assignments
+    const cameraAssignments = user.cameraAssignments || [];
+    
+    // Get assigned cameras
+    const cameras = await user.getAssignedCameras();
+    
+    res.json({
+      user: {
+        id: user._id,
+        username: user.username,
+        email: user.email,
+        role: user.role
+      },
+      cameraAssignments,
+      assignedCameras: cameras
+    });
+  } catch (error) {
+    console.error('Error in test-assignments route:', error);
+    res.status(500).json({ msg: 'Server error' });
+  }
 });
 
 module.exports = router; 

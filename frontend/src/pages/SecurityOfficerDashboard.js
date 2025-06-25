@@ -32,10 +32,12 @@ import {
   Security as SecurityIcon,
   Videocam as VideocamIcon,
   Message as MessageIcon,
-  Fullscreen as FullscreenIcon
+  Fullscreen as FullscreenIcon,
+  FullscreenExit as FullscreenExitIcon,
+  VideoCall as VideoCallIcon
 } from '@mui/icons-material';
 import axios from 'axios';
-import { useUser } from '../context/UserContext';
+import { useUser } from '../contexts/UserContext';
 import WebcamProcessor from '../components/WebcamProcessor';
 import Messaging from '../components/Messaging';
 
@@ -73,6 +75,7 @@ const SecurityOfficerDashboard = () => {
   const [acknowledgmentNotes, setAcknowledgmentNotes] = useState('');
   const [escalationLevel, setEscalationLevel] = useState('');
   const [fullscreenCamera, setFullscreenCamera] = useState(null);
+  const [recordingStatus, setRecordingStatus] = useState({});
 
   useEffect(() => {
     const fetchData = async () => {
@@ -111,6 +114,10 @@ const SecurityOfficerDashboard = () => {
     };
     
     fetchData();
+    // Refresh data every minute
+    const interval = setInterval(fetchData, 60000);
+    
+    return () => clearInterval(interval);
   }, []);
   
   const handleTabChange = (event, newValue) => {
@@ -175,6 +182,22 @@ const SecurityOfficerDashboard = () => {
     // Security officer specific handling could be added here
   };
   
+  const handleRecordingStart = (cameraId) => {
+    console.log('Recording started on:', cameraId);
+    setRecordingStatus(prev => ({
+      ...prev,
+      [cameraId]: { recording: true, startTime: new Date() }
+    }));
+  };
+  
+  const handleRecordingStop = (cameraId, data) => {
+    console.log('Recording stopped:', data);
+    setRecordingStatus(prev => ({
+      ...prev,
+      [cameraId]: { recording: false, duration: data.duration }
+    }));
+  };
+  
   if (loading) {
     return (
       <Container sx={{ py: 4, textAlign: 'center' }}>
@@ -218,7 +241,7 @@ const SecurityOfficerDashboard = () => {
               onClick={() => toggleFullscreen(null)}
               sx={{ color: 'white', backgroundColor: 'rgba(0,0,0,0.5)' }}
             >
-              <FullscreenIcon />
+              <FullscreenExitIcon />
             </IconButton>
           </Box>
           
@@ -231,13 +254,13 @@ const SecurityOfficerDashboard = () => {
                   ipAddress={camera.ipAddress}
                   streamConfig={camera.streamConfig}
                   onMotionDetected={(data) => handleMotionDetected(camera._id, data)}
-                  onRecordingStart={() => console.log('Recording started on:', camera._id)}
-                  onRecordingStop={(data) => console.log('Recording stopped:', data)}
+                  onRecordingStart={() => handleRecordingStart(camera._id)}
+                  onRecordingStop={(data) => handleRecordingStop(camera._id, data)}
                   isFullscreen={true}
                   onFullscreenToggle={() => toggleFullscreen(camera._id)}
                   cameraLocation={camera.location}
                   allowRecording={true} // Security officers can record
-                  allowPTZ={true} // Security officers can control PTZ
+                  allowPTZ={camera.type === 'ptz'} // Security officers can control PTZ if camera supports it
                 />
               </Box>
             )
@@ -251,7 +274,7 @@ const SecurityOfficerDashboard = () => {
       </Typography>
       
       <Typography variant="subtitle1" color="textSecondary" gutterBottom>
-        Welcome back, {user?.firstName || user?.username || 'Officer'}!
+        Welcome, {user?.firstName || user?.username || 'Officer'}! | Assigned areas: {assignedAreas.length} | Cameras: {assignedCameras.length}
       </Typography>
       
       <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 3 }}>
@@ -342,7 +365,7 @@ const SecurityOfficerDashboard = () => {
                     {area.description}
                   </Typography>
                   <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                    {area.tags.map(tag => (
+                    {area.tags && area.tags.map(tag => (
                       <Chip 
                         key={tag}
                         label={tag}
@@ -392,10 +415,29 @@ const SecurityOfficerDashboard = () => {
                   }}>
                     <Typography variant="h6">
                       {camera.name} - {camera.location}
+                      {camera.type === 'ptz' && (
+                        <Chip 
+                          size="small" 
+                          label="PTZ" 
+                          color="primary" 
+                          sx={{ ml: 1 }} 
+                        />
+                      )}
                     </Typography>
-                    <IconButton onClick={() => toggleFullscreen(camera._id)} size="small">
-                      <FullscreenIcon fontSize="small" />
-                    </IconButton>
+                    <Box>
+                      {recordingStatus[camera._id]?.recording && (
+                        <Chip 
+                          size="small" 
+                          color="error" 
+                          label="REC" 
+                          icon={<VideoCallIcon />} 
+                          sx={{ mr: 1 }} 
+                        />
+                      )}
+                      <IconButton onClick={() => toggleFullscreen(camera._id)} size="small">
+                        <FullscreenIcon fontSize="small" />
+                      </IconButton>
+                    </Box>
                   </Box>
                   <Box sx={{ 
                     position: 'relative', 
@@ -410,13 +452,13 @@ const SecurityOfficerDashboard = () => {
                       ipAddress={camera.ipAddress}
                       streamConfig={camera.streamConfig}
                       onMotionDetected={(data) => handleMotionDetected(camera._id, data)}
-                      onRecordingStart={() => console.log('Recording started on:', camera._id)}
-                      onRecordingStop={(data) => console.log('Recording stopped:', data)}
+                      onRecordingStart={() => handleRecordingStart(camera._id)}
+                      onRecordingStop={(data) => handleRecordingStop(camera._id, data)}
                       isFullscreen={false}
                       onFullscreenToggle={() => toggleFullscreen(camera._id)}
                       cameraLocation={camera.location}
                       allowRecording={true} // Security officers can record
-                      allowPTZ={true} // Security officers can control PTZ
+                      allowPTZ={camera.type === 'ptz'} // Security officers can control PTZ if camera supports it
                     />
                   </Box>
                   <Box sx={{ mt: 1, display: 'flex', justifyContent: 'space-between' }}>

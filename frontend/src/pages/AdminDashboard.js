@@ -1,75 +1,45 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Box, 
-  Tabs, 
-  Tab, 
   Typography, 
   Container, 
   Paper, 
   Grid, 
-  Table, 
-  TableBody, 
-  TableCell, 
-  TableContainer, 
-  TableHead, 
-  TableRow,
   Button,
-  TextField,
-  FormControl,
-  InputLabel,
-  Select,
-  MenuItem,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  IconButton,
   Alert,
-  Slider,
-  Switch,
-  FormControlLabel,
   Divider,
-  Chip
+  Chip,
+  Card,
+  CardContent,
+  CardActions
 } from '@mui/material';
 import { 
   Add as AddIcon, 
-  Edit as EditIcon, 
-  Delete as DeleteIcon,
   Person as PersonIcon,
   Videocam as VideocamIcon,
   Notifications as NotificationsIcon,
   Settings as SettingsIcon,
   Security as SecurityIcon,
-  Message as MessageIcon,
-  Fullscreen as FullscreenIcon
+  Timeline as TimelineIcon,
+  History as HistoryIcon
 } from '@mui/icons-material';
 import axios from 'axios';
-import WebcamProcessor from '../components/WebcamProcessor';
-import Messaging from '../components/Messaging';
+import { useLocation, useNavigate } from 'react-router-dom';
 
-// TabPanel component for tab content
-function TabPanel(props) {
-  const { children, value, index, ...other } = props;
+// Import Admin Components
+import UserManagement from '../components/admin/UserManagement';
+import CameraManagement from '../components/admin/CameraManagement';
+import CameraAssignment from '../components/admin/CameraAssignment';
 
-  return (
-    <div
-      role="tabpanel"
-      hidden={value !== index}
-      id={`admin-tabpanel-${index}`}
-      aria-labelledby={`admin-tab-${index}`}
-      {...other}
-    >
-      {value === index && (
-        <Box sx={{ p: 3 }}>
-          {children}
-        </Box>
-      )}
-    </div>
-  );
-}
+// We'll implement these other components later
+const SystemSettings = () => <Box p={3}><Typography>System Settings</Typography></Box>;
+const ActivityLogs = () => <Box p={3}><Typography>Activity Logs</Typography></Box>;
+const Analytics = () => <Box p={3}><Typography>Analytics & Reports</Typography></Box>;
 
 const AdminDashboard = () => {
-  const [tabValue, setTabValue] = useState(0);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [activeView, setActiveView] = useState('dashboard');
   const [users, setUsers] = useState([]);
   const [cameras, setCameras] = useState([]);
   const [cameraAssignments, setCameraAssignments] = useState([]);
@@ -96,31 +66,14 @@ const AdminDashboard = () => {
       cameras: 0,
       anomalies: 0
     },
+    system: {
+      status: 'Online',
+      uptime: '0h 0m',
+      version: '1.0.0'
+    },
     anomalyStats: [],
     cameraStats: [],
     notificationStats: []
-  });
-  
-  // User management dialog state
-  const [userDialog, setUserDialog] = useState(false);
-  const [userForm, setUserForm] = useState({
-    username: '',
-    email: '',
-    password: '',
-    role: 'viewer',
-    firstName: '',
-    lastName: '',
-    phone: ''
-  });
-  const [editMode, setEditMode] = useState(false);
-  const [selectedUserId, setSelectedUserId] = useState(null);
-  
-  // Camera assignment dialog state
-  const [assignmentDialog, setAssignmentDialog] = useState(false);
-  const [assignmentForm, setAssignmentForm] = useState({
-    userId: '',
-    cameraId: '',
-    accessLevel: 'view'
   });
   
   // Alert/notification
@@ -128,12 +81,28 @@ const AdminDashboard = () => {
   const [alertSeverity, setAlertSeverity] = useState('info');
 
   // For live camera feeds (new)
-  const [fullscreenCamera, setFullscreenCamera] = useState(null);
   const [liveCameras, setLiveCameras] = useState([]);
   
-  const handleTabChange = (event, newValue) => {
-    setTabValue(newValue);
-  };
+  // Parse the current path to determine which view to show
+  useEffect(() => {
+    const path = location.pathname;
+    
+    if (path.includes('users')) {
+      setActiveView('users');
+    } else if (path.includes('cameras')) {
+      setActiveView('cameras');
+    } else if (path.includes('settings')) {
+      setActiveView('settings');
+    } else if (path.includes('activity')) {
+      setActiveView('activity');
+    } else if (path.includes('analytics')) {
+      setActiveView('analytics');
+    } else if (path.includes('assignments')) {
+      setActiveView('assignments');
+    } else {
+      setActiveView('dashboard');
+    }
+  }, [location]);
   
   // Fetch data
   useEffect(() => {
@@ -215,187 +184,21 @@ const AdminDashboard = () => {
           'x-auth-token': localStorage.getItem('token')
         }
       });
-      setSystemStats(response.data);
+      
+      // Ensure system property exists in the data
+      const data = response.data;
+      if (!data.system) {
+        data.system = {
+          status: 'Online',
+          uptime: '0h 0m',
+          version: '1.0.0'
+        };
+      }
+      
+      setSystemStats(data);
     } catch (error) {
       console.error('Error fetching system statistics:', error);
       showAlert('Error fetching system statistics: ' + (error.response?.data?.msg || error.message), 'error');
-    }
-  };
-  
-  // User management functions
-  const openAddUserDialog = () => {
-    setUserForm({
-      username: '',
-      email: '',
-      password: '',
-      role: 'viewer',
-      firstName: '',
-      lastName: '',
-      phone: ''
-    });
-    setEditMode(false);
-    setUserDialog(true);
-  };
-  
-  const openEditUserDialog = (user) => {
-    setUserForm({
-      username: user.username,
-      email: user.email,
-      password: '',
-      role: user.role,
-      firstName: user.firstName || '',
-      lastName: user.lastName || '',
-      phone: user.phone || ''
-    });
-    setSelectedUserId(user._id);
-    setEditMode(true);
-    setUserDialog(true);
-  };
-  
-  const handleUserFormChange = (e) => {
-    setUserForm({
-      ...userForm,
-      [e.target.name]: e.target.value
-    });
-  };
-  
-  const submitUserForm = async () => {
-    try {
-      if (editMode) {
-        // Update existing user
-        await axios.put(`http://localhost:5000/api/admin/users/${selectedUserId}`, {
-          role: userForm.role,
-          firstName: userForm.firstName,
-          lastName: userForm.lastName,
-          phone: userForm.phone
-        }, {
-          headers: {
-            'x-auth-token': localStorage.getItem('token')
-          }
-        });
-        showAlert('User updated successfully', 'success');
-      } else {
-        // Create new user
-        await axios.post('http://localhost:5000/api/admin/users', userForm, {
-          headers: {
-            'x-auth-token': localStorage.getItem('token')
-          }
-        });
-        showAlert('User created successfully', 'success');
-      }
-      
-      // Refresh users list
-      fetchUsers();
-      setUserDialog(false);
-    } catch (error) {
-      console.error('Error saving user:', error);
-      showAlert('Error saving user: ' + (error.response?.data?.msg || error.message), 'error');
-    }
-  };
-  
-  const deleteUser = async (userId) => {
-    if (!window.confirm('Are you sure you want to delete this user?')) {
-      return;
-    }
-    
-    try {
-      await axios.delete(`http://localhost:5000/api/admin/users/${userId}`, {
-        headers: {
-          'x-auth-token': localStorage.getItem('token')
-        }
-      });
-      showAlert('User deleted successfully', 'success');
-      fetchUsers();
-    } catch (error) {
-      console.error('Error deleting user:', error);
-      showAlert('Error deleting user: ' + (error.response?.data?.msg || error.message), 'error');
-    }
-  };
-  
-  // Camera assignment functions
-  const openAssignmentDialog = () => {
-    setAssignmentForm({
-      userId: '',
-      cameraId: '',
-      accessLevel: 'view'
-    });
-    setAssignmentDialog(true);
-  };
-  
-  const handleAssignmentFormChange = (e) => {
-    setAssignmentForm({
-      ...assignmentForm,
-      [e.target.name]: e.target.value
-    });
-  };
-  
-  const submitAssignmentForm = async () => {
-    try {
-      await axios.post('http://localhost:5000/api/admin/camera-assignments', assignmentForm, {
-        headers: {
-          'x-auth-token': localStorage.getItem('token')
-        }
-      });
-      showAlert('Camera assigned successfully', 'success');
-      fetchCameraAssignments();
-      setAssignmentDialog(false);
-    } catch (error) {
-      console.error('Error assigning camera:', error);
-      showAlert('Error assigning camera: ' + (error.response?.data?.msg || error.message), 'error');
-    }
-  };
-  
-  const removeAssignment = async (userId, cameraId) => {
-    if (!window.confirm('Are you sure you want to remove this camera assignment?')) {
-      return;
-    }
-    
-    try {
-      await axios.delete(`http://localhost:5000/api/admin/camera-assignments/${userId}/${cameraId}`, {
-        headers: {
-          'x-auth-token': localStorage.getItem('token')
-        }
-      });
-      showAlert('Camera assignment removed successfully', 'success');
-      fetchCameraAssignments();
-    } catch (error) {
-      console.error('Error removing assignment:', error);
-      showAlert('Error removing assignment: ' + (error.response?.data?.msg || error.message), 'error');
-    }
-  };
-  
-  // Alert config functions
-  const handleThresholdChange = (event, newValue, threshold) => {
-    setAlertConfig({
-      ...alertConfig,
-      alertThresholds: {
-        ...alertConfig.alertThresholds,
-        [threshold]: newValue
-      }
-    });
-  };
-  
-  const handleNotificationSettingChange = (event) => {
-    setAlertConfig({
-      ...alertConfig,
-      notificationSettings: {
-        ...alertConfig.notificationSettings,
-        [event.target.name]: event.target.checked
-      }
-    });
-  };
-  
-  const saveAlertConfig = async () => {
-    try {
-      await axios.put('http://localhost:5000/api/admin/alert-thresholds', alertConfig.alertThresholds, {
-        headers: {
-          'x-auth-token': localStorage.getItem('token')
-        }
-      });
-      showAlert('Alert configuration saved successfully', 'success');
-    } catch (error) {
-      console.error('Error saving alert config:', error);
-      showAlert('Error saving alert configuration: ' + (error.response?.data?.msg || error.message), 'error');
     }
   };
   
@@ -408,752 +211,264 @@ const AdminDashboard = () => {
     }, 5000);
   };
 
-  // New function to handle fullscreen toggle (for live feeds)
-  const handleToggleFullscreen = (cameraId) => {
-    setFullscreenCamera(fullscreenCamera === cameraId ? null : cameraId);
+  // Helper function to navigate between views
+  const navigateTo = (view) => {
+    setActiveView(view);
+    navigate(`/admin-dashboard${view === 'dashboard' ? '' : '/' + view}`);
   };
 
-  // New function to handle motion detected events
-  const handleMotionDetected = (cameraId, data) => {
-    console.log(`Motion detected on camera ${cameraId}`, data);
-    // Admin can see alerts but doesn't need special handling here
-  };
-
-  return (
-    <Container maxWidth="xl">
-      {/* Fullscreen camera view */}
-      {fullscreenCamera && (
-        <Box sx={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'black',
-          zIndex: 2000,
-          display: 'flex',
-          flexDirection: 'column'
-        }}>
-          <Box sx={{
-            position: 'absolute',
-            top: 16,
-            right: 16,
-            zIndex: 2001,
-            display: 'flex',
-            gap: 2
-          }}>
-            <IconButton
-              onClick={() => handleToggleFullscreen(null)}
-              sx={{ color: 'white', backgroundColor: 'rgba(0,0,0,0.5)' }}
-            >
-              <FullscreenIcon />
-            </IconButton>
-          </Box>
-          
-          {liveCameras.map(camera => (
-            camera._id === fullscreenCamera && (
-              <Box key={camera._id} sx={{ flex: 1 }}>
-                <WebcamProcessor
-                  cameraId={camera._id}
-                  type={camera.type}
-                  ipAddress={camera.ipAddress}
-                  streamConfig={camera.streamConfig}
-                  onMotionDetected={(data) => handleMotionDetected(camera._id, data)}
-                  onRecordingStart={() => console.log('Recording started on:', camera._id)}
-                  onRecordingStop={(data) => console.log('Recording stopped:', data)}
-                  isFullscreen={true}
-                  onFullscreenToggle={() => handleToggleFullscreen(camera._id)}
-                  cameraLocation={camera.location}
-                  allowRecording={true}  // Admins can record
-                  allowPTZ={true}        // Admins can control PTZ
-                />
-              </Box>
-            )
-          ))}
-        </Box>
-      )}
-
-      <Typography variant="h4" component="h1" gutterBottom sx={{ my: 3 }}>
-        <SecurityIcon sx={{ mr: 1, verticalAlign: 'middle' }} />
+  // Dashboard overview with key stats
+  const DashboardOverview = () => (
+    <Box p={3}>
+      <Typography variant="h5" gutterBottom>
         Admin Dashboard
       </Typography>
       
       {alertMessage && (
-        <Alert severity={alertSeverity} sx={{ mb: 2 }}>{alertMessage}</Alert>
+        <Alert severity={alertSeverity} sx={{ mb: 3 }}>{alertMessage}</Alert>
       )}
       
-      <Paper sx={{ width: '100%', mb: 2 }}>
-        <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
-          <Tabs value={tabValue} onChange={handleTabChange} aria-label="admin tabs">
-            <Tab label="User Management" icon={<PersonIcon />} iconPosition="start" />
-            <Tab label="Camera Assignments" icon={<VideocamIcon />} iconPosition="start" />
-            <Tab label="Live Feeds" icon={<VideocamIcon />} iconPosition="start" />
-            <Tab label="Alert Configuration" icon={<NotificationsIcon />} iconPosition="start" />
-            <Tab label="System Settings" icon={<SettingsIcon />} iconPosition="start" />
-            <Tab label="Statistics" icon={<SecurityIcon />} iconPosition="start" />
-            <Tab label="Messaging" icon={<MessageIcon />} iconPosition="start" />
-          </Tabs>
-        </Box>
-        
-        {/* User Management Tab */}
-        <TabPanel value={tabValue} index={0}>
-          <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 2 }}>
-            <Button 
-              variant="contained" 
-              startIcon={<AddIcon />}
-              onClick={openAddUserDialog}
-            >
-              Add User
-            </Button>
-          </Box>
-          
-          <TableContainer>
-            <Table>
-              <TableHead>
-                <TableRow>
-                  <TableCell>Username</TableCell>
-                  <TableCell>Email</TableCell>
-                  <TableCell>Role</TableCell>
-                  <TableCell>Status</TableCell>
-                  <TableCell>Full Name</TableCell>
-                  <TableCell>Actions</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {users.map((user) => (
-                  <TableRow key={user._id}>
-                    <TableCell>{user.username}</TableCell>
-                    <TableCell>{user.email}</TableCell>
-                    <TableCell>
-                      <Chip 
-                        label={user.role} 
-                        color={
-                          user.role === 'admin' ? 'error' : 
-                          user.role === 'operator' ? 'primary' :
-                          user.role === 'gatekeeper' ? 'warning' :
-                          user.role === 'reviewer' ? 'success' : 'default'
-                        }
-                        size="small"
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <Chip 
-                        label={user.status} 
-                        color={user.status === 'active' ? 'success' : 'error'}
-                        size="small"
-                      />
-                    </TableCell>
-                    <TableCell>{`${user.firstName || ''} ${user.lastName || ''}`}</TableCell>
-                    <TableCell>
-                      <IconButton onClick={() => openEditUserDialog(user)} color="primary">
-                        <EditIcon />
-                      </IconButton>
-                      <IconButton onClick={() => deleteUser(user._id)} color="error">
-                        <DeleteIcon />
-                      </IconButton>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
-        </TabPanel>
-        
-        {/* Camera Assignments Tab */}
-        <TabPanel value={tabValue} index={1}>
-          <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 2 }}>
-            <Button 
-              variant="contained" 
-              startIcon={<AddIcon />}
-              onClick={openAssignmentDialog}
-            >
-              Assign Camera
-            </Button>
-          </Box>
-          
-          <TableContainer>
-            <Table>
-              <TableHead>
-                <TableRow>
-                  <TableCell>User</TableCell>
-                  <TableCell>Role</TableCell>
-                  <TableCell>Assigned Cameras</TableCell>
-                  <TableCell>Actions</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {cameraAssignments.map((user) => (
-                  <TableRow key={user._id}>
-                    <TableCell>{user.username}</TableCell>
-                    <TableCell>{user.role}</TableCell>
-                    <TableCell>
-                      {user.cameraAssignments.map((ca) => (
-                        <Chip 
-                          key={ca.camera._id}
-                          label={ca.camera.name}
-                          variant="outlined"
-                          size="small"
-                          sx={{ mr: 0.5, mb: 0.5 }}
-                        />
-                      ))}
-                    </TableCell>
-                    <TableCell>
-                      {user.cameraAssignments.map((ca) => (
-                        <IconButton 
-                          key={ca.camera._id}
-                          onClick={() => removeAssignment(user._id, ca.camera._id)} 
-                          color="error"
-                          size="small"
-                        >
-                          <DeleteIcon fontSize="small" />
-                        </IconButton>
-                      ))}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
-        </TabPanel>
-        
-        {/* Live Feeds Tab (NEW) */}
-        <TabPanel value={tabValue} index={2}>
-          <Box sx={{ mb: 3 }}>
-            <Typography variant="h6" gutterBottom>
-              Live Camera Feeds
-            </Typography>
-            <Typography variant="body2" color="textSecondary">
-              Monitor all active cameras in real-time. You have full administrative access to control PTZ and recording functions.
-            </Typography>
-          </Box>
-
-          {liveCameras.length === 0 ? (
-            <Alert severity="info">No cameras are currently available in the system.</Alert>
-          ) : (
-            <Grid container spacing={3}>
-              {liveCameras.map(camera => (
-                <Grid item xs={12} md={6} lg={4} key={camera._id}>
-                  <Paper sx={{ p: 2 }}>
-                    <Box sx={{ 
-                      display: 'flex', 
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      mb: 1
-                    }}>
-                      <Typography variant="h6">
-                        {camera.name} - {camera.location}
-                      </Typography>
-                      <IconButton onClick={() => handleToggleFullscreen(camera._id)} size="small">
-                        <FullscreenIcon fontSize="small" />
-                      </IconButton>
-                    </Box>
-                    <Box sx={{ 
-                      position: 'relative', 
-                      width: '100%', 
-                      height: '300px',
-                      borderRadius: 1,
-                      overflow: 'hidden'
-                    }}>
-                      <WebcamProcessor
-                        cameraId={camera._id}
-                        type={camera.type}
-                        ipAddress={camera.ipAddress}
-                        streamConfig={camera.streamConfig}
-                        onMotionDetected={(data) => handleMotionDetected(camera._id, data)}
-                        onRecordingStart={() => console.log('Recording started on:', camera._id)}
-                        onRecordingStop={(data) => console.log('Recording stopped:', data)}
-                        isFullscreen={false}
-                        onFullscreenToggle={() => handleToggleFullscreen(camera._id)}
-                        cameraLocation={camera.location}
-                        allowRecording={true}  // Admins can record
-                        allowPTZ={true}        // Admins can control PTZ
-                      />
-                    </Box>
-                    <Box sx={{ mt: 1, display: 'flex', justifyContent: 'space-between' }}>
-                      <Typography variant="body2" color="textSecondary">
-                        Status: <span style={{ 
-                          color: camera.status === 'active' ? 'green' : 'red',
-                          fontWeight: 'bold'
-                        }}>
-                          {camera.status}
-                        </span>
-                      </Typography>
-                      <Typography variant="body2" color="textSecondary">
-                        Last Active: {new Date(camera.lastActive).toLocaleString()}
-                      </Typography>
-                    </Box>
-                  </Paper>
-                </Grid>
-              ))}
-            </Grid>
-          )}
-        </TabPanel>
-        
-        {/* Alert Configuration Tab */}
-        <TabPanel value={tabValue} index={3}>
-          <Grid container spacing={4}>
-            <Grid item xs={12} md={6}>
-              <Typography variant="h6" gutterBottom>Detection Thresholds</Typography>
-              <Paper sx={{ p: 3 }}>
-                <Box sx={{ mb: 3 }}>
-                  <Typography gutterBottom>Violence</Typography>
-                  <Slider
-                    value={alertConfig.alertThresholds.violence}
-                    onChange={(e, val) => handleThresholdChange(e, val, 'violence')}
-                    min={0.1}
-                    max={0.9}
-                    step={0.05}
-                    valueLabelDisplay="auto"
-                    valueLabelFormat={(val) => `${val * 100}%`}
-                    marks={[
-                      { value: 0.5, label: '50%' },
-                      { value: 0.7, label: '70%' }
-                    ]}
-                  />
+      <Grid container spacing={3}>
+        {/* User Stats */}
+        <Grid item xs={12} sm={6} md={3}>
+          <Card>
+            <CardContent>
+              <Box display="flex" justifyContent="space-between">
+                <Box>
+                  <Typography color="textSecondary" gutterBottom>
+                    Users
+                  </Typography>
+                  <Typography variant="h4">
+                    {systemStats.counts?.users || 0}
+                  </Typography>
                 </Box>
-                
-                <Box sx={{ mb: 3 }}>
-                  <Typography gutterBottom>Unauthorized Access</Typography>
-                  <Slider
-                    value={alertConfig.alertThresholds.unauthorized_access}
-                    onChange={(e, val) => handleThresholdChange(e, val, 'unauthorized_access')}
-                    min={0.1}
-                    max={0.9}
-                    step={0.05}
-                    valueLabelDisplay="auto"
-                    valueLabelFormat={(val) => `${val * 100}%`}
-                    marks={[
-                      { value: 0.5, label: '50%' },
-                      { value: 0.7, label: '70%' }
-                    ]}
-                  />
-                </Box>
-                
-                <Box sx={{ mb: 3 }}>
-                  <Typography gutterBottom>Suspicious Behavior</Typography>
-                  <Slider
-                    value={alertConfig.alertThresholds.suspicious_behavior}
-                    onChange={(e, val) => handleThresholdChange(e, val, 'suspicious_behavior')}
-                    min={0.1}
-                    max={0.9}
-                    step={0.05}
-                    valueLabelDisplay="auto"
-                    valueLabelFormat={(val) => `${val * 100}%`}
-                    marks={[
-                      { value: 0.5, label: '50%' },
-                      { value: 0.7, label: '70%' }
-                    ]}
-                  />
-                </Box>
-                
-                <Box sx={{ mb: 3 }}>
-                  <Typography gutterBottom>Loitering</Typography>
-                  <Slider
-                    value={alertConfig.alertThresholds.loitering}
-                    onChange={(e, val) => handleThresholdChange(e, val, 'loitering')}
-                    min={0.1}
-                    max={0.9}
-                    step={0.05}
-                    valueLabelDisplay="auto"
-                    valueLabelFormat={(val) => `${val * 100}%`}
-                    marks={[
-                      { value: 0.5, label: '50%' },
-                      { value: 0.7, label: '70%' }
-                    ]}
-                  />
-                </Box>
-                
-                <Box sx={{ mb: 3 }}>
-                  <Typography gutterBottom>Distress</Typography>
-                  <Slider
-                    value={alertConfig.alertThresholds.distress}
-                    onChange={(e, val) => handleThresholdChange(e, val, 'distress')}
-                    min={0.1}
-                    max={0.9}
-                    step={0.05}
-                    valueLabelDisplay="auto"
-                    valueLabelFormat={(val) => `${val * 100}%`}
-                    marks={[
-                      { value: 0.5, label: '50%' },
-                      { value: 0.7, label: '70%' }
-                    ]}
-                  />
-                </Box>
-              </Paper>
-            </Grid>
-            
-            <Grid item xs={12} md={6}>
-              <Typography variant="h6" gutterBottom>Notification Settings</Typography>
-              <Paper sx={{ p: 3 }}>
-                <FormControlLabel
-                  control={
-                    <Switch
-                      checked={alertConfig.notificationSettings.enableEmail}
-                      onChange={handleNotificationSettingChange}
-                      name="enableEmail"
-                    />
-                  }
-                  label="Enable Email Notifications"
-                />
-                
-                <FormControlLabel
-                  control={
-                    <Switch
-                      checked={alertConfig.notificationSettings.enableSMS}
-                      onChange={handleNotificationSettingChange}
-                      name="enableSMS"
-                    />
-                  }
-                  label="Enable SMS Notifications"
-                />
-                
-                <FormControlLabel
-                  control={
-                    <Switch
-                      checked={alertConfig.notificationSettings.enablePush}
-                      onChange={handleNotificationSettingChange}
-                      name="enablePush"
-                    />
-                  }
-                  label="Enable Push Notifications"
-                />
-                
-                <FormControlLabel
-                  control={
-                    <Switch
-                      checked={alertConfig.notificationSettings.adminAlwaysNotified}
-                      onChange={handleNotificationSettingChange}
-                      name="adminAlwaysNotified"
-                    />
-                  }
-                  label="Always Notify Admins"
-                />
-                
-                <Divider sx={{ my: 2 }} />
-                
-                <Box sx={{ mt: 3 }}>
-                  <Typography variant="subtitle1" gutterBottom>Alert Escalation</Typography>
-                  
-                  <Box sx={{ mb: 1 }}>
-                    <Typography variant="body2" color="text.secondary">
-                      Alerts will escalate to admins based on severity and response time.
-                    </Typography>
-                  </Box>
-                  
-                  <FormControlLabel
-                    control={
-                      <Switch
-                        checked={alertConfig.escalation?.autoEscalateHighSeverity || false}
-                        onChange={handleNotificationSettingChange}
-                        name="autoEscalateHighSeverity"
-                      />
-                    }
-                    label="Auto-escalate High Severity Alerts"
-                  />
-                </Box>
-              </Paper>
-              
-              <Box sx={{ mt: 3, display: 'flex', justifyContent: 'flex-end' }}>
-                <Button
-                  variant="contained"
-                  color="primary"
-                  onClick={saveAlertConfig}
-                >
-                  Save Configuration
-                </Button>
+                <PersonIcon color="primary" sx={{ fontSize: 48 }} />
               </Box>
-            </Grid>
-          </Grid>
-        </TabPanel>
-        
-        {/* System Settings Tab */}
-        <TabPanel value={tabValue} index={4}>
-          <Typography variant="h6">System Settings</Typography>
-          <Typography variant="body1" color="text.secondary">
-            Advanced configuration settings will be implemented here.
-          </Typography>
-        </TabPanel>
-        
-        {/* System Statistics Tab */}
-        <TabPanel value={tabValue} index={5}>
-          <Typography variant="h5" gutterBottom>System Statistics</Typography>
-          
-          {/* Summary Cards */}
-          <Grid container spacing={3} sx={{ mb: 4 }}>
-            <Grid item xs={12} sm={6} md={4}>
-              <Paper elevation={2} sx={{ p: 2 }}>
-                <Typography variant="h6" gutterBottom>Users</Typography>
-                <Typography variant="h3">{systemStats.counts.users}</Typography>
-              </Paper>
-            </Grid>
-            
-            <Grid item xs={12} sm={6} md={4}>
-              <Paper elevation={2} sx={{ p: 2 }}>
-                <Typography variant="h6" gutterBottom>Cameras</Typography>
-                <Typography variant="h3">{systemStats.counts.cameras}</Typography>
-              </Paper>
-            </Grid>
-            
-            <Grid item xs={12} sm={6} md={4}>
-              <Paper elevation={2} sx={{ p: 2 }}>
-                <Typography variant="h6" gutterBottom>Anomalies</Typography>
-                <Typography variant="h3">{systemStats.counts.anomalies}</Typography>
-              </Paper>
-            </Grid>
-          </Grid>
-          
-          {/* Anomaly Stats */}
-          <Grid container spacing={3}>
-            <Grid item xs={12} md={6}>
-              <Paper sx={{ p: 2 }}>
-                <Typography variant="h6" gutterBottom>Anomalies by Type</Typography>
-                <TableContainer>
-                  <Table size="small">
-                    <TableHead>
-                      <TableRow>
-                        <TableCell>Type</TableCell>
-                        <TableCell align="right">Count</TableCell>
-                        <TableCell align="right">Avg Confidence</TableCell>
-                      </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {systemStats.anomalyStats.map((stat) => (
-                        <TableRow key={stat._id}>
-                          <TableCell>{stat._id}</TableCell>
-                          <TableCell align="right">{stat.count}</TableCell>
-                          <TableCell align="right">{(stat.avgConfidence * 100).toFixed(1)}%</TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </TableContainer>
-              </Paper>
-            </Grid>
-            
-            <Grid item xs={12} md={6}>
-              <Paper sx={{ p: 2 }}>
-                <Typography variant="h6" gutterBottom>Camera Status</Typography>
-                <TableContainer>
-                  <Table size="small">
-                    <TableHead>
-                      <TableRow>
-                        <TableCell>Status</TableCell>
-                        <TableCell align="right">Count</TableCell>
-                      </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {systemStats.cameraStats.map((stat) => (
-                        <TableRow key={stat._id}>
-                          <TableCell>
-                            <Chip 
-                              label={stat._id} 
-                              color={stat._id === 'active' ? 'success' : 'error'} 
-                              size="small"
-                            />
-                          </TableCell>
-                          <TableCell align="right">{stat.count}</TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </TableContainer>
-              </Paper>
-            </Grid>
-            
-            <Grid item xs={12}>
-              <Paper sx={{ p: 2 }}>
-                <Typography variant="h6" gutterBottom>Notification Statistics</Typography>
-                <TableContainer>
-                  <Table size="small">
-                    <TableHead>
-                      <TableRow>
-                        <TableCell>Type</TableCell>
-                        <TableCell align="right">Total</TableCell>
-                        <TableCell align="right">Sent</TableCell>
-                        <TableCell align="right">Failed</TableCell>
-                        <TableCell align="right">Delivery Rate</TableCell>
-                      </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {systemStats.notificationStats.map((stat) => (
-                        <TableRow key={stat._id}>
-                          <TableCell>{stat._id}</TableCell>
-                          <TableCell align="right">{stat.count}</TableCell>
-                          <TableCell align="right">{stat.sentCount}</TableCell>
-                          <TableCell align="right">{stat.failedCount}</TableCell>
-                          <TableCell align="right">
-                            {stat.count > 0 ? ((stat.sentCount / stat.count) * 100).toFixed(1) + '%' : 'N/A'}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </TableContainer>
-              </Paper>
-            </Grid>
-          </Grid>
-        </TabPanel>
-
-        {/* Messaging Tab (NEW) */}
-        <TabPanel value={tabValue} index={6}>
-          <Messaging />
-        </TabPanel>
-      </Paper>
-      
-      {/* User Dialog */}
-      <Dialog open={userDialog} onClose={() => setUserDialog(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>{editMode ? 'Edit User' : 'Add New User'}</DialogTitle>
-        <DialogContent>
-          <Grid container spacing={2} sx={{ mt: 1 }}>
-            <Grid item xs={12} sm={6}>
-              <TextField
-                name="username"
-                label="Username"
-                fullWidth
-                value={userForm.username}
-                onChange={handleUserFormChange}
-                disabled={editMode}
-              />
-            </Grid>
-            <Grid item xs={12} sm={6}>
-              <TextField
-                name="email"
-                label="Email"
-                fullWidth
-                value={userForm.email}
-                onChange={handleUserFormChange}
-                disabled={editMode}
-              />
-            </Grid>
-            {!editMode && (
-              <Grid item xs={12}>
-                <TextField
-                  name="password"
-                  label="Password"
-                  type="password"
-                  fullWidth
-                  value={userForm.password}
-                  onChange={handleUserFormChange}
+              <Divider sx={{ my: 1 }} />
+              <Box display="flex" justifyContent="space-between">
+                <Chip 
+                  label={`${systemStats.counts?.users || 0} Active`} 
+                  size="small" 
+                  color="success" 
+                  variant="outlined" 
                 />
-              </Grid>
-            )}
-            <Grid item xs={12} sm={6}>
-              <TextField
-                name="firstName"
-                label="First Name"
-                fullWidth
-                value={userForm.firstName}
-                onChange={handleUserFormChange}
-              />
-            </Grid>
-            <Grid item xs={12} sm={6}>
-              <TextField
-                name="lastName"
-                label="Last Name"
-                fullWidth
-                value={userForm.lastName}
-                onChange={handleUserFormChange}
-              />
-            </Grid>
-            <Grid item xs={12} sm={6}>
-              <TextField
-                name="phone"
-                label="Phone"
-                fullWidth
-                value={userForm.phone}
-                onChange={handleUserFormChange}
-              />
-            </Grid>
-            <Grid item xs={12} sm={6}>
-              <FormControl fullWidth>
-                <InputLabel>Role</InputLabel>
-                <Select
-                  name="role"
-                  value={userForm.role}
-                  label="Role"
-                  onChange={handleUserFormChange}
-                >
-                  <MenuItem value="admin">Admin</MenuItem>
-                  <MenuItem value="operator">Operator</MenuItem>
-                  <MenuItem value="gatekeeper">Gatekeeper</MenuItem>
-                  <MenuItem value="reviewer">Reviewer</MenuItem>
-                  <MenuItem value="viewer">Viewer</MenuItem>
-                </Select>
-              </FormControl>
-            </Grid>
-          </Grid>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setUserDialog(false)}>Cancel</Button>
-          <Button onClick={submitUserForm} variant="contained" color="primary">
-            {editMode ? 'Update' : 'Create'}
-          </Button>
-        </DialogActions>
-      </Dialog>
+              </Box>
+            </CardContent>
+            <CardActions>
+              <Button 
+                size="small" 
+                onClick={() => navigateTo('users')}
+              >
+                Manage Users
+              </Button>
+            </CardActions>
+          </Card>
+        </Grid>
+        
+        {/* Camera Stats */}
+        <Grid item xs={12} sm={6} md={3}>
+          <Card>
+            <CardContent>
+              <Box display="flex" justifyContent="space-between">
+                <Box>
+                  <Typography color="textSecondary" gutterBottom>
+                    Cameras
+                  </Typography>
+                  <Typography variant="h4">
+                    {systemStats.counts?.cameras || 0}
+                  </Typography>
+                </Box>
+                <VideocamIcon color="primary" sx={{ fontSize: 48 }} />
+              </Box>
+              <Divider sx={{ my: 1 }} />
+              <Box display="flex" justifyContent="space-between">
+                <Chip 
+                  label={`${systemStats.counts?.cameras || 0} Online`} 
+                  size="small" 
+                  color="success" 
+                  variant="outlined" 
+                />
+              </Box>
+            </CardContent>
+            <CardActions>
+              <Button 
+                size="small" 
+                onClick={() => navigateTo('cameras')}
+              >
+                Manage Cameras
+              </Button>
+            </CardActions>
+          </Card>
+        </Grid>
+        
+        {/* Anomaly Stats */}
+        <Grid item xs={12} sm={6} md={3}>
+          <Card>
+            <CardContent>
+              <Box display="flex" justifyContent="space-between">
+                <Box>
+                  <Typography color="textSecondary" gutterBottom>
+                    Anomalies
+                  </Typography>
+                  <Typography variant="h4">
+                    {systemStats.counts?.anomalies || 0}
+                  </Typography>
+                </Box>
+                <NotificationsIcon color="primary" sx={{ fontSize: 48 }} />
+              </Box>
+              <Divider sx={{ my: 1 }} />
+              <Box display="flex" justifyContent="space-between">
+                <Chip 
+                  label={`${systemStats.counts?.anomalies || 0} Today`} 
+                  size="small" 
+                  color="warning" 
+                  variant="outlined" 
+                />
+              </Box>
+            </CardContent>
+            <CardActions>
+              <Button 
+                size="small" 
+                onClick={() => navigateTo('analytics')}
+              >
+                View Analytics
+              </Button>
+            </CardActions>
+          </Card>
+        </Grid>
+        
+        {/* System Status */}
+        <Grid item xs={12} sm={6} md={3}>
+          <Card>
+            <CardContent>
+              <Box display="flex" justifyContent="space-between">
+                <Box>
+                  <Typography color="textSecondary" gutterBottom>
+                    System
+                  </Typography>
+                  <Typography variant="h6" noWrap>
+                    {systemStats.system?.status || 'Online'}
+                  </Typography>
+                </Box>
+                <SettingsIcon color="primary" sx={{ fontSize: 48 }} />
+              </Box>
+              <Divider sx={{ my: 1 }} />
+              <Box display="flex" justifyContent="space-between">
+                <Chip 
+                  label={`Uptime: ${systemStats.system?.uptime || '0h 0m'}`} 
+                  size="small" 
+                  color="primary" 
+                  variant="outlined" 
+                />
+                <Chip 
+                  label={`v${systemStats.system?.version || '1.0.0'}`} 
+                  size="small" 
+                  variant="outlined" 
+                />
+              </Box>
+            </CardContent>
+            <CardActions>
+              <Button 
+                size="small" 
+                onClick={() => navigateTo('settings')}
+              >
+                System Settings
+              </Button>
+            </CardActions>
+          </Card>
+        </Grid>
+      </Grid>
       
-      {/* Camera Assignment Dialog */}
-      <Dialog open={assignmentDialog} onClose={() => setAssignmentDialog(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>Assign Camera to User</DialogTitle>
-        <DialogContent>
-          <Grid container spacing={2} sx={{ mt: 1 }}>
-            <Grid item xs={12}>
-              <FormControl fullWidth>
-                <InputLabel>User</InputLabel>
-                <Select
-                  name="userId"
-                  value={assignmentForm.userId}
-                  label="User"
-                  onChange={handleAssignmentFormChange}
-                >
-                  {users.map((user) => (
-                    <MenuItem key={user._id} value={user._id}>
-                      {user.username} ({user.role})
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-            </Grid>
-            <Grid item xs={12}>
-              <FormControl fullWidth>
-                <InputLabel>Camera</InputLabel>
-                <Select
-                  name="cameraId"
-                  value={assignmentForm.cameraId}
-                  label="Camera"
-                  onChange={handleAssignmentFormChange}
-                >
-                  {cameras.map((camera) => (
-                    <MenuItem key={camera._id} value={camera._id}>
-                      {camera.name} ({camera.location})
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-            </Grid>
-            <Grid item xs={12}>
-              <FormControl fullWidth>
-                <InputLabel>Access Level</InputLabel>
-                <Select
-                  name="accessLevel"
-                  value={assignmentForm.accessLevel}
-                  label="Access Level"
-                  onChange={handleAssignmentFormChange}
-                >
-                  <MenuItem value="view">View</MenuItem>
-                  <MenuItem value="manage">Manage</MenuItem>
-                  <MenuItem value="admin">Admin</MenuItem>
-                </Select>
-              </FormControl>
-            </Grid>
-          </Grid>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setAssignmentDialog(false)}>Cancel</Button>
-          <Button onClick={submitAssignmentForm} variant="contained" color="primary">
-            Assign
+      <Typography variant="h6" sx={{ mt: 4, mb: 2 }}>
+        Quick Actions
+      </Typography>
+      
+      <Grid container spacing={2}>
+        <Grid item xs={12} sm={6} md={4} lg={2}>
+          <Button 
+            variant="contained" 
+            color="primary" 
+            fullWidth 
+            startIcon={<PersonIcon />}
+            onClick={() => navigateTo('users')}
+          >
+            Add User
           </Button>
-        </DialogActions>
-      </Dialog>
+        </Grid>
+        <Grid item xs={12} sm={6} md={4} lg={2}>
+          <Button 
+            variant="contained" 
+            color="primary" 
+            fullWidth 
+            startIcon={<VideocamIcon />}
+            onClick={() => navigateTo('cameras')}
+          >
+            Add Camera
+          </Button>
+        </Grid>
+        <Grid item xs={12} sm={6} md={4} lg={2}>
+          <Button 
+            variant="contained" 
+            color="primary" 
+            fullWidth 
+            startIcon={<TimelineIcon />}
+            onClick={() => navigateTo('analytics')}
+          >
+            Reports
+          </Button>
+        </Grid>
+        <Grid item xs={12} sm={6} md={4} lg={2}>
+          <Button 
+            variant="contained" 
+            color="primary" 
+            fullWidth 
+            startIcon={<HistoryIcon />}
+            onClick={() => navigateTo('activity')}
+          >
+            View Logs
+          </Button>
+        </Grid>
+        <Grid item xs={12} sm={6} md={4} lg={2}>
+          <Button 
+            variant="contained" 
+            color="primary" 
+            fullWidth 
+            startIcon={<SecurityIcon />}
+            onClick={() => navigateTo('settings')}
+          >
+            Security
+          </Button>
+        </Grid>
+      </Grid>
+    </Box>
+  );
+
+  // Render the appropriate component based on activeView
+  const renderActiveView = () => {
+    switch (activeView) {
+      case 'users':
+        return <UserManagement />;
+      case 'cameras':
+        return <CameraManagement />;
+      case 'settings':
+        return <SystemSettings />;
+      case 'activity':
+        return <ActivityLogs />;
+      case 'analytics':
+        return <Analytics />;
+      case 'assignments':
+        return <CameraAssignment />;
+      case 'dashboard':
+      default:
+        return <DashboardOverview />;
+    }
+  };
+
+  return (
+    <Container maxWidth={false}>
+      <Paper sx={{ mt: 2, p: 2 }}>
+        {renderActiveView()}
+      </Paper>
     </Container>
   );
 };

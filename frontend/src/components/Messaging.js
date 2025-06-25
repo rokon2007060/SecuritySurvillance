@@ -43,7 +43,7 @@ import {
   Flag as FlagIcon
 } from '@mui/icons-material';
 import axios from 'axios';
-import { useUser } from '../context/UserContext';
+import { useUser } from '../contexts/UserContext';
 
 const PRIORITY_COLORS = {
   normal: 'default',

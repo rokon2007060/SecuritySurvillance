@@ -30,14 +30,15 @@ const WebcamProcessor = ({
   cameraId, 
   type = 'webcam', 
   ipAddress, 
-  streamConfig, 
+  streamConfig = {}, 
   onError,
   onMotionDetected,
   onRecordingStart,
   onRecordingStop,
   isFullscreen = false,
   onFullscreenToggle,
-  cameraLocation
+  cameraLocation,
+  isPreview = false
 }) => {
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
@@ -118,11 +119,19 @@ const WebcamProcessor = ({
       return;
     }
     
-    // Update canvas dimensions to match container
+    // Get container dimensions
     const container = containerRef.current;
-    if (container && (canvas.width !== container.clientWidth || canvas.height !== container.clientHeight)) {
-      canvas.width = container.clientWidth;
-      canvas.height = container.clientHeight;
+    if (!container) return;
+    
+    // Fixed dimensions for the canvas based on container size
+    const containerWidth = container.clientWidth;
+    const containerHeight = container.clientHeight;
+    
+    // Only update canvas dimensions if they don't match container or aren't set
+    if (canvas.width !== containerWidth || canvas.height !== containerHeight) {
+      canvas.width = containerWidth;
+      canvas.height = containerHeight;
+      console.log(`Canvas resized to: ${containerWidth}x${containerHeight}`);
     }
 
     // Update video stats
@@ -135,18 +144,46 @@ const WebcamProcessor = ({
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     
-    // Calculate zoom and pan parameters
-    const zoomWidth = video.videoWidth / zoomLevel;
-    const zoomHeight = video.videoHeight / zoomLevel;
-    const zoomX = (video.videoWidth - zoomWidth) / 2 + panOffset.x;
-    const zoomY = (video.videoHeight - zoomHeight) / 2 + panOffset.y;
+    // Calculate zoom and pan parameters with constraints
+    const effectiveZoomLevel = Math.max(0.1, Math.min(10, zoomLevel));
+    
+    const zoomWidth = video.videoWidth / effectiveZoomLevel;
+    const zoomHeight = video.videoHeight / effectiveZoomLevel;
+    
+    // Constrain pan offset to prevent going too far off-screen
+    const maxPanX = (video.videoWidth - zoomWidth) / 2;
+    const maxPanY = (video.videoHeight - zoomHeight) / 2;
+    
+    const constrainedPanX = Math.max(-maxPanX, Math.min(maxPanX, panOffset.x));
+    const constrainedPanY = Math.max(-maxPanY, Math.min(maxPanY, panOffset.y));
+    
+    const zoomX = (video.videoWidth - zoomWidth) / 2 + constrainedPanX;
+    const zoomY = (video.videoHeight - zoomHeight) / 2 + constrainedPanY;
+    
+    // Ensure we don't try to draw outside the source image
+    const safeZoomX = Math.max(0, Math.min(video.videoWidth - zoomWidth, zoomX));
+    const safeZoomY = Math.max(0, Math.min(video.videoHeight - zoomHeight, zoomY));
+    const safeZoomWidth = Math.min(video.videoWidth - safeZoomX, zoomWidth);
+    const safeZoomHeight = Math.min(video.videoHeight - safeZoomY, zoomHeight);
+    
+    // Avoid drawing if we have invalid dimensions
+    if (safeZoomWidth <= 0 || safeZoomHeight <= 0 || canvas.width <= 0 || canvas.height <= 0) {
+      console.warn("Invalid draw dimensions, skipping frame");
+      const id = requestAnimationFrame(processFrame);
+      setFrameId(id);
+      return;
+    }
     
     // Draw the zoomed and panned video frame
-    ctx.drawImage(
-      video,
-      zoomX, zoomY, zoomWidth, zoomHeight, // source rectangle
-      0, 0, canvas.width, canvas.height    // destination rectangle
-    );
+    try {
+      ctx.drawImage(
+        video,
+        safeZoomX, safeZoomY, safeZoomWidth, safeZoomHeight, // source rectangle
+        0, 0, canvas.width, canvas.height // destination rectangle
+      );
+    } catch (err) {
+      console.error('Error drawing video to canvas:', err);
+    }
 
     // Apply grayscale effect
     try {
@@ -185,12 +222,14 @@ const WebcamProcessor = ({
     }
 
     // Send frame to backend for ML processing with rate limiting
-    if (isCameraOn && canvasRef.current && wsConnected) {
-      // Implement better rate limiting - 4-5 FPS is ideal for ML processing
-      if (frameCount % 8 === 0) {
+    if (isCameraOn && canvasRef.current && wsConnected && !isPreview) {
+      // Implement better rate limiting - use different rates for preview vs full view
+      const frameSkip = isPreview ? 16 : 8; // Skip more frames in preview mode
+      
+      if (frameCount % frameSkip === 0) {
         try {
           // Get frame data from canvas at reduced quality (0.5) to minimize data size
-          const frameData = canvas.toDataURL('image/jpeg', 0.5);
+          const frameData = canvas.toDataURL('image/jpeg', isPreview ? 0.3 : 0.5);
           
           // Debug info about frame size
           const frameSize = Math.round((frameData.length * 0.75) / 1024);
@@ -206,8 +245,6 @@ const WebcamProcessor = ({
             frameId: frameCount, // Add frame ID for tracking
             timestamp: new Date().toISOString()
           });
-          
-          console.log('Sent frame to ML service for analysis', frameCount);
         } catch (error) {
           console.error('Error sending frame to ML service:', error);
         }
@@ -216,9 +253,18 @@ const WebcamProcessor = ({
       setFrameCount(prevCount => prevCount + 1);
     }
 
-    const id = requestAnimationFrame(processFrame);
-    setFrameId(id);
-  }, [zoomLevel, panOffset, isSelectingRegion, selectionStart, selectionEnd, selectedRegion, cameraId, cameraLocation, isCameraOn, wsConnected]);
+    // Request next frame with reduced frequency for preview mode
+    if (isPreview) {
+      // Use a slower frame rate for previews to reduce CPU usage
+      setTimeout(() => {
+        const id = requestAnimationFrame(processFrame);
+        setFrameId(id);
+      }, 100); // 10 FPS for preview
+    } else {
+      const id = requestAnimationFrame(processFrame);
+      setFrameId(id);
+    }
+  }, [zoomLevel, panOffset, isSelectingRegion, selectionStart, selectionEnd, selectedRegion, cameraId, cameraLocation, isCameraOn, wsConnected, frameCount, isPreview]);
 
   // Add this helper function to rate limit frame sending (10 FPS max)
   const shouldSendFrame = (() => {
@@ -348,20 +394,33 @@ const WebcamProcessor = ({
     if (region.width > 10 && region.height > 10) {
       setSelectedRegion(region);
       
-      // Auto-zoom to selected region
+      // Auto-zoom to selected region - fixed calculation
       const canvas = canvasRef.current;
-      const zoomX = (region.x / canvas.width) * videoStats.width;
-      const zoomY = (region.y / canvas.height) * videoStats.height;
-      const zoomWidth = (region.width / canvas.width) * videoStats.width;
+      if (!canvas) return;
+
+      // Calculate the zoom level more safely
+      const widthRatio = canvas.width / region.width;
+      const heightRatio = canvas.height / region.height;
       
-      // Calculate zoom level based on selected region
-      const newZoomLevel = videoStats.width / zoomWidth;
-      setZoomLevel(newZoomLevel);
+      // Use the smaller ratio to ensure the selection fits
+      const newZoomLevel = Math.min(widthRatio, heightRatio) * 0.8; // 80% to give some margin
       
-      // Center on selected region
+      // Cap zoom level to reasonable bounds
+      const capped = Math.min(8, Math.max(1, newZoomLevel));
+      setZoomLevel(capped);
+      
+      // Calculate center of selected region
+      const centerX = region.x + (region.width / 2);
+      const centerY = region.y + (region.height / 2);
+      
+      // Calculate canvas center
+      const canvasCenterX = canvas.width / 2;
+      const canvasCenterY = canvas.height / 2;
+      
+      // Set pan offset to center the selected region
       setPanOffset({
-        x: (videoStats.width / 2 - zoomX - zoomWidth / 2) * (newZoomLevel / zoomLevel),
-        y: (videoStats.height / 2 - zoomY - zoomWidth / 2 * (region.height/region.width)) * (newZoomLevel / zoomLevel)
+        x: (canvasCenterX - centerX) * (videoStats.width / canvas.width),
+        y: (canvasCenterY - centerY) * (videoStats.height / canvas.height)
       });
     }
     
@@ -506,116 +565,37 @@ const WebcamProcessor = ({
 
   // Setup WebSocket connection and event listeners
   useEffect(() => {
-    // Initialize WebSocket connection
-    webSocketService.connect();
+    console.log(`Initializing camera ${cameraId} of type ${type}`, { ipAddress, streamConfig });
     
-    // Listen for messages from the server
-    const messageListener = (message) => {
-      // Handle anomaly detected messages
-      if (message.type === 'anomaly_detected') {
-        console.log('Anomaly detected:', message.data);
+    const initCamera = async () => {
+      try {
+        setIsLoading(true);
+        setError(null);
         
-        // Set anomaly alert with data from ML service
-        setAnomalyAlert({
-          id: message.data.id,
-          type: message.data.type || 'unknown',
-          confidence: message.data.confidence || 0,
-          severity: message.data.severityLevel || 'medium',
-          boundingBox: message.data.boundingBox || null,
-          timestamp: message.data.timestamp || new Date().toISOString(),
-          eventType: message.data.eventType || 'unknown'
-        });
-        
-        // Show alert and trigger callback if provided
-        setAlertVisible(true);
-        if (onMotionDetected) {
-          onMotionDetected({
-            type: 'anomaly',
-            details: message.data
-          });
+        if (type === 'webcam' || (!ipAddress && !streamConfig.url)) {
+          console.log('Starting local webcam');
+          await startWebcam();
+        } else {
+          console.log('Connecting to network camera', { ipAddress, streamConfig });
+          await connectToNetworkCamera();
         }
-        
-        // Auto-hide alert after 10 seconds
-        setTimeout(() => {
-          setAlertVisible(false);
-        }, 10000);
-      }
-      // Handle camera info received confirmation
-      else if (message.type === 'camera_info_received') {
-        console.log('Camera info confirmed by server:', message.cameraId);
-      }
-      // Handle processing status updates
-      else if (message.type === 'processing_status') {
-        console.log('Processing status:', message.status, 'frames:', message.frames);
-        
-        // Update UI with buffer status
-        if (message.status === 'buffering') {
-          // Show buffering status if needed
-          const percent = Math.round((message.frames / (message.maxFrames || 16)) * 100);
-          console.log(`ML buffer filling: ${percent}%`);
+      } catch (err) {
+        console.error('Error initializing camera:', err);
+        setError(`Failed to initialize camera: ${err.message}`);
+        if (onError) {
+          onError(err);
         }
-      }
-      // Handle ML service errors
-      else if (message.type === 'processing_error') {
-        console.error('ML processing error:', message.error);
-        setError(`ML processing error: ${message.error}`);
-        
-        // If too many errors, suggest refreshing
-        if (message.errorCount > 3) {
-          setError(`Multiple ML processing errors. Try refreshing or using a different camera.`);
-        }
-      }
-      // Handle heartbeat acknowledgments
-      else if (message.type === 'heartbeat_ack' || message.type === 'ping') {
-        console.debug('Server heartbeat received');
-        // Send pong if we got a ping
-        if (message.type === 'ping') {
-          webSocketService.send({ type: 'pong' });
-        }
+      } finally {
+        setIsLoading(false);
       }
     };
     
-    // Add connection status listeners
-    const openListener = () => {
-      console.log('WebSocket connected');
-      setWsConnected(true);
-      
-      // Send camera info when connection is established
-      webSocketService.send({
-        type: 'camera_info',
-        cameraId: cameraId,
-        cameraName: type === 'webcam' ? 'Webcam' : 'IP Camera',
-        cameraLocation: cameraLocation || 'Unknown Location'
-      });
-    };
+    initCamera();
     
-    const closeListener = () => {
-      console.log('WebSocket disconnected');
-      setWsConnected(false);
-      // Increment reconnect attempts for UI feedback
-      setReconnectAttempt(prev => prev + 1);
-    };
-    
-    const errorListener = (error) => {
-      console.error('WebSocket error:', error);
-      setError('Connection error: ' + (error.message || 'Unknown error'));
-    };
-    
-    // Register all listeners
-    webSocketService.addListener('message', messageListener);
-    webSocketService.addListener('open', openListener);
-    webSocketService.addListener('close', closeListener);
-    webSocketService.addListener('error', errorListener);
-    
-    // Cleanup function
     return () => {
-      // Remove all listeners when component unmounts
-      webSocketService.removeListener('message', messageListener);
-      webSocketService.removeListener('open', openListener);
-      webSocketService.removeListener('close', closeListener);
-      webSocketService.removeListener('error', errorListener);
+      stopCamera();
     };
-  }, [cameraId, cameraLocation, type, onMotionDetected]);
+  }, [cameraId, type, ipAddress, JSON.stringify(streamConfig)]);
 
   // Get available cameras
   const getAvailableCameras = async () => {
@@ -635,387 +615,226 @@ const WebcamProcessor = ({
     }
   };
 
-  // Start webcam with enhanced error handling
-  const startWebcam = async () => {
-    try {
-      setIsLoading(true);
-      setError(null);
-      
-      // Get available cameras first if we don't have them
-      if (availableCameras.length === 0) {
-        const cameras = await getAvailableCameras();
-        if (cameras.length === 0) {
-          throw new Error('No cameras detected on your device');
-        }
-      }
-      
-      // Configure video constraints
-      const constraints = {
-        video: {
-          width: { ideal: 640 },
-          height: { ideal: 480 },
-          frameRate: { ideal: 30 }
-        }
-      };
-      
-      // Use selected camera if available
-      if (selectedCamera) {
-        constraints.video.deviceId = { exact: selectedCamera };
-      }
-      
-      // Get user media stream
-      const stream = await navigator.mediaDevices.getUserMedia(constraints);
-      
-      if (videoRef.current) {
-        // Stop any existing stream
-        if (videoRef.current.srcObject) {
-          const tracks = videoRef.current.srcObject.getTracks();
-          tracks.forEach(track => track.stop());
-        }
-        
-        // Set the new stream
-        videoRef.current.srcObject = stream;
-        videoRef.current.onerror = null;
-        
-        // Make sure video is visible during debugging
-        videoRef.current.style.display = showVideoDebug ? 'block' : 'none';
-
-        // Wait for the video to load
-        await new Promise((resolve, reject) => {
-          const handleVideoReady = () => {
-            setIsCameraOn(true);
-            setIsUsingWebcam(true);
-            setIsLoading(false);
-            resolve();
-          };
-          
-          // Check if video already has metadata
-          if (videoRef.current.readyState >= HTMLMediaElement.HAVE_METADATA) {
-            handleVideoReady();
-          } else {
-            videoRef.current.onloadedmetadata = handleVideoReady;
-          }
-          
-          videoRef.current.onerror = () => {
-            reject(new Error('Webcam error'));
-          };
-          
-          // Timeout if metadata doesn't load
-          setTimeout(() => {
-            reject(new Error('Webcam loading timeout'));
-          }, 8000);
-        });
-        
-        // Explicitly play the video
-        try {
-          await videoRef.current.play();
-          // Start processing frames AFTER video is confirmed to be playing
-          cancelAnimationFrame(frameId); // Cancel any existing frame processing
-          processFrame(); // Start a new frame processing cycle
-        } catch (playError) {
-          throw new Error(`Failed to play video: ${playError.message}`);
-        }
-      }
-    } catch (err) {
-      console.error('Error accessing webcam:', err);
-      const errorMessage = err.name === 'NotAllowedError' 
-        ? 'Camera access denied. Please allow camera access in your browser settings.'
-        : `Camera error: ${err.message}`;
-      
-      setError(errorMessage);
-      setIsLoading(false);
-      
-      // Notify parent component of the error
-      if (onError) {
-        onError(errorMessage);
-      }
-      
-      stopWebcam();
-    }
-  };
-
-  // Stop webcam and clean up resources
-  const stopWebcam = () => {
-    if (frameId) {
-      cancelAnimationFrame(frameId);
-      setFrameId(null);
-    }
-    
-    if (videoRef.current) {
-      if (videoRef.current.srcObject) {
-        const tracks = videoRef.current.srcObject.getTracks();
-        tracks.forEach(track => track.stop());
-        videoRef.current.srcObject = null;
-      }
-      videoRef.current.pause();
-    }
-    
-    // Clear the canvas
-    if (canvasRef.current) {
-      const ctx = canvasRef.current.getContext('2d');
-      ctx.clearRect(0, 0, canvasRef.current.width, canvasRef.current.height);
-    }
-    
-    setIsCameraOn(false);
-    setIsUsingWebcam(false);
-  };
-
-  // Toggle webcam on/off
-  const toggleWebcam = () => {
-    if (isCameraOn) {
-      stopWebcam();
-    } else {
-      startWebcam();
-    }
-  };
-
-  // Retry camera connection - always retry the current type
-  const retryCamera = () => {
-    stopWebcam();
-    
-    // Clear any existing errors
-    setError(null);
-    
-    // Always retry the current specified type
-    if (type === 'webcam') {
-      startWebcam();
-    } else {
-      loadIPCamera();
-    }
-  };
-
-  // Toggle debug mode
-  const toggleDebugMode = () => {
-    setShowVideoDebug(!showVideoDebug);
-    if (videoRef.current) {
-      videoRef.current.style.display = !showVideoDebug ? 'block' : 'none';
-    }
-  };
-
-  // Load IP camera with improved MJPEG handling
-  const loadIPCamera = async () => {
-    try {
-      setIsLoading(true);
-      setError(null);
-
-      if (!ipAddress) throw new Error('No IP camera address provided');
-      
-      console.log('Attempting to connect to IP camera:', ipAddress);
-      
-      // Check if this is an MJPEG stream based on URL or known patterns
-      const isMjpegStream = ipAddress.includes('mjpeg') || 
-                           ipAddress.includes('video') ||
-                           ipAddress.includes('8080');
-      
-      if (isMjpegStream) {
-        console.log('Detected MJPEG stream');
-        
-        // For MJPEG streams, we'll use an img element approach first
-        const imgElement = document.createElement('img');
-        
-        // Create a promise to check if the image loads
-        const imgLoadPromise = new Promise((resolve, reject) => {
-          imgElement.onload = () => {
-            console.log('MJPEG image loaded successfully');
-            resolve(true);
-          };
-          
-          imgElement.onerror = (error) => {
-            console.error('MJPEG image failed to load', error);
-            reject(new Error('Failed to load MJPEG stream'));
-          };
-          
-          // Set timeout for the image load attempt
-          setTimeout(() => {
-            reject(new Error('MJPEG stream loading timeout'));
-          }, 5000);
-        });
-        
-        // Set the source to initiate loading
-        imgElement.src = ipAddress;
-        
-        try {
-          // Wait for the image to attempt loading
-          await imgLoadPromise;
-          
-          // If we get here, the MJPEG stream is accessible via img tag
-          // Use the direct MJPEG approach for rendering on canvas
-          if (canvasRef.current && videoRef.current) {
-            const canvas = canvasRef.current;
-            const ctx = canvas.getContext('2d');
-            
-            // Clean up any existing video streams
-            if (videoRef.current.srcObject) {
-              const tracks = videoRef.current.srcObject.getTracks();
-              tracks.forEach(track => track.stop());
-              videoRef.current.srcObject = null;
-            }
-            
-            // Set up canvas dimensions based on container
-            const containerWidth = canvas.clientWidth;
-            const containerHeight = canvas.clientHeight;
-            canvas.width = containerWidth;
-            canvas.height = containerHeight;
-            
-            // Create the image that will display the MJPEG stream
-            const streamImg = new Image();
-            
-            // Set cross-origin to allow processing when needed
-            streamImg.crossOrigin = "anonymous";
-            
-            // Draw function that will keep updating as new frames arrive
-            const drawMjpegFrame = () => {
-              // Clear canvas
-              ctx.clearRect(0, 0, canvas.width, canvas.height);
-              
-              // Draw the current frame
-              if (streamImg.complete && streamImg.naturalWidth > 0) {
-                ctx.drawImage(streamImg, 0, 0, canvas.width, canvas.height);
-                
-                try {
-                  // Process image data for grayscale effect
-                  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-                  const data = imageData.data;
-                  
-                  // Example: Convert to grayscale
-                  for (let i = 0; i < data.length; i += 4) {
-                    const avg = (data[i] + data[i + 1] + data[i + 2]) / 3;
-                    data[i] = avg;     // red
-                    data[i + 1] = avg; // green
-                    data[i + 2] = avg; // blue
-                  }
-                  ctx.putImageData(imageData, 0, 0);
-                } catch (err) {
-                  console.error('Error processing MJPEG frame:', err);
-                }
-              }
-              
-              // Request next frame
-              const id = requestAnimationFrame(drawMjpegFrame);
-              setFrameId(id);
-            };
-            
-            // Force image reload on each animation frame to get fresh frames
-            streamImg.onload = () => {
-              // Once image loaded once successfully, start animation
-              if (!isCameraOn) {
-                setIsCameraOn(true);
-                setIsUsingWebcam(false);
-                setIsLoading(false);
-                // Start the animation loop
-                drawMjpegFrame();
-              }
-            };
-            
-            streamImg.onerror = (err) => {
-              console.error('Error loading MJPEG frame:', err);
-              if (!isCameraOn) {
-                setError('Failed to load IP camera feed');
-                setIsLoading(false);
-              }
-            };
-            
-            // Start loading the stream
-            streamImg.src = ipAddress + '?_=' + Date.now();
-            
-            // Refresh the MJPEG source periodically to get new frames
-            const streamRefresher = setInterval(() => {
-              if (streamImg && isCameraOn) {
-                // Add timestamp to prevent caching
-                streamImg.src = ipAddress + '?_=' + Date.now();
-              } else {
-                clearInterval(streamRefresher);
-              }
-            }, 100); // Refresh rate for frames
-            
-            // Clean up interval on component unmount
-            return () => {
-              clearInterval(streamRefresher);
-              cancelAnimationFrame(frameId);
-            };
-          }
-        } catch (mjpegError) {
-          console.error('Error connecting to MJPEG stream:', mjpegError);
-          
-          // Try fallback to standard HTTP stream before giving up
-          try {
-            console.log('MJPEG connection failed, trying standard HTTP stream...');
-            const testVideo = document.createElement('video');
-            testVideo.muted = true;
-            testVideo.playsInline = true;
-            testVideo.src = ipAddress;
-            
-            await new Promise((resolve, reject) => {
-              testVideo.onloadedmetadata = () => {
-                testVideo.remove();
-                resolve();
-              };
-              testVideo.onerror = () => {
-                testVideo.remove();
-                reject(new Error('Failed to load as standard HTTP stream'));
-              };
-              setTimeout(() => {
-                testVideo.remove();
-                reject(new Error('Stream loading timeout'));
-              }, 5000);
-            });
-            
-            // If we reach here, standard HTTP stream works
-            console.log('Standard HTTP stream connected successfully');
-            // ...existing HTTP stream setup code...
-          } catch (httpError) {
-            console.error('All stream connection attempts failed:', httpError);
-            
-            // Auto-switch to webcam as fallback
-            console.log('Automatically switching to webcam as fallback');
-            setError('IP camera unavailable. Switching to webcam...');
-            setTimeout(() => {
-              startWebcam();
-            }, 1500);
-            return;
-          }
-        }
-      } else {
-        // Non-MJPEG standard approach
-        // ...existing code...
-      }
-    } catch (err) {
-      console.error('Error initializing IP camera:', err);
-      setError('IP camera unavailable. Click the camera icon to use webcam instead.');
-      setIsLoading(false);
-      
-      // Notify parent of error
-      if (onError) {
-        onError('IP camera unavailable');
-      }
-      
-      // Auto-switch to webcam after short delay
-      setTimeout(() => {
-        startWebcam();
-      }, 1500);
-    }
-  };
-
-  // Initialize component based on camera type
+  // Initialize camera based on type
   useEffect(() => {
     // Get available cameras on initial load
     getAvailableCameras();
     
-    if (type === 'webcam') {
-      // Don't auto-start webcam, let user click the button
+    // Don't auto-start webcam in full view, let user click the button
+    if (type === 'webcam' && !isPreview) {
       return;
     }
     
-    loadIPCamera();
+    // Auto-start for preview mode or network cameras
+    if (isPreview || type !== 'webcam') {
+      initializeCamera();
+    }
     
     return () => {
       if (videoRef.current) {
         videoRef.current.onloadedmetadata = null;
         videoRef.current.onerror = null;
       }
-      stopWebcam();
+      stopCamera();
     };
-  }, [type, ipAddress, streamConfig]);
+  }, [type, ipAddress, streamConfig, isPreview]);
+
+  const initializeCamera = async () => {
+    setIsLoading(true);
+    setError(null);
+    
+    try {
+      if (type === 'webcam') {
+        await startWebcam();
+      } else {
+        await connectToNetworkCamera();
+      }
+    } catch (err) {
+      console.error('Failed to initialize camera:', err);
+      setError(`Failed to initialize camera: ${err.message}`);
+      if (onError) onError(`Failed to initialize camera: ${err.message}`);
+      
+      // Fallback to webcam if available and not in preview mode
+      if (!isPreview && availableCameras.length > 0) {
+        console.log('Falling back to webcam');
+        setIsUsingWebcam(true);
+        await startWebcam().catch(e => {
+          console.error('Webcam fallback also failed:', e);
+          setError(`Camera connection failed. Webcam fallback also failed: ${e.message}`);
+        });
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Connect to network camera (IP, RTSP, ONVIF)
+  const connectToNetworkCamera = async () => {
+    try {
+      console.log(`Connecting to camera ${cameraId}`, { ipAddress, streamConfig });
+      
+      if (!cameraId) {
+        throw new Error('Camera ID is required');
+      }
+      
+      // Clean up any existing connections
+      if (ws.current) {
+        ws.current.close();
+      }
+      
+      // Connect to the WebSocket server
+      const wsUrl = `ws://localhost:5000/api/cameras/${cameraId}/stream`;
+      console.log(`Connecting to WebSocket: ${wsUrl}`);
+      
+      ws.current = webSocketService.connect(wsUrl);
+      
+      // Set up event listeners
+      ws.current.onmessage = (event) => {
+        try {
+          const message = JSON.parse(event.data);
+          
+          if (message.type === 'frame') {
+            // Handle video frame
+            if (videoRef.current) {
+              videoRef.current.src = message.data;
+              setIsCameraOn(true);
+            }
+          } else if (message.type === 'error') {
+            console.error('Camera stream error:', message.error);
+            setError(`Camera stream error: ${message.error}`);
+          } else if (message.type === 'motion') {
+            setMotionDetected(true);
+            if (onMotionDetected) {
+              onMotionDetected(message.data);
+            }
+            
+            // Auto-clear motion detection after 2 seconds
+            setTimeout(() => {
+              setMotionDetected(false);
+            }, 2000);
+          } else if (message.type === 'anomaly') {
+            setAnomalyAlert(message.data);
+            setAlertVisible(true);
+            
+            // Auto-hide alert after 5 seconds
+            setTimeout(() => {
+              setAlertVisible(false);
+            }, 5000);
+          }
+        } catch (err) {
+          console.error('Error processing WebSocket message:', err);
+        }
+      };
+      
+      ws.current.onopen = () => {
+        console.log(`WebSocket connection opened for camera ${cameraId}`);
+        setWsConnected(true);
+        setError(null);
+      };
+      
+      ws.current.onclose = () => {
+        console.log(`WebSocket connection closed for camera ${cameraId}`);
+        setWsConnected(false);
+        
+        // Try to reconnect after a delay
+        setTimeout(() => {
+          if (reconnectAttempt < 5) {
+            console.log(`Attempting to reconnect (${reconnectAttempt + 1}/5)`);
+            setReconnectAttempt(prev => prev + 1);
+            connectToNetworkCamera();
+          } else {
+            setError('Failed to connect to camera after multiple attempts');
+          }
+        }, 2000);
+      };
+      
+      ws.current.onerror = (err) => {
+        console.error(`WebSocket error for camera ${cameraId}:`, err);
+        setError(`WebSocket error: ${err.message || 'Unknown error'}`);
+      };
+    } catch (err) {
+      console.error('Error connecting to network camera:', err);
+      setError(`Failed to connect to camera: ${err.message}`);
+      throw err;
+    }
+  };
+
+  // Start local webcam
+  const startWebcam = async () => {
+    try {
+      const video = videoRef.current;
+      if (!video) return;
+      
+      // Stop any existing stream
+      if (video.srcObject) {
+        const tracks = video.srcObject.getTracks();
+        tracks.forEach(track => track.stop());
+        video.srcObject = null;
+      }
+      
+      // Get webcam stream
+      const constraints = {
+        video: {
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+          facingMode: 'environment'
+        }
+      };
+      
+      // If we have a selected camera device ID, use it
+      if (selectedCamera) {
+        constraints.video.deviceId = { exact: selectedCamera };
+      }
+      
+      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      video.srcObject = stream;
+      
+      // Handle video events
+      video.onloadedmetadata = () => {
+        console.log(`Webcam connected: ${video.videoWidth}x${video.videoHeight}`);
+        setIsCameraOn(true);
+        setIsUsingWebcam(true);
+        
+        // Start processing frames
+        const id = requestAnimationFrame(processFrame);
+        setFrameId(id);
+      };
+      
+      // Start playing the video
+      await video.play();
+      
+    } catch (err) {
+      console.error('Error starting webcam:', err);
+      setError(`Failed to start webcam: ${err.message}`);
+      if (onError) onError(`Failed to start webcam: ${err.message}`);
+      throw err;
+    }
+  };
+
+  // Stop camera
+  const stopCamera = () => {
+    if (frameId) {
+      cancelAnimationFrame(frameId);
+      setFrameId(null);
+    }
+    
+    if (videoRef.current && videoRef.current.srcObject) {
+      const tracks = videoRef.current.srcObject.getTracks();
+      tracks.forEach(track => track.stop());
+      videoRef.current.srcObject = null;
+    }
+    
+    setIsCameraOn(false);
+  };
+
+  // Toggle camera on/off
+  const toggleCamera = async () => {
+    if (isCameraOn) {
+      stopCamera();
+    } else {
+      await initializeCamera();
+    }
+  };
 
   // Update video element visibility when debug mode changes
   useEffect(() => {
@@ -1031,7 +850,17 @@ const WebcamProcessor = ({
       if (frameId) {
         cancelAnimationFrame(frameId);
       }
-      stopWebcam();
+      stopCamera();
+      // Cleanup the animation frame
+      if (motionDetectionInterval.current) {
+        clearInterval(motionDetectionInterval.current);
+      }
+      if (recordingInterval.current) {
+        clearInterval(recordingInterval.current);
+      }
+      if (mediaRecorder.current && mediaRecorder.current.state !== 'inactive') {
+        mediaRecorder.current.stop();
+      }
     };
   }, []);
 
@@ -1108,8 +937,9 @@ const WebcamProcessor = ({
       sx={{ 
         position: 'relative', 
         width: '100%', 
-        height: '100%',
-        overflow: 'hidden'
+        height: isPreview ? '100%' : '100%',
+        overflow: 'hidden',
+        backgroundColor: '#111'
       }}
     >
       {/* Video element - hidden by default unless in debug mode */}
@@ -1160,12 +990,14 @@ const WebcamProcessor = ({
           zIndex: 20
         }}>
           <CircularProgress color="primary" />
-          <Typography color="white" sx={{ ml: 2 }}>Loading camera...</Typography>
+          {!isPreview && (
+            <Typography color="white" sx={{ ml: 2 }}>Loading camera...</Typography>
+          )}
         </Box>
       )}
       
       {/* Motion detection indicator */}
-      {motionDetected && (
+      {motionDetected && !isPreview && (
         <Box sx={{
           position: 'absolute',
           top: 8,
@@ -1184,7 +1016,7 @@ const WebcamProcessor = ({
       )}
       
       {/* Recording indicator */}
-      {isRecording && (
+      {isRecording && !isPreview && (
         <Box sx={{
           position: 'absolute',
           top: 8,
@@ -1205,382 +1037,318 @@ const WebcamProcessor = ({
         </Box>
       )}
       
-      {/* Zoom controls */}
-      <Box sx={{
-        position: 'absolute',
-        bottom: 8,
-        left: 8,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 1,
-        zIndex: 15
-      }}>
-        <Tooltip title="Zoom In">
-          <IconButton
-            onClick={zoomIn}
-            sx={{
-              backgroundColor: 'rgba(0,0,0,0.5)',
-              color: 'white',
-              '&:hover': { backgroundColor: 'rgba(0,0,0,0.7)' }
-            }}
-          >
-            <ZoomInIcon />
-          </IconButton>
-        </Tooltip>
-        
-        <Tooltip title="Zoom Out">
-          <IconButton
-            onClick={zoomOut}
-            sx={{
-              backgroundColor: 'rgba(0,0,0,0.5)',
-              color: 'white',
-              '&:hover': { backgroundColor: 'rgba(0,0,0,0.7)' }
-            }}
-          >
-            <ZoomOutIcon />
-          </IconButton>
-        </Tooltip>
-        
-        <Tooltip title="Reset View">
-          <IconButton
-            onClick={resetZoom}
-            sx={{
-              backgroundColor: 'rgba(0,0,0,0.5)',
-              color: 'white',
-              '&:hover': { backgroundColor: 'rgba(0,0,0,0.7)' }
-            }}
-          >
-            <CenterViewIcon />
-          </IconButton>
-        </Tooltip>
-        
-        <Tooltip title="Select Region to Zoom">
-          <IconButton
-            onClick={() => setIsSelectingRegion(!isSelectingRegion)}
-            sx={{
-              backgroundColor: isSelectingRegion ? 'rgba(255,0,0,0.7)' : 'rgba(0,0,0,0.5)',
-              color: 'white',
-              '&:hover': { backgroundColor: 'rgba(0,0,0,0.7)' }
-            }}
-          >
-            <RegionSelectIcon />
-          </IconButton>
-        </Tooltip>
-      </Box>
-      
-      {/* PTZ Controls */}
-      {showPTZControls && (
-        <Box sx={{
-          position: 'absolute',
-          bottom: 120,
-          left: 8,
-          backgroundColor: 'rgba(0,0,0,0.7)',
-          padding: 1,
-          borderRadius: 1,
-          zIndex: 15
-        }}>
-          <Typography variant="caption" color="white" sx={{ mb: 1, display: 'block' }}>
-            Pan Controls
-          </Typography>
-          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-            <IconButton onClick={() => handlePan('up')} size="small" sx={{ color: 'white' }}>
-              ↑
-            </IconButton>
-            <Box sx={{ display: 'flex', gap: 1 }}>
-              <IconButton onClick={() => handlePan('left')} size="small" sx={{ color: 'white' }}>
-                ←
-              </IconButton>
-              <IconButton onClick={() => handlePan('right')} size="small" sx={{ color: 'white' }}>
-                →
-              </IconButton>
-            </Box>
-            <IconButton onClick={() => handlePan('down')} size="small" sx={{ color: 'white' }}>
-              ↓
-            </IconButton>
-          </Box>
-          
-          <Typography variant="caption" color="white" sx={{ mt: 2, mb: 1, display: 'block' }}>
-            Zoom Level
-          </Typography>
-          <Slider
-            value={zoomLevel}
-            onChange={(e, value) => setZoomLevel(value)}
-            min={1}
-            max={10}
-            step={0.1}
-            sx={{ width: 100, color: 'white' }}
-          />
-          
-          <Typography variant="caption" color="white" sx={{ mt: 2, mb: 1, display: 'block' }}>
-            Presets
-          </Typography>
-          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', maxWidth: 200 }}>
-            {ptzPresets.map(preset => (
-              <Button
-                key={preset.id}
-                variant={currentPreset?.id === preset.id ? 'contained' : 'outlined'}
-                size="small"
-                onClick={() => recallPreset(preset)}
-                sx={{ color: 'white', borderColor: 'white' }}
-              >
-                {preset.name}
-              </Button>
-            ))}
-            <Button
-              variant="outlined"
-              size="small"
-              onClick={() => {
-                const name = prompt('Enter preset name:');
-                if (name) savePreset(name);
-              }}
-              sx={{ color: 'white', borderColor: 'white' }}
-            >
-              Add New Preset
-            </Button>
-          </Box>
-        </Box>
-      )}
-      
-      {/* Main controls */}
-      <Box sx={{
-        position: 'absolute',
-        top: 8,
-        right: 8,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 1,
-        zIndex: 15
-      }}>
-        {/* Error message */}
-        {error && (
-          <Typography color="error" align="center" sx={{ 
-            backgroundColor: 'rgba(0, 0, 0, 0.7)', 
-            padding: 1, 
-            borderRadius: 1,
-            maxWidth: '200px'
+      {/* Hide controls in preview mode */}
+      {!isPreview && (
+        <>
+          {/* Zoom controls */}
+          <Box sx={{
+            position: 'absolute',
+            bottom: 8,
+            left: 8,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 1,
+            zIndex: 15
           }}>
-            {error}
-          </Typography>
-        )}
-        
-        {/* Camera status indicator */}
-        {isCameraOn && (
-          <Typography variant="caption" color="white" sx={{ 
-            backgroundColor: 'rgba(0, 0, 0, 0.7)', 
-            padding: 1, 
-            borderRadius: 1 
-          }}>
-            {isUsingWebcam ? 'Using Webcam' : 'Using IP Camera'}
-          </Typography>
-        )}
-        
-        {/* Camera control buttons */}
-        <Box sx={{ display: 'flex', gap: 1 }}>
-          {/* Webcam toggle button */}
-          {(type === 'webcam' || error) && (
-            <Tooltip title={isCameraOn ? "Turn off camera" : "Turn on camera"}>
+            <Tooltip title="Zoom In">
               <IconButton
-                onClick={toggleWebcam}
+                onClick={zoomIn}
                 sx={{
                   backgroundColor: 'rgba(0,0,0,0.5)',
                   color: 'white',
                   '&:hover': { backgroundColor: 'rgba(0,0,0,0.7)' }
                 }}
               >
-                {isCameraOn ? <VideocamOffIcon /> : <VideocamIcon />}
+                <ZoomInIcon />
               </IconButton>
             </Tooltip>
-          )}
-          
-          {/* Recording button */}
-          <Tooltip title={isRecording ? "Stop recording" : "Start recording"}>
-            <IconButton
-              onClick={isRecording ? stopRecording : startRecording}
-              sx={{
-                backgroundColor: isRecording ? 'rgba(255,0,0,0.7)' : 'rgba(0,0,0,0.5)',
-                color: 'white',
-                '&:hover': { backgroundColor: 'rgba(0,0,0,0.7)' }
-              }}
-            >
-              {isRecording ? <StopIcon /> : <RecordIcon />}
-            </IconButton>
-          </Tooltip>
-          
-          {/* Fullscreen button */}
-          <Tooltip title={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}>
-            <IconButton
-              onClick={onFullscreenToggle}
-              sx={{
-                backgroundColor: 'rgba(0,0,0,0.5)',
-                color: 'white',
-                '&:hover': { backgroundColor: 'rgba(0,0,0,0.7)' }
-              }}
-            >
-              {isFullscreen ? <FullscreenExitIcon /> : <FullscreenIcon />}
-            </IconButton>
-          </Tooltip>
-          
-          {/* PTZ controls button */}
-          <Tooltip title="PTZ Controls">
-            <IconButton
-              onClick={() => setShowPTZControls(!showPTZControls)}
-              sx={{
-                backgroundColor: showPTZControls ? 'rgba(255,165,0,0.7)' : 'rgba(0,0,0,0.5)',
-                color: 'white',
-                '&:hover': { backgroundColor: 'rgba(0,0,0,0.7)' }
-              }}
-            >
-              <PTZIcon />
-            </IconButton>
-          </Tooltip>
-          
-          {/* Settings button */}
-          <Tooltip title="Camera Settings">
-            <IconButton
-              onClick={() => setShowSettingsDialog(true)}
-              sx={{
-                backgroundColor: 'rgba(0,0,0,0.5)',
-                color: 'white',
-                '&:hover': { backgroundColor: 'rgba(0,0,0,0.7)' }
-              }}
-            >
-              <SettingsIcon />
-            </IconButton>
-          </Tooltip>
-        </Box>
-      </Box>
-      
-      {/* Debug information */}
-      {showVideoDebug && (
-        <Box sx={{
-          position: 'absolute',
-          bottom: 8,
-          left: 120,
-          backgroundColor: 'rgba(0, 0, 0, 0.7)',
-          padding: 1,
-          borderRadius: 1,
-          color: 'white',
-          fontSize: '0.75rem',
-          zIndex: 15
-        }}>
-          <Typography variant="caption" component="div">
-            Video: {videoStats.width}x{videoStats.height} | Ready: {videoStats.readyState}
-          </Typography>
-          <Typography variant="caption" component="div">
-            Zoom: {zoomLevel.toFixed(1)}x | Pan: {panOffset.x.toFixed(0)}, {panOffset.y.toFixed(0)}
-          </Typography>
-          <Typography variant="caption" component="div">
-            Cameras: {availableCameras.length} detected
-          </Typography>
-        </Box>
-      )}
-      
-      {/* Settings Dialog */}
-      <Dialog open={showSettingsDialog} onClose={() => setShowSettingsDialog(false)}>
-        <DialogTitle>Camera Settings</DialogTitle>
-        <DialogContent>
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 300 }}>
-            <FormControl fullWidth sx={{ mt: 2 }}>
-              <InputLabel>Camera Selection</InputLabel>
-              <Select
-                value={selectedCamera || ''}
-                onChange={(e) => setSelectedCamera(e.target.value)}
-                label="Camera Selection"
+            
+            <Tooltip title="Zoom Out">
+              <IconButton
+                onClick={zoomOut}
+                sx={{
+                  backgroundColor: 'rgba(0,0,0,0.5)',
+                  color: 'white',
+                  '&:hover': { backgroundColor: 'rgba(0,0,0,0.7)' }
+                }}
               >
-                {availableCameras.map((camera, index) => (
-                  <MenuItem key={camera.deviceId} value={camera.deviceId}>
-                    Camera {index + 1}: {camera.label || `Camera ${index + 1}`}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
+                <ZoomOutIcon />
+              </IconButton>
+            </Tooltip>
             
-            <Box>
-              <Typography gutterBottom>Motion Detection</Typography>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                <Typography variant="body2">Enabled</Typography>
-                <Switch
-                  checked={motionDetectionEnabled}
-                  onChange={(e) => setMotionDetectionEnabled(e.target.checked)}
-                />
-              </Box>
-            </Box>
+            <Tooltip title="Reset View">
+              <IconButton
+                onClick={resetZoom}
+                sx={{
+                  backgroundColor: 'rgba(0,0,0,0.5)',
+                  color: 'white',
+                  '&:hover': { backgroundColor: 'rgba(0,0,0,0.7)' }
+                }}
+              >
+                <CenterViewIcon />
+              </IconButton>
+            </Tooltip>
             
-            {motionDetectionEnabled && (
-              <Box>
-                <Typography gutterBottom>Motion Sensitivity</Typography>
-                <Slider
-                  value={motionThreshold}
-                  onChange={(e, value) => setMotionThreshold(value)}
-                  min={10}
-                  max={50}
-                  step={5}
-                  valueLabelDisplay="auto"
-                />
-              </Box>
+            <Tooltip title="Select Region to Zoom">
+              <IconButton
+                onClick={() => setIsSelectingRegion(!isSelectingRegion)}
+                sx={{
+                  backgroundColor: isSelectingRegion ? 'rgba(255,0,0,0.7)' : 'rgba(0,0,0,0.5)',
+                  color: 'white',
+                  '&:hover': { backgroundColor: 'rgba(0,0,0,0.7)' }
+                }}
+              >
+                <RegionSelectIcon />
+              </IconButton>
+            </Tooltip>
+          </Box>
+          
+          {/* Main controls */}
+          <Box sx={{
+            position: 'absolute',
+            top: 8,
+            right: 8,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 1,
+            zIndex: 15
+          }}>
+            {/* Error message */}
+            {error && (
+              <Typography color="error" align="center" sx={{ 
+                backgroundColor: 'rgba(0, 0, 0, 0.7)', 
+                padding: 1, 
+                borderRadius: 1,
+                maxWidth: '200px'
+              }}>
+                {error}
+              </Typography>
             )}
             
-            <Box>
-              <Typography gutterBottom>PTZ Presets</Typography>
-              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                {ptzPresets.map(preset => (
-                  <Box key={preset.id} sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <Typography>{preset.name}</Typography>
-                    <Box sx={{ display: 'flex', gap: 1 }}>
-                      <Button size="small" onClick={() => recallPreset(preset)}>Recall</Button>
-                      <Button size="small" color="error">Delete</Button>
-                    </Box>
-                  </Box>
-                ))}
-                <Button 
-                  variant="outlined" 
-                  onClick={() => {
-                    const name = prompt('Enter preset name:');
-                    if (name) savePreset(name);
+            {/* Camera status indicator */}
+            {isCameraOn && (
+              <Typography variant="caption" color="white" sx={{ 
+                backgroundColor: 'rgba(0, 0, 0, 0.7)', 
+                padding: 1, 
+                borderRadius: 1 
+              }}>
+                {isUsingWebcam ? 'Using Webcam' : 'Using IP Camera'}
+              </Typography>
+            )}
+            
+            {/* Camera control buttons */}
+            <Box sx={{ display: 'flex', gap: 1 }}>
+              {/* Webcam toggle button */}
+              {(type === 'webcam' || error) && (
+                <Tooltip title={isCameraOn ? "Turn off camera" : "Turn on camera"}>
+                  <IconButton
+                    onClick={toggleCamera}
+                    sx={{
+                      backgroundColor: 'rgba(0,0,0,0.5)',
+                      color: 'white',
+                      '&:hover': { backgroundColor: 'rgba(0,0,0,0.7)' }
+                    }}
+                  >
+                    {isCameraOn ? <VideocamOffIcon /> : <VideocamIcon />}
+                  </IconButton>
+                </Tooltip>
+              )}
+              
+              {/* Recording button */}
+              <Tooltip title={isRecording ? "Stop recording" : "Start recording"}>
+                <IconButton
+                  onClick={isRecording ? stopRecording : startRecording}
+                  sx={{
+                    backgroundColor: isRecording ? 'rgba(255,0,0,0.7)' : 'rgba(0,0,0,0.5)',
+                    color: 'white',
+                    '&:hover': { backgroundColor: 'rgba(0,0,0,0.7)' }
                   }}
                 >
-                  Add New Preset
-                </Button>
-              </Box>
+                  {isRecording ? <StopIcon /> : <RecordIcon />}
+                </IconButton>
+              </Tooltip>
+              
+              {/* Fullscreen button */}
+              <Tooltip title={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}>
+                <IconButton
+                  onClick={onFullscreenToggle}
+                  sx={{
+                    backgroundColor: 'rgba(0,0,0,0.5)',
+                    color: 'white',
+                    '&:hover': { backgroundColor: 'rgba(0,0,0,0.7)' }
+                  }}
+                >
+                  {isFullscreen ? <FullscreenExitIcon /> : <FullscreenIcon />}
+                </IconButton>
+              </Tooltip>
+              
+              {/* PTZ controls button */}
+              <Tooltip title="PTZ Controls">
+                <IconButton
+                  onClick={() => setShowPTZControls(!showPTZControls)}
+                  sx={{
+                    backgroundColor: showPTZControls ? 'rgba(255,165,0,0.7)' : 'rgba(0,0,0,0.5)',
+                    color: 'white',
+                    '&:hover': { backgroundColor: 'rgba(0,0,0,0.7)' }
+                  }}
+                >
+                  <PTZIcon />
+                </IconButton>
+              </Tooltip>
+              
+              {/* Settings button */}
+              <Tooltip title="Camera Settings">
+                <IconButton
+                  onClick={() => setShowSettingsDialog(true)}
+                  sx={{
+                    backgroundColor: 'rgba(0,0,0,0.5)',
+                    color: 'white',
+                    '&:hover': { backgroundColor: 'rgba(0,0,0,0.7)' }
+                  }}
+                >
+                  <SettingsIcon />
+                </IconButton>
+              </Tooltip>
             </Box>
           </Box>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setShowSettingsDialog(false)}>Close</Button>
-        </DialogActions>
-      </Dialog>
-
-      {/* Connection status indicator */}
-      {wsConnected ? (
-        <Tooltip title="Connected to server">
-          <Box sx={{
-            position: 'absolute',
-            top: 8,
-            right: 100,
-            backgroundColor: 'rgba(0,255,0,0.5)',
-            width: 12,
-            height: 12,
-            borderRadius: '50%',
-            zIndex: 15
-          }} />
-        </Tooltip>
-      ) : (
-        <Tooltip title="Disconnected from server">
-          <Box sx={{
-            position: 'absolute',
-            top: 8,
-            right: 100,
-            backgroundColor: 'rgba(255,0,0,0.5)',
-            width: 12,
-            height: 12,
-            borderRadius: '50%',
-            zIndex: 15
-          }} />
-        </Tooltip>
+          
+          {/* Debug information */}
+          {showVideoDebug && (
+            <Box sx={{
+              position: 'absolute',
+              bottom: 8,
+              left: 120,
+              backgroundColor: 'rgba(0, 0, 0, 0.7)',
+              padding: 1,
+              borderRadius: 1,
+              color: 'white',
+              fontSize: '0.75rem',
+              zIndex: 15
+            }}>
+              <Typography variant="caption" component="div">
+                Video: {videoStats.width}x{videoStats.height} | Ready: {videoStats.readyState}
+              </Typography>
+              <Typography variant="caption" component="div">
+                Zoom: {zoomLevel.toFixed(1)}x | Pan: {panOffset.x.toFixed(0)}, {panOffset.y.toFixed(0)}
+              </Typography>
+              <Typography variant="caption" component="div">
+                Cameras: {availableCameras.length} detected
+              </Typography>
+            </Box>
+          )}
+        </>
       )}
 
-      {/* Anomaly Alert Overlay */}
-      {alertVisible && anomalyAlert && (
+      {/* Settings Dialog - hidden in preview mode */}
+      {!isPreview && (
+        <Dialog open={showSettingsDialog} onClose={() => setShowSettingsDialog(false)}>
+          <DialogTitle>Camera Settings</DialogTitle>
+          <DialogContent>
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 300 }}>
+              <FormControl fullWidth sx={{ mt: 2 }}>
+                <InputLabel>Camera Selection</InputLabel>
+                <Select
+                  value={selectedCamera || ''}
+                  onChange={(e) => setSelectedCamera(e.target.value)}
+                  label="Camera Selection"
+                >
+                  {availableCameras.map((camera, index) => (
+                    <MenuItem key={camera.deviceId} value={camera.deviceId}>
+                      Camera {index + 1}: {camera.label || `Camera ${index + 1}`}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+              
+              <Box>
+                <Typography gutterBottom>Motion Detection</Typography>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                  <Typography variant="body2">Enabled</Typography>
+                  <Switch
+                    checked={motionDetectionEnabled}
+                    onChange={(e) => setMotionDetectionEnabled(e.target.checked)}
+                  />
+                </Box>
+              </Box>
+              
+              {motionDetectionEnabled && (
+                <Box>
+                  <Typography gutterBottom>Motion Sensitivity</Typography>
+                  <Slider
+                    value={motionThreshold}
+                    onChange={(e, value) => setMotionThreshold(value)}
+                    min={10}
+                    max={50}
+                    step={5}
+                    valueLabelDisplay="auto"
+                  />
+                </Box>
+              )}
+              
+              <Box>
+                <Typography gutterBottom>PTZ Presets</Typography>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                  {ptzPresets.map(preset => (
+                    <Box key={preset.id} sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <Typography>{preset.name}</Typography>
+                      <Box sx={{ display: 'flex', gap: 1 }}>
+                        <Button size="small" onClick={() => recallPreset(preset)}>Recall</Button>
+                        <Button size="small" color="error">Delete</Button>
+                      </Box>
+                    </Box>
+                  ))}
+                  <Button 
+                    variant="outlined" 
+                    onClick={() => {
+                      const name = prompt('Enter preset name:');
+                      if (name) savePreset(name);
+                    }}
+                  >
+                    Add New Preset
+                  </Button>
+                </Box>
+              </Box>
+            </Box>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setShowSettingsDialog(false)}>Close</Button>
+          </DialogActions>
+        </Dialog>
+      )}
+
+      {/* Connection status indicator - hidden in preview mode */}
+      {!isPreview && (
+        wsConnected ? (
+          <Tooltip title="Connected to server">
+            <Box sx={{
+              position: 'absolute',
+              top: 8,
+              right: 100,
+              backgroundColor: 'rgba(0,255,0,0.5)',
+              width: 12,
+              height: 12,
+              borderRadius: '50%',
+              zIndex: 15
+            }} />
+          </Tooltip>
+        ) : (
+          <Tooltip title="Disconnected from server">
+            <Box sx={{
+              position: 'absolute',
+              top: 8,
+              right: 100,
+              backgroundColor: 'rgba(255,0,0,0.5)',
+              width: 12,
+              height: 12,
+              borderRadius: '50%',
+              zIndex: 15
+            }} />
+          </Tooltip>
+        )
+      )}
+
+      {/* Anomaly Alert Overlay - hidden in preview mode */}
+      {alertVisible && anomalyAlert && !isPreview && (
         <Box 
           sx={{
             position: 'absolute',
@@ -1625,27 +1393,57 @@ const WebcamProcessor = ({
         </Box>
       )}
 
-      {/* Test Violence Detection button */}
-      <Box sx={{
-        position: 'absolute',
-        bottom: '20px',
-        right: '20px',
-        zIndex: 100
-      }}>
-        <Button
-          variant="contained"
-          color="error"
-          onClick={testViolenceDetection}
-          startIcon={<AlertIcon />}
-          sx={{
-            backgroundColor: 'rgba(255,0,0,0.7)',
-            color: 'white',
-            '&:hover': { backgroundColor: 'rgba(255,0,0,0.9)' }
-          }}
-        >
-          Test Violence Detection
-        </Button>
-      </Box>
+      {/* Test Violence Detection button - hidden in preview mode */}
+      {!isPreview && (
+        <Box sx={{
+          position: 'absolute',
+          bottom: '20px',
+          right: '20px',
+          zIndex: 100
+        }}>
+          <Button
+            variant="contained"
+            color="error"
+            onClick={testViolenceDetection}
+            startIcon={<AlertIcon />}
+            sx={{
+              backgroundColor: 'rgba(255,0,0,0.7)',
+              color: 'white',
+              '&:hover': { backgroundColor: 'rgba(255,0,0,0.9)' }
+            }}
+          >
+            Test Violence Detection
+          </Button>
+        </Box>
+      )}
+
+      {/* Error message with retry button */}
+      {error && !isPreview && (
+        <Box sx={{
+          position: 'absolute',
+          top: '50%',
+          left: '50%',
+          transform: 'translate(-50%, -50%)',
+          backgroundColor: 'rgba(0, 0, 0, 0.7)',
+          padding: 2,
+          borderRadius: 1,
+          maxWidth: '80%',
+          textAlign: 'center',
+          zIndex: 30
+        }}>
+          <Typography color="error" gutterBottom>
+            {error}
+          </Typography>
+          <Button 
+            variant="contained" 
+            color="primary" 
+            onClick={initializeCamera}
+            sx={{ mt: 1 }}
+          >
+            Retry Connection
+          </Button>
+        </Box>
+      )}
     </Box>
   );
 };

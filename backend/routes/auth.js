@@ -30,8 +30,10 @@ router.post('/login', async (req, res) => {
       return res.status(403).json({ msg: 'Account is inactive or suspended' });
     }
 
-    // Check if email is verified, but skip for admin-created accounts
+    // Skip email verification for admin-created accounts or if emailVerified is true
+    // This ensures users created by admins can log in immediately
     if (!user.emailVerified && !user.createdBy) {
+      // Only enforce email verification for self-registered users
       return res.status(403).json({ 
         msg: 'Please verify your email before logging in',
         emailVerificationRequired: true,
@@ -43,14 +45,15 @@ router.post('/login', async (req, res) => {
     user.lastLogin = new Date();
     await user.save();
 
-    // Check if user requires 2FA
-    const requires2FA = user.preferences.twoFactorEnabled || user.role === 'admin';
+    // Check if user requires 2FA - only enforce for admins
+    const requires2FA = user.role === 'admin' && user.preferences.twoFactorEnabled;
 
     // Create JWT token
     const token = jwt.sign(
       { 
         user: {
           id: user._id,
+          username: user.username,
           email: user.email,
           role: user.role 
         },
@@ -93,7 +96,7 @@ router.post('/login', async (req, res) => {
       }
     });
   } catch (error) {
-    console.error(error);
+    console.error('Login error:', error);
     res.status(500).json({ msg: 'Server error' });
   }
 });

@@ -30,10 +30,12 @@ import {
   Warning as WarningIcon,
   CheckCircle as CheckCircleIcon,
   Fullscreen as FullscreenIcon,
-  FullscreenExit as FullscreenExitIcon
+  FullscreenExit as FullscreenExitIcon,
+  Videocam as VideocamIcon,
+  VideoCall as VideoCallIcon
 } from '@mui/icons-material';
 import axios from 'axios';
-import { useUser } from '../context/UserContext';
+import { useUser } from '../contexts/UserContext';
 import Messaging from '../components/Messaging';
 import WebcamProcessor from '../components/WebcamProcessor';
 
@@ -49,7 +51,7 @@ const OperatorDashboard = () => {
   const [acknowledgmentNotes, setAcknowledgmentNotes] = useState('');
   const [acknowledgeDialogOpen, setAcknowledgeDialogOpen] = useState(false);
   const [fullscreenCamera, setFullscreenCamera] = useState(null);
-  const [messagingOpen, setMessagingOpen] = useState(false);
+  const [recordingStatus, setRecordingStatus] = useState({});
 
   useEffect(() => {
     const fetchData = async () => {
@@ -67,7 +69,6 @@ const OperatorDashboard = () => {
           setAssignedCameras(camerasResponse.data);
         } catch (cameraErr) {
           console.error('Error fetching camera data:', cameraErr);
-          // Don't set a critical error - just show empty cameras list
           setAssignedCameras([]);
         }
         
@@ -133,8 +134,24 @@ const OperatorDashboard = () => {
   const handleToggleFullscreen = (cameraId) => {
     setFullscreenCamera(fullscreenCamera === cameraId ? null : cameraId);
   };
+  
+  const handleRecordingStart = (cameraId) => {
+    console.log('Recording started on:', cameraId);
+    setRecordingStatus(prev => ({
+      ...prev,
+      [cameraId]: { recording: true, startTime: new Date() }
+    }));
+  };
+  
+  const handleRecordingStop = (cameraId, data) => {
+    console.log('Recording stopped:', data);
+    setRecordingStatus(prev => ({
+      ...prev,
+      [cameraId]: { recording: false, duration: data.duration }
+    }));
+  };
 
-  if (loading) {
+  if (loading && assignedCameras.length === 0) {
     return (
       <Container sx={{ mt: 4, display: 'flex', justifyContent: 'center' }}>
         <CircularProgress />
@@ -182,13 +199,13 @@ const OperatorDashboard = () => {
                   ipAddress={camera.ipAddress}
                   streamConfig={camera.streamConfig}
                   onMotionDetected={(data) => handleMotionDetected(camera._id, data)}
-                  onRecordingStart={() => console.log('Recording started on:', camera._id)}
-                  onRecordingStop={(data) => console.log('Recording stopped:', data)}
+                  onRecordingStart={() => handleRecordingStart(camera._id)}
+                  onRecordingStop={(data) => handleRecordingStop(camera._id, data)}
                   isFullscreen={true}
                   onFullscreenToggle={() => handleToggleFullscreen(camera._id)}
                   cameraLocation={camera.location}
                   allowRecording={true} // Operators can record
-                  allowPTZ={true} // Operators can control PTZ
+                  allowPTZ={camera.type === 'ptz'} // Operators can control PTZ if camera supports it
                 />
               </Box>
             )
@@ -207,14 +224,14 @@ const OperatorDashboard = () => {
         </Typography>
         
         <Typography variant="subtitle1" color="textSecondary" gutterBottom>
-          Welcome, {user?.firstName || user?.username || 'Operator'}
+          Welcome, {user?.firstName || user?.username || 'Operator'} | You have access to {assignedCameras.length} camera{assignedCameras.length !== 1 ? 's' : ''}
         </Typography>
         
         <Box sx={{ mb: 4, display: 'flex', justifyContent: 'space-between' }}>
           <Tabs value={tabValue} onChange={handleTabChange}>
-            <Tab label="Camera Feeds" />
-            <Tab label="Active Anomalies" />
-            <Tab label="Messages" />
+            <Tab label="Camera Feeds" icon={<VideocamIcon />} iconPosition="start" />
+            <Tab label="Active Anomalies" icon={<WarningIcon />} iconPosition="start" />
+            <Tab label="Messages" icon={<VideoCallIcon />} iconPosition="start" />
           </Tabs>
           
           {activeAnomalies.length > 0 && tabValue !== 1 && (
@@ -251,10 +268,29 @@ const OperatorDashboard = () => {
                       }}>
                         <Typography variant="h6">
                           {camera.name} - {camera.location}
+                          {camera.type === 'ptz' && (
+                            <Chip 
+                              size="small" 
+                              label="PTZ" 
+                              color="primary" 
+                              sx={{ ml: 1 }} 
+                            />
+                          )}
                         </Typography>
-                        <IconButton onClick={() => handleToggleFullscreen(camera._id)} size="small">
-                          <FullscreenIcon fontSize="small" />
-                        </IconButton>
+                        <Box>
+                          {recordingStatus[camera._id]?.recording && (
+                            <Chip 
+                              size="small" 
+                              color="error" 
+                              label="REC" 
+                              icon={<VideoCallIcon />} 
+                              sx={{ mr: 1 }} 
+                            />
+                          )}
+                          <IconButton onClick={() => handleToggleFullscreen(camera._id)} size="small">
+                            <FullscreenIcon fontSize="small" />
+                          </IconButton>
+                        </Box>
                       </Box>
                       <Box sx={{ 
                         position: 'relative', 
@@ -269,13 +305,13 @@ const OperatorDashboard = () => {
                           ipAddress={camera.ipAddress}
                           streamConfig={camera.streamConfig}
                           onMotionDetected={(data) => handleMotionDetected(camera._id, data)}
-                          onRecordingStart={() => console.log('Recording started on:', camera._id)}
-                          onRecordingStop={(data) => console.log('Recording stopped:', data)}
+                          onRecordingStart={() => handleRecordingStart(camera._id)}
+                          onRecordingStop={(data) => handleRecordingStop(camera._id, data)}
                           isFullscreen={false}
                           onFullscreenToggle={() => handleToggleFullscreen(camera._id)}
                           cameraLocation={camera.location}
                           allowRecording={true} // Operators can record
-                          allowPTZ={true} // Operators can control PTZ
+                          allowPTZ={camera.type === 'ptz'} // Operators can control PTZ if camera supports it
                         />
                       </Box>
                       <Box sx={{ mt: 1, display: 'flex', justifyContent: 'space-between' }}>

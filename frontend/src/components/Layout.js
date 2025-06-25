@@ -29,7 +29,11 @@ import AccountCircleIcon from '@mui/icons-material/AccountCircle';
 import MeetingRoomIcon from '@mui/icons-material/MeetingRoom';
 import LocalPoliceIcon from '@mui/icons-material/LocalPolice';
 import VisibilityIcon from '@mui/icons-material/Visibility';
-import { useUser } from '../context/UserContext';
+import PersonIcon from '@mui/icons-material/Person';
+import HistoryIcon from '@mui/icons-material/History';
+import TimelineIcon from '@mui/icons-material/Timeline';
+import AssignmentIcon from '@mui/icons-material/Assignment';
+import { useUser } from '../contexts/UserContext';
 
 const drawerWidth = 240;
 
@@ -58,16 +62,43 @@ function Layout({ children }) {
     handleMenuClose();
   };
 
-  const getCommonMenuItems = () => [
-    { text: 'Dashboard', icon: <DashboardIcon />, path: '/' },
-    { text: 'Cameras', icon: <VideocamIcon />, path: '/cameras' },
-    { text: 'Anomalies', icon: <WarningIcon />, path: '/anomalies' },
-  ];
+  const getCommonMenuItems = () => {
+    if (isAdmin()) {
+      return [
+        { text: 'Cameras', icon: <VideocamIcon />, path: '/cameras' },
+        { text: 'Anomalies', icon: <WarningIcon />, path: '/anomalies' },
+        { text: 'Settings', icon: <SettingsIcon />, path: '/settings' },
+      ];
+    } else if (isSecurityOfficer()) {
+      return [
+        { text: 'Cameras', icon: <VideocamIcon />, path: '/cameras' },
+        { text: 'Anomalies', icon: <WarningIcon />, path: '/anomalies' },
+      ];
+    } else if (isOperator()) {
+      return [
+        { text: 'Cameras', icon: <VideocamIcon />, path: '/cameras' },
+        { text: 'Anomalies', icon: <WarningIcon />, path: '/anomalies' },
+      ];
+    } else if (isGatekeeper()) {
+      return [];
+    } else if (isViewer()) {
+      return [];
+    }
+    
+    // Default fallback
+    return [];
+  };
 
   const getRoleSpecificMenuItems = () => {
     if (isAdmin()) {
       return [
         { text: 'Admin Dashboard', icon: <AdminPanelSettingsIcon />, path: '/admin-dashboard' },
+        { text: 'User Management', icon: <PersonIcon />, path: '/admin-dashboard/users' },
+        { text: 'Camera Management', icon: <VideocamIcon />, path: '/admin-dashboard/cameras' },
+        { text: 'System Settings', icon: <SettingsIcon />, path: '/admin-dashboard/settings' },
+        { text: 'Activity Logs', icon: <HistoryIcon />, path: '/admin-dashboard/activity' },
+        { text: 'Analytics', icon: <TimelineIcon />, path: '/admin-dashboard/analytics' },
+        { text: 'Camera Assignments', icon: <AssignmentIcon />, path: '/admin-dashboard/assignments' },
       ];
     } else if (isSecurityOfficer()) {
       return [
@@ -89,16 +120,29 @@ function Layout({ children }) {
     return [];
   };
 
+  const getSettingsMenuItem = () => {
+    // Only admins can access settings
+    return [];
+  };
+
   const menuItems = [
-    ...getCommonMenuItems(),
     ...getRoleSpecificMenuItems(),
-    { text: 'Settings', icon: <SettingsIcon />, path: '/settings' },
+    ...getCommonMenuItems(),
+    ...getSettingsMenuItem(),
   ];
 
   const drawer = (
     <div>
       <Toolbar>
-        <Typography variant="h6" noWrap>
+        <Typography 
+          variant="h6" 
+          noWrap
+          sx={{ cursor: 'pointer' }}
+          onClick={() => {
+            navigate('/');
+            setMobileOpen(false);
+          }}
+        >
           Security System
         </Typography>
       </Toolbar>
@@ -135,7 +179,16 @@ function Layout({ children }) {
           >
             <MenuIcon />
           </IconButton>
-          <Typography variant="h6" noWrap component="div" sx={{ flexGrow: 1 }}>
+          <Typography 
+            variant="h6" 
+            noWrap 
+            component="div" 
+            sx={{ 
+              flexGrow: 1,
+              cursor: 'pointer'
+            }}
+            onClick={() => navigate('/')}
+          >
             Anomaly Detection System
           </Typography>
           

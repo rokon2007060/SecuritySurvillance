@@ -32,10 +32,12 @@ import {
   CheckCircle as CheckCircleIcon,
   Block as BlockIcon,
   Fullscreen as FullscreenIcon,
-  Message as MessageIcon
+  FullscreenExit as FullscreenExitIcon,
+  Message as MessageIcon,
+  VideoCall as VideoCallIcon
 } from '@mui/icons-material';
 import axios from 'axios';
-import { useUser } from '../context/UserContext';
+import { useUser } from '../contexts/UserContext';
 import WebcamProcessor from '../components/WebcamProcessor';
 import Messaging from '../components/Messaging';
 
@@ -56,6 +58,7 @@ const GatekeeperDashboard = () => {
   const [currentTime, setCurrentTime] = useState(new Date());
   const [selectedTab, setSelectedTab] = useState(0);
   const [fullscreenCamera, setFullscreenCamera] = useState(null);
+  const [recordingStatus, setRecordingStatus] = useState({});
 
   useEffect(() => {
     const fetchData = async () => {
@@ -92,8 +95,14 @@ const GatekeeperDashboard = () => {
     const timer = setInterval(() => {
       setCurrentTime(new Date());
     }, 60000);
+    
+    // Refresh data every 2 minutes
+    const dataInterval = setInterval(fetchData, 120000);
 
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      clearInterval(dataInterval);
+    };
   }, []);
   
   const handleNewAccessRequest = () => {
@@ -191,6 +200,22 @@ const GatekeeperDashboard = () => {
     setFullscreenCamera(fullscreenCamera === cameraId ? null : cameraId);
   };
   
+  const handleRecordingStart = (cameraId) => {
+    console.log('Recording started on:', cameraId);
+    setRecordingStatus(prev => ({
+      ...prev,
+      [cameraId]: { recording: true, startTime: new Date() }
+    }));
+  };
+  
+  const handleRecordingStop = (cameraId, data) => {
+    console.log('Recording stopped:', data);
+    setRecordingStatus(prev => ({
+      ...prev,
+      [cameraId]: { recording: false, duration: data.duration }
+    }));
+  };
+  
   if (loading) {
     return (
       <Container sx={{ py: 4, textAlign: 'center' }}>
@@ -234,7 +259,7 @@ const GatekeeperDashboard = () => {
               onClick={() => toggleFullscreen(null)}
               sx={{ color: 'white', backgroundColor: 'rgba(0,0,0,0.5)' }}
             >
-              <FullscreenIcon />
+              <FullscreenExitIcon />
             </IconButton>
           </Box>
           
@@ -247,11 +272,13 @@ const GatekeeperDashboard = () => {
                   ipAddress={camera.ipAddress}
                   streamConfig={camera.streamConfig}
                   onMotionDetected={(data) => handleMotionDetected(camera._id, data)}
+                  onRecordingStart={() => handleRecordingStart(camera._id)}
+                  onRecordingStop={(data) => handleRecordingStop(camera._id, data)}
                   isFullscreen={true}
                   onFullscreenToggle={() => toggleFullscreen(camera._id)}
                   cameraLocation={camera.location}
                   allowRecording={true} // Gatekeepers can record
-                  allowPTZ={true} // Gatekeepers can control PTZ
+                  allowPTZ={camera.type === 'ptz'} // Gatekeepers can control PTZ if camera supports it
                 />
               </Box>
             )
@@ -265,7 +292,7 @@ const GatekeeperDashboard = () => {
       </Typography>
       
       <Typography variant="subtitle1" color="textSecondary" gutterBottom>
-        Welcome back, {user?.firstName || user?.username || 'Gatekeeper'}! Current time: {currentTime.toLocaleTimeString()}
+        Welcome, {user?.firstName || user?.username || 'Gatekeeper'} | Current time: {currentTime.toLocaleTimeString()} | Entry points: {gateCameras.length}
       </Typography>
       
       <Box sx={{ mb: 4 }}>
@@ -314,10 +341,29 @@ const GatekeeperDashboard = () => {
                           size="small"
                           sx={{ ml: 2 }}
                         />
+                        {camera.type === 'ptz' && (
+                          <Chip 
+                            size="small" 
+                            label="PTZ" 
+                            color="primary" 
+                            sx={{ ml: 1 }} 
+                          />
+                        )}
                       </Typography>
-                      <IconButton onClick={() => toggleFullscreen(camera._id)} size="small">
-                        <FullscreenIcon fontSize="small" />
-                      </IconButton>
+                      <Box>
+                        {recordingStatus[camera._id]?.recording && (
+                          <Chip 
+                            size="small" 
+                            color="error" 
+                            label="REC" 
+                            icon={<VideoCallIcon />} 
+                            sx={{ mr: 1 }} 
+                          />
+                        )}
+                        <IconButton onClick={() => toggleFullscreen(camera._id)} size="small">
+                          <FullscreenIcon fontSize="small" />
+                        </IconButton>
+                      </Box>
                     </Box>
                     
                     <Box sx={{ 
@@ -333,11 +379,13 @@ const GatekeeperDashboard = () => {
                         ipAddress={camera.ipAddress}
                         streamConfig={camera.streamConfig}
                         onMotionDetected={(data) => handleMotionDetected(camera._id, data)}
+                        onRecordingStart={() => handleRecordingStart(camera._id)}
+                        onRecordingStop={(data) => handleRecordingStop(camera._id, data)}
                         isFullscreen={false}
                         onFullscreenToggle={() => toggleFullscreen(camera._id)}
                         cameraLocation={camera.location}
                         allowRecording={true} // Gatekeepers can record
-                        allowPTZ={true} // Gatekeepers can control PTZ
+                        allowPTZ={camera.type === 'ptz'} // Gatekeepers can control PTZ if camera supports it
                       />
                     </Box>
                     

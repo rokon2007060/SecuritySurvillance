@@ -1,62 +1,31 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import {
   Container,
   Typography,
   Grid,
   Paper,
   Box,
-  Tabs,
-  Tab,
-  Chip,
+  Alert,
+  CircularProgress,
   Button,
   Dialog,
   DialogTitle,
   DialogContent,
   DialogActions,
   TextField,
-  Alert,
-  CircularProgress,
   IconButton
 } from '@mui/material';
 import {
   Visibility as VisibilityIcon,
-  CameraEnhance as CameraIcon,
-  Email as EmailIcon,
-  PersonPin as PersonPinIcon,
   Fullscreen as FullscreenIcon,
-  Refresh as RefreshIcon
+  FullscreenExit as FullscreenExitIcon
 } from '@mui/icons-material';
 import axios from 'axios';
-import { useUser } from '../context/UserContext';
-import Messaging from '../components/Messaging';
+import { useUser } from '../contexts/UserContext';
 import WebcamProcessor from '../components/WebcamProcessor';
-
-// TabPanel component
-function TabPanel(props) {
-  const { children, value, index, ...other } = props;
-
-  return (
-    <div
-      role="tabpanel"
-      hidden={value !== index}
-      id={`simple-tabpanel-${index}`}
-      aria-labelledby={`simple-tab-${index}`}
-      {...other}
-    >
-      {value === index && (
-        <Box sx={{ p: 3 }}>
-          {children}
-        </Box>
-      )}
-    </div>
-  );
-}
 
 const ViewerDashboard = () => {
   const { user } = useUser();
-  const navigate = useNavigate();
-  const [tabValue, setTabValue] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [accessibleCameras, setAccessibleCameras] = useState([]);
@@ -68,7 +37,6 @@ const ViewerDashboard = () => {
   });
   const [passwordChangeError, setPasswordChangeError] = useState(null);
   const [passwordChangeSuccess, setPasswordChangeSuccess] = useState(false);
-  const [selectedTab, setSelectedTab] = useState(0);
   const [fullscreenCamera, setFullscreenCamera] = useState(null);
 
   useEffect(() => {
@@ -80,14 +48,15 @@ const ViewerDashboard = () => {
         
         // Fetch accessible cameras
         try {
+          console.log('Fetching assigned cameras for viewer...');
           const camerasResponse = await axios.get(
             'http://localhost:5000/api/cameras/assigned',
             { headers: { 'x-auth-token': token } }
           );
+          console.log('Cameras received:', camerasResponse.data);
           setAccessibleCameras(camerasResponse.data);
         } catch (cameraErr) {
           console.error('Error fetching camera data:', cameraErr);
-          // Don't set a critical error - just show empty cameras list
           setAccessibleCameras([]);
         }
       } catch (err) {
@@ -99,11 +68,11 @@ const ViewerDashboard = () => {
     };
     
     fetchData();
+    // Set up a refresh interval for cameras
+    const interval = setInterval(fetchData, 60000); // Refresh every minute
+    
+    return () => clearInterval(interval);
   }, []);
-  
-  const handleTabChange = (event, newValue) => {
-    setTabValue(newValue);
-  };
   
   const handleOpenPasswordChange = () => {
     setPasswordForm({
@@ -170,11 +139,6 @@ const ViewerDashboard = () => {
       setLoading(false);
     }
   };
-  
-  const handleMotionDetected = (cameraId, data) => {
-    console.log(`Motion detected on camera ${cameraId}`, data);
-    // Viewers just receive motion alerts but take no action
-  };
 
   const toggleFullscreen = (cameraId) => {
     if (fullscreenCamera === cameraId) {
@@ -227,7 +191,7 @@ const ViewerDashboard = () => {
               onClick={() => toggleFullscreen(null)}
               sx={{ color: 'white', backgroundColor: 'rgba(0,0,0,0.5)' }}
             >
-              <FullscreenIcon />
+              <FullscreenExitIcon />
             </IconButton>
           </Box>
           
@@ -239,7 +203,6 @@ const ViewerDashboard = () => {
                   type={camera.type}
                   ipAddress={camera.ipAddress}
                   streamConfig={camera.streamConfig}
-                  onMotionDetected={(data) => handleMotionDetected(camera._id, data)}
                   isFullscreen={true}
                   onFullscreenToggle={() => toggleFullscreen(camera._id)}
                   cameraLocation={camera.location}
@@ -263,102 +226,74 @@ const ViewerDashboard = () => {
         </Typography>
         
         <Typography variant="subtitle1" color="textSecondary" gutterBottom sx={{ mb: 3 }}>
-          Welcome back, {user?.firstName || user?.username || 'Viewer'}!
+          Welcome, {user?.firstName || user?.username || 'Viewer'}! You have access to {accessibleCameras.length} camera{accessibleCameras.length !== 1 ? 's' : ''}.
         </Typography>
         
-        <Paper sx={{ mb: 3 }}>
-          <Tabs
-            value={selectedTab}
-            onChange={(event, newValue) => {
-              setSelectedTab(newValue);
-            }}
-            variant="fullWidth"
-          >
-            <Tab label="Live Feeds" />
-            <Tab label="Recent Activity" />
-          </Tabs>
-        </Paper>
-        
-        {selectedTab === 0 && (
-          <Grid container spacing={3}>
-            {accessibleCameras.length === 0 ? (
-              <Grid item xs={12}>
-                <Alert severity="info">No cameras assigned to you. Please contact your administrator.</Alert>
+        <Grid container spacing={3}>
+          {accessibleCameras.length === 0 ? (
+            <Grid item xs={12}>
+              <Alert severity="info">No cameras assigned to you. Please contact your administrator.</Alert>
+            </Grid>
+          ) : (
+            accessibleCameras.map(camera => (
+              <Grid item xs={12} md={6} key={camera._id}>
+                <Paper sx={{ p: 2 }}>
+                  <Box sx={{ 
+                    display: 'flex', 
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    mb: 1
+                  }}>
+                    <Typography variant="h6">
+                      {camera.name} - {camera.location}
+                    </Typography>
+                    <IconButton onClick={() => toggleFullscreen(camera._id)} size="small">
+                      <FullscreenIcon fontSize="small" />
+                    </IconButton>
+                  </Box>
+                  <Box sx={{ 
+                    position: 'relative', 
+                    width: '100%', 
+                    height: '300px',
+                    borderRadius: 1,
+                    overflow: 'hidden'
+                  }}>
+                    <WebcamProcessor
+                      cameraId={camera._id}
+                      type={camera.type || 'webcam'}
+                      ipAddress={camera.ipAddress}
+                      streamConfig={camera.streamConfig || {}}
+                      isFullscreen={false}
+                      onFullscreenToggle={() => toggleFullscreen(camera._id)}
+                      cameraLocation={camera.location}
+                      allowRecording={false} // Viewers cannot record
+                      allowPTZ={false} // Viewers cannot control PTZ
+                    />
+                  </Box>
+                  <Box sx={{ mt: 1, display: 'flex', justifyContent: 'space-between' }}>
+                    <Typography variant="body2" color="textSecondary">
+                      Status: <span style={{ 
+                        color: camera.status === 'active' ? 'green' : 'red',
+                        fontWeight: 'bold'
+                      }}>
+                        {camera.status}
+                      </span>
+                    </Typography>
+                    <Typography variant="body2" color="textSecondary">
+                      Last Active: {new Date(camera.lastActive).toLocaleString()}
+                    </Typography>
+                  </Box>
+                </Paper>
               </Grid>
-            ) : (
-              accessibleCameras.map(camera => (
-                <Grid item xs={12} md={6} key={camera._id}>
-                  <Paper sx={{ p: 2 }}>
-                    <Box sx={{ 
-                      display: 'flex', 
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      mb: 1
-                    }}>
-                      <Typography variant="h6">
-                        {camera.name} - {camera.location}
-                      </Typography>
-                      <IconButton onClick={() => toggleFullscreen(camera._id)} size="small">
-                        <FullscreenIcon fontSize="small" />
-                      </IconButton>
-                    </Box>
-                    <Box sx={{ 
-                      position: 'relative', 
-                      width: '100%', 
-                      height: '300px',
-                      borderRadius: 1,
-                      overflow: 'hidden'
-                    }}>
-                      <WebcamProcessor
-                        cameraId={camera._id}
-                        type={camera.type}
-                        ipAddress={camera.ipAddress}
-                        streamConfig={camera.streamConfig}
-                        onMotionDetected={(data) => handleMotionDetected(camera._id, data)}
-                        isFullscreen={false}
-                        onFullscreenToggle={() => toggleFullscreen(camera._id)}
-                        cameraLocation={camera.location}
-                        allowRecording={false} // Viewers cannot record
-                        allowPTZ={false} // Viewers cannot control PTZ
-                      />
-                    </Box>
-                    <Box sx={{ mt: 1, display: 'flex', justifyContent: 'space-between' }}>
-                      <Typography variant="body2" color="textSecondary">
-                        Status: <span style={{ 
-                          color: camera.status === 'active' ? 'green' : 'red',
-                          fontWeight: 'bold'
-                        }}>
-                          {camera.status}
-                        </span>
-                      </Typography>
-                      <Typography variant="body2" color="textSecondary">
-                        Last Active: {new Date(camera.lastActive).toLocaleString()}
-                      </Typography>
-                    </Box>
-                  </Paper>
-                </Grid>
-              ))
-            )}
-          </Grid>
-        )}
-        
-        {selectedTab === 1 && (
-          <Paper sx={{ p: 3 }}>
-            <Typography variant="h6" gutterBottom>
-              Recent Activity
-            </Typography>
-            <Typography variant="body2" color="textSecondary">
-              Viewers can only view camera feeds. Activity logs are not available to your role.
-            </Typography>
-          </Paper>
-        )}
+            ))
+          )}
+        </Grid>
       </Box>
       
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 3 }}>
         <Button 
           variant="outlined" 
           onClick={handleOpenPasswordChange}
-          startIcon={<PersonPinIcon />}
         >
           Change Password
         </Button>

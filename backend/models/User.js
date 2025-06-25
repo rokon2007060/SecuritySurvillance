@@ -185,7 +185,12 @@ userSchema.pre('save', function(next) {
 
 // Method to compare passwords
 userSchema.methods.comparePassword = async function(candidatePassword) {
-  return bcrypt.compare(candidatePassword, this.password);
+  try {
+    return await bcrypt.compare(candidatePassword, this.password);
+  } catch (error) {
+    console.error('Error comparing passwords:', error);
+    return false;
+  }
 };
 
 // Indexes for faster queries
@@ -247,16 +252,22 @@ userSchema.methods.hasPermission = function(permission) {
 
 // Method to get assigned cameras
 userSchema.methods.getAssignedCameras = async function() {
+  console.log(`Getting assigned cameras for user ${this._id}, role: ${this.role}`);
+  
   // Admin can access all cameras
   if (this.role === 'admin') {
+    console.log('User is admin, returning all cameras');
     const Camera = mongoose.model('Camera');
-    return Camera.find({ status: 'active' });
+    return Camera.find({ status: { $in: ['active','inactive'] } });
   }
   
   // For other roles, get specifically assigned cameras
   if (!this.cameraAssignments || this.cameraAssignments.length === 0) {
+    console.log('No direct camera assignments found');
+    
     // Check responsible areas if no direct camera assignments
     if (this.responsibleAreas && this.responsibleAreas.length > 0) {
+      console.log('Checking cameras in responsible areas');
       const cameraIds = new Set();
       
       this.responsibleAreas.forEach(area => {
@@ -266,23 +277,44 @@ userSchema.methods.getAssignedCameras = async function() {
       });
       
       if (cameraIds.size > 0) {
+        console.log(`Found ${cameraIds.size} cameras in responsible areas`);
         const Camera = mongoose.model('Camera');
         return Camera.find({ 
           _id: { $in: Array.from(cameraIds) },
-          status: 'active'
+          status: { $in: ['active','inactive'] }
         });
       }
     }
     
+    console.log('No cameras found in assignments or responsible areas');
     return [];
   }
   
-  const cameraIds = this.cameraAssignments.map(ca => ca.camera);
+  console.log(`Found ${this.cameraAssignments.length} direct camera assignments`);
+  // Fix: Properly extract camera ObjectIds and convert to strings if needed
+  const cameraIds = this.cameraAssignments.map(ca => {
+    // Handle both ObjectId and string cases
+    if (ca.camera) {
+      return ca.camera instanceof mongoose.Types.ObjectId ? ca.camera : ca.camera.toString();
+    }
+    return null;
+  }).filter(id => id !== null);
+
+  console.log('Camera IDs:', cameraIds);
+  
+  if (cameraIds.length === 0) {
+    console.log('No valid camera IDs found in assignments');
+    return [];
+  }
+  
   const Camera = mongoose.model('Camera');
-  return Camera.find({ 
+  const cameras = await Camera.find({ 
     _id: { $in: cameraIds },
     status: 'active' 
   });
+  
+  console.log(`Retrieved ${cameras.length} active cameras`);
+  return cameras;
 };
 
 // Method to get user's assigned anomalies
