@@ -61,8 +61,17 @@ const startIPCameraStream = (camera, ws) => {
   try {
     const streamUrl = camera.getStreamUrl();
     if (!streamUrl) {
-      throw new Error('Invalid stream URL');
+      // Send error message to client before closing
+      ws.send(JSON.stringify({
+        type: 'stream_error',
+        error: 'Invalid stream URL configuration',
+        canFallback: true
+      }));
+      ws.close(4000, 'Invalid stream URL');
+      return;
     }
+
+    console.log(`Starting IP camera stream for ${camera._id} with URL: ${streamUrl}`);
 
     // Use ffmpeg to stream from IP camera
     const command = ffmpeg()
@@ -80,6 +89,19 @@ const startIPCameraStream = (camera, ws) => {
         '-bufsize 2000k'
       ]);
 
+    // Set a timeout to detect if the stream fails to start
+    const startTimeout = setTimeout(() => {
+      console.log(`IP camera stream startup timeout for camera ${camera._id}`);
+      command.kill('SIGKILL');
+      ws.send(JSON.stringify({
+        type: 'stream_error',
+        error: 'Camera stream startup timeout - camera may not be accessible',
+        canFallback: true
+      }));
+      ws.close(4000, 'Stream startup timeout');
+      activeStreams.delete(camera._id.toString());
+    }, 10000); // 10 second timeout
+
     // Pipe the output to WebSocket
     command.pipe(ws, { end: true });
 
@@ -87,26 +109,58 @@ const startIPCameraStream = (camera, ws) => {
     activeStreams.set(camera._id.toString(), {
       command,
       ws,
-      type: 'ip_camera'
+      type: 'ip_camera',
+      timeout: startTimeout
+    });
+
+    // Handle successful start
+    command.on('start', (commandLine) => {
+      console.log(`IP camera stream started for ${camera._id}: ${commandLine}`);
+      clearTimeout(startTimeout);
+      
+      // Send success message to client
+      ws.send(JSON.stringify({
+        type: 'stream_started',
+        cameraId: camera._id,
+        streamType: 'ip_camera'
+      }));
     });
 
     // Handle errors
     command.on('error', (err) => {
       console.error(`IP camera stream error for camera ${camera._id}:`, err);
-      ws.close();
+      clearTimeout(startTimeout);
+      
+      // Send error message to client before closing
+      ws.send(JSON.stringify({
+        type: 'stream_error',
+        error: `IP camera not accessible: ${err.message}`,
+        canFallback: true
+      }));
+      
+      ws.close(4000, 'IP camera stream failed');
       activeStreams.delete(camera._id.toString());
     });
 
     // Handle end
     command.on('end', () => {
       console.log(`IP camera stream ended for camera ${camera._id}`);
-      ws.close();
+      clearTimeout(startTimeout);
+      ws.close(1000, 'Stream ended');
       activeStreams.delete(camera._id.toString());
     });
 
   } catch (error) {
     console.error(`Error starting IP camera stream for camera ${camera._id}:`, error);
-    ws.close();
+    
+    // Send error message to client before closing
+    ws.send(JSON.stringify({
+      type: 'stream_error',
+      error: `Failed to start IP camera stream: ${error.message}`,
+      canFallback: true
+    }));
+    
+    ws.close(4000, 'Failed to start stream');
   }
 };
 
@@ -114,6 +168,9 @@ const startIPCameraStream = (camera, ws) => {
 const stopStream = (cameraId) => {
   const stream = activeStreams.get(cameraId);
   if (stream) {
+    if (stream.timeout) {
+      clearTimeout(stream.timeout);
+    }
     stream.command.kill();
     stream.ws.close();
     activeStreams.delete(cameraId);
@@ -127,9 +184,16 @@ exports.handleStream = async (ws, req) => {
   try {
     const camera = await Camera.findById(cameraId);
     if (!camera) {
-      ws.close();
+      ws.send(JSON.stringify({
+        type: 'stream_error',
+        error: 'Camera not found',
+        canFallback: false
+      }));
+      ws.close(4000, 'Camera not found');
       return;
     }
+
+    console.log(`Handling stream for camera ${cameraId} of type ${camera.type}`);
 
     // Stop any existing stream for this camera
     stopStream(cameraId);
@@ -137,18 +201,36 @@ exports.handleStream = async (ws, req) => {
     // Start appropriate stream based on camera type
     if (camera.type === 'webcam') {
       startWebcamStream(cameraId, ws);
-    } else if (camera.type === 'ip_camera') {
+    } else if (camera.type === 'ipcam' || camera.type === 'ip') {
+      // Handle both 'ipcam' and 'ip' types
       startIPCameraStream(camera, ws);
+    } else {
+      // Unsupported camera type
+      ws.send(JSON.stringify({
+        type: 'stream_error',
+        error: `Unsupported camera type: ${camera.type}`,
+        canFallback: true
+      }));
+      ws.close(4000, 'Unsupported camera type');
+      return;
     }
 
     // Handle WebSocket close
     ws.on('close', () => {
+      console.log(`WebSocket closed for camera ${cameraId}`);
       stopStream(cameraId);
     });
 
   } catch (error) {
     console.error(`Error handling stream for camera ${cameraId}:`, error);
-    ws.close();
+    
+    ws.send(JSON.stringify({
+      type: 'stream_error',
+      error: `Server error: ${error.message}`,
+      canFallback: true
+    }));
+    
+    ws.close(4000, 'Server error');
   }
 };
 

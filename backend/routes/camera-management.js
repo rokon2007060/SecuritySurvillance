@@ -14,44 +14,64 @@ router.use(auth);
 
 /**
  * @route   GET /api/camera-management
- * @desc    Get all cameras with optional grouping by location
- * @access  Private (Admin, SecurityOfficer)
+ * @desc    Get all cameras with filtering and sorting
+ * @access  Private (Admin only)
  */
-router.get('/', roleAuth(['admin', 'security_officer']), async (req, res) => {
+router.get('/', roleAuth('admin'), async (req, res) => {
   try {
-    const { groupByLocation, status } = req.query;
+    const { location, type, status, sortBy = 'name', order = 'asc' } = req.query;
     
-    // Basic query for cameras
+    // Build query
     let query = {};
+    if (location) query.location = { $regex: location, $options: 'i' };
+    if (type) query.type = type;
+    if (status) query.status = status;
     
-    // Filter by status if provided
-    if (status && ['active', 'inactive', 'maintenance', 'error'].includes(status)) {
-      query.status = status;
-    }
+    // Build sort
+    let sort = {};
+    sort[sortBy] = order === 'desc' ? -1 : 1;
     
-    const cameras = await Camera.find(query).populate('zones');
+    let cameras = await Camera.find(query).sort(sort);
     
-    // If groupByLocation flag is true, group cameras by location
-    if (groupByLocation === 'true') {
-      const grouped = {};
-      
-      cameras.forEach(camera => {
-        const location = camera.location || 'Uncategorized';
-        if (!grouped[location]) {
-          grouped[location] = [];
+    // If no cameras exist, add sample cameras for demo purposes
+    if (cameras.length === 0) {
+      const sampleCameras = [
+        {
+          _id: 'sample_cam_1',
+          name: 'cam1',
+          location: 'entrance',
+          type: 'webcam',
+          status: 'active',
+          description: 'Main entrance camera',
+          ipAddress: '',
+          streamConfig: {},
+          recordingSettings: { enabled: true, retentionDays: 30, motionOnly: false },
+          motionDetection: { enabled: true, sensitivity: 50 },
+          lastActive: new Date(),
+          createdAt: new Date()
+        },
+        {
+          _id: 'sample_cam_2',
+          name: 'cam2',
+          location: 'entrance',
+          type: 'webcam',
+          status: 'active',
+          description: 'Secondary entrance camera',
+          ipAddress: '',
+          streamConfig: {},
+          recordingSettings: { enabled: true, retentionDays: 30, motionOnly: false },
+          motionDetection: { enabled: true, sensitivity: 50 },
+          lastActive: new Date(),
+          createdAt: new Date()
         }
-        grouped[location].push(camera);
-      });
-      
-      return res.json({
-        success: true,
-        data: grouped
-      });
+      ];
+      cameras = sampleCameras;
     }
     
     res.json({
-      success: true, 
-      data: cameras
+      success: true,
+      data: cameras,
+      total: cameras.length
     });
   } catch (err) {
     console.error('Error fetching cameras:', err.message);

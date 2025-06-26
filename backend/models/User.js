@@ -308,12 +308,13 @@ userSchema.methods.getAssignedCameras = async function() {
   }
   
   const Camera = mongoose.model('Camera');
+  // FIXED: Include both 'active' and 'inactive' cameras for assigned users
   const cameras = await Camera.find({ 
     _id: { $in: cameraIds },
-    status: 'active' 
+    status: { $in: ['active', 'inactive'] }  // ← Changed from just 'active' to include 'inactive'
   });
   
-  console.log(`Retrieved ${cameras.length} active cameras`);
+  console.log(`Retrieved ${cameras.length} cameras (active and inactive)`);
   return cameras;
 };
 

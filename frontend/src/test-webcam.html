@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Webcam Test</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background: #333;
+            color: white;
+            font-family: Arial, sans-serif;
+        }
+        .container {
+            display: flex;
+            gap: 20px;
+        }
+        .video-container {
+            width: 50%;
+        }
+        .canvas-container {
+            width: 50%;
+        }
+        video, canvas {
+            width: 100%;
+            height: 300px;
+            background: #000;
+            border: 2px solid #555;
+        }
+        .controls {
+            margin-top: 10px;
+        }
+        button {
+            margin: 5px;
+            padding: 10px;
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        .info {
+            margin-top: 10px;
+            padding: 10px;
+            background: #444;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Webcam Test - Direct HTML/JS Implementation</h1>
+    
+    <div class="container">
+        <div class="video-container">
+            <h3>Raw Video Element</h3>
+            <video id="video" autoplay playsinline muted></video>
+            <div class="info">
+                <div>Video Status: <span id="video-status">Not started</span></div>
+                <div>Video Size: <span id="video-size">0x0</span></div>
+                <div>Ready State: <span id="ready-state">0</span></div>
+            </div>
+        </div>
+        
+        <div class="canvas-container">
+            <h3>Canvas with Processing</h3>
+            <canvas id="canvas"></canvas>
+            <div class="info">
+                <div>Canvas Size: <span id="canvas-size">0x0</span></div>
+                <div>Frame Count: <span id="frame-count">0</span></div>
+                <div>Zoom: <span id="zoom-level">1.0x</span></div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="controls">
+        <button onclick="startWebcam()">Start Webcam</button>
+        <button onclick="stopWebcam()">Stop Webcam</button>
+        <button onclick="zoomIn()">Zoom In</button>
+        <button onclick="zoomOut()">Zoom Out</button>
+        <button onclick="resetZoom()">Reset Zoom</button>
+    </div>
+
+    <script>
+        let video = document.getElementById('video');
+        let canvas = document.getElementById('canvas');
+        let ctx = canvas.getContext('2d');
+        let stream = null;
+        let animationId = null;
+        let frameCount = 0;
+        let zoomLevel = 1.0;
+        let panX = 0, panY = 0;
+
+        // Set canvas size
+        function resizeCanvas() {
+            const container = canvas.parentElement;
+            canvas.width = container.clientWidth;
+            canvas.height = 300;
+            updateCanvasSize();
+        }
+
+        // Start webcam
+        async function startWebcam() {
+            try {
+                console.log('Requesting webcam access...');
+                stream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 }
+                    }
+                });
+                
+                video.srcObject = stream;
+                document.getElementById('video-status').textContent = 'Starting...';
+                
+                video.onloadedmetadata = () => {
+                    console.log('Video metadata loaded');
+                    document.getElementById('video-status').textContent = 'Running';
+                    updateVideoInfo();
+                    startProcessing();
+                };
+                
+                video.onerror = (error) => {
+                    console.error('Video error:', error);
+                    document.getElementById('video-status').textContent = 'Error';
+                };
+                
+                await video.play();
+                console.log('Video playing');
+                
+            } catch (error) {
+                console.error('Error starting webcam:', error);
+                document.getElementById('video-status').textContent = 'Failed: ' + error.message;
+            }
+        }
+
+        // Stop webcam
+        function stopWebcam() {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+                stream = null;
+            }
+            
+            if (animationId) {
+                cancelAnimationFrame(animationId);
+                animationId = null;
+            }
+            
+            video.srcObject = null;
+            document.getElementById('video-status').textContent = 'Stopped';
+            
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        // Start frame processing
+        function startProcessing() {
+            resizeCanvas();
+            processFrame();
+        }
+
+        // Process each frame
+        function processFrame() {
+            if (!video.videoWidth || !video.videoHeight) {
+                animationId = requestAnimationFrame(processFrame);
+                return;
+            }
+
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Calculate aspect ratios
+            const videoAspectRatio = video.videoWidth / video.videoHeight;
+            const canvasAspectRatio = canvas.width / canvas.height;
+
+            // Calculate base dimensions to fill canvas while maintaining aspect ratio
+            let baseWidth, baseHeight;
+            if (videoAspectRatio > canvasAspectRatio) {
+                // Video is wider than canvas - fit by height
+                baseHeight = canvas.height;
+                baseWidth = baseHeight * videoAspectRatio;
+            } else {
+                // Video is taller than canvas - fit by width
+                baseWidth = canvas.width;
+                baseHeight = baseWidth / videoAspectRatio;
+            }
+
+            // Apply zoom
+            const zoomedWidth = baseWidth * zoomLevel;
+            const zoomedHeight = baseHeight * zoomLevel;
+
+            // Calculate centering offset
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+
+            // Apply pan offset
+            const drawX = centerX - (zoomedWidth / 2) + panX;
+            const drawY = centerY - (zoomedHeight / 2) + panY;
+
+            // Draw the video frame
+            try {
+                ctx.drawImage(
+                    video,
+                    0, 0, video.videoWidth, video.videoHeight, // source rectangle
+                    drawX, drawY, zoomedWidth, zoomedHeight // destination rectangle
+                );
+            } catch (error) {
+                console.error('Error drawing frame:', error);
+            }
+
+            frameCount++;
+            
+            // Update info every 30 frames
+            if (frameCount % 30 === 0) {
+                updateVideoInfo();
+                updateCanvasSize();
+                document.getElementById('frame-count').textContent = frameCount;
+            }
+
+            animationId = requestAnimationFrame(processFrame);
+        }
+
+        // Update video info
+        function updateVideoInfo() {
+            document.getElementById('video-size').textContent = `${video.videoWidth}x${video.videoHeight}`;
+            document.getElementById('ready-state').textContent = video.readyState;
+        }
+
+        // Update canvas info
+        function updateCanvasSize() {
+            document.getElementById('canvas-size').textContent = `${canvas.width}x${canvas.height}`;
+            document.getElementById('zoom-level').textContent = `${zoomLevel.toFixed(1)}x`;
+        }
+
+        // Zoom functions
+        function zoomIn() {
+            zoomLevel = Math.min(zoomLevel * 1.2, 5.0);
+            updateCanvasSize();
+        }
+
+        function zoomOut() {
+            zoomLevel = Math.max(zoomLevel / 1.2, 0.5);
+            updateCanvasSize();
+        }
+
+        function resetZoom() {
+            zoomLevel = 1.0;
+            panX = 0;
+            panY = 0;
+            updateCanvasSize();
+        }
+
+        // Mouse wheel zoom
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const zoomChange = e.deltaY > 0 ? 0.9 : 1.1;
+            zoomLevel = Math.max(0.5, Math.min(5.0, zoomLevel * zoomChange));
+            updateCanvasSize();
+        });
+
+        // Initialize
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+        
+        console.log('Webcam test initialized. Click "Start Webcam" to begin.');
+    </script>
+</body>
+</html> 

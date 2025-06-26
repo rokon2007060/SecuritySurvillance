@@ -367,6 +367,37 @@ app.ws('/ws/video-feed', (ws, req) => {
   });
 });
 
+// Health-check WebSocket endpoint for testing connectivity
+app.ws('/api/health-check', (ws, req) => {
+  console.log('Health check WebSocket connection established');
+  
+  ws.send(JSON.stringify({
+    type: 'health_check_response',
+    status: 'ok',
+    timestamp: new Date().toISOString(),
+    message: 'WebSocket server is healthy'
+  }));
+  
+  // Close the connection immediately after health check
+  setTimeout(() => {
+    ws.close(1000, 'Health check complete');
+  }, 100);
+  
+  ws.on('error', (error) => {
+    console.log('Health check WebSocket error:', error);
+  });
+});
+
+// Add a REST API health check endpoint as well
+app.get('/api/health', (req, res) => {
+  res.json({
+    status: 'ok',
+    service: 'security-surveillance-backend',
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime()
+  });
+});
+
 // Import routes
 const authRoutes = require('./routes/auth');
 const apiRoutes = require('./routes/api');

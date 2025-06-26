@@ -18,17 +18,17 @@ import {
 import {
   Visibility as VisibilityIcon,
   Fullscreen as FullscreenIcon,
-  FullscreenExit as FullscreenExitIcon
+  FullscreenExit as FullscreenExitIcon,
+  Settings as SettingsIcon
 } from '@mui/icons-material';
 import axios from 'axios';
 import { useUser } from '../contexts/UserContext';
-import WebcamProcessor from '../components/WebcamProcessor';
+import RoleCameraViewer from '../components/RoleCameraViewer';
 
 const ViewerDashboard = () => {
   const { user } = useUser();
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  const [accessibleCameras, setAccessibleCameras] = useState([]);
   const [passwordChangeDialog, setPasswordChangeDialog] = useState(false);
   const [passwordForm, setPasswordForm] = useState({
     currentPassword: '',
@@ -37,43 +37,7 @@ const ViewerDashboard = () => {
   });
   const [passwordChangeError, setPasswordChangeError] = useState(null);
   const [passwordChangeSuccess, setPasswordChangeSuccess] = useState(false);
-  const [fullscreenCamera, setFullscreenCamera] = useState(null);
 
-  useEffect(() => {
-    const fetchData = async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const token = localStorage.getItem('token');
-        
-        // Fetch accessible cameras
-        try {
-          console.log('Fetching assigned cameras for viewer...');
-          const camerasResponse = await axios.get(
-            'http://localhost:5000/api/cameras/assigned',
-            { headers: { 'x-auth-token': token } }
-          );
-          console.log('Cameras received:', camerasResponse.data);
-          setAccessibleCameras(camerasResponse.data);
-        } catch (cameraErr) {
-          console.error('Error fetching camera data:', cameraErr);
-          setAccessibleCameras([]);
-        }
-      } catch (err) {
-        console.error('Error fetching viewer data:', err);
-        setError('Failed to load data. Please try again later.');
-      } finally {
-        setLoading(false);
-      }
-    };
-    
-    fetchData();
-    // Set up a refresh interval for cameras
-    const interval = setInterval(fetchData, 60000); // Refresh every minute
-    
-    return () => clearInterval(interval);
-  }, []);
-  
   const handleOpenPasswordChange = () => {
     setPasswordForm({
       currentPassword: '',
@@ -140,230 +104,104 @@ const ViewerDashboard = () => {
     }
   };
 
-  const toggleFullscreen = (cameraId) => {
-    if (fullscreenCamera === cameraId) {
-      setFullscreenCamera(null);
-    } else {
-      setFullscreenCamera(cameraId);
-    }
-  };
-
-  if (loading && accessibleCameras.length === 0) {
-    return (
-      <Container sx={{ py: 4, textAlign: 'center' }}>
-        <CircularProgress />
-      </Container>
-    );
-  }
-  
-  if (error) {
-    return (
-      <Container sx={{ py: 4 }}>
-        <Alert severity="error">{error}</Alert>
-      </Container>
-    );
-  }
-
   return (
-    <Container maxWidth="lg" sx={{ mt: 4, mb: 4 }}>
-      {/* Fullscreen camera view */}
-      {fullscreenCamera && (
-        <Box sx={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'black',
-          zIndex: 2000,
-          display: 'flex',
-          flexDirection: 'column'
-        }}>
-          <Box sx={{
-            position: 'absolute',
-            top: 16,
-            right: 16,
-            zIndex: 2001,
-            display: 'flex',
-            gap: 2
-          }}>
-            <IconButton
-              onClick={() => toggleFullscreen(null)}
-              sx={{ color: 'white', backgroundColor: 'rgba(0,0,0,0.5)' }}
-            >
-              <FullscreenExitIcon />
-            </IconButton>
-          </Box>
+    <Container maxWidth="xl" sx={{ mt: 4, mb: 4 }}>
+      <Box sx={{ mb: 3, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Box>
+          <Typography variant="h4" gutterBottom display="flex" alignItems="center">
+            <VisibilityIcon sx={{ mr: 1 }} />
+            Viewer Dashboard
+          </Typography>
           
-          {accessibleCameras.map(camera => (
-            camera._id === fullscreenCamera && (
-              <Box key={camera._id} sx={{ flex: 1 }}>
-                <WebcamProcessor
-                  cameraId={camera._id}
-                  type={camera.type}
-                  ipAddress={camera.ipAddress}
-                  streamConfig={camera.streamConfig}
-                  isFullscreen={true}
-                  onFullscreenToggle={() => toggleFullscreen(camera._id)}
-                  cameraLocation={camera.location}
-                  allowRecording={false} // Viewers cannot record
-                  allowPTZ={false} // Viewers cannot control PTZ
-                />
-              </Box>
-            )
-          ))}
+          <Typography variant="subtitle1" color="textSecondary" gutterBottom>
+            Welcome, {user?.firstName || user?.username || 'Viewer'}! You have view-only access to assigned cameras.
+          </Typography>
         </Box>
-      )}
-      
-      <Box sx={{ 
-        position: 'relative',
-        opacity: fullscreenCamera ? 0 : 1,
-        pointerEvents: fullscreenCamera ? 'none' : 'auto'
-      }}>
-        <Typography variant="h4" gutterBottom display="flex" alignItems="center">
-          <VisibilityIcon sx={{ mr: 1 }} />
-          Viewer Dashboard
-        </Typography>
         
-        <Typography variant="subtitle1" color="textSecondary" gutterBottom sx={{ mb: 3 }}>
-          Welcome, {user?.firstName || user?.username || 'Viewer'}! You have access to {accessibleCameras.length} camera{accessibleCameras.length !== 1 ? 's' : ''}.
-        </Typography>
-        
-        <Grid container spacing={3}>
-          {accessibleCameras.length === 0 ? (
-            <Grid item xs={12}>
-              <Alert severity="info">No cameras assigned to you. Please contact your administrator.</Alert>
-            </Grid>
-          ) : (
-            accessibleCameras.map(camera => (
-              <Grid item xs={12} md={6} key={camera._id}>
-                <Paper sx={{ p: 2 }}>
-                  <Box sx={{ 
-                    display: 'flex', 
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    mb: 1
-                  }}>
-                    <Typography variant="h6">
-                      {camera.name} - {camera.location}
-                    </Typography>
-                    <IconButton onClick={() => toggleFullscreen(camera._id)} size="small">
-                      <FullscreenIcon fontSize="small" />
-                    </IconButton>
-                  </Box>
-                  <Box sx={{ 
-                    position: 'relative', 
-                    width: '100%', 
-                    height: '300px',
-                    borderRadius: 1,
-                    overflow: 'hidden'
-                  }}>
-                    <WebcamProcessor
-                      cameraId={camera._id}
-                      type={camera.type || 'webcam'}
-                      ipAddress={camera.ipAddress}
-                      streamConfig={camera.streamConfig || {}}
-                      isFullscreen={false}
-                      onFullscreenToggle={() => toggleFullscreen(camera._id)}
-                      cameraLocation={camera.location}
-                      allowRecording={false} // Viewers cannot record
-                      allowPTZ={false} // Viewers cannot control PTZ
-                    />
-                  </Box>
-                  <Box sx={{ mt: 1, display: 'flex', justifyContent: 'space-between' }}>
-                    <Typography variant="body2" color="textSecondary">
-                      Status: <span style={{ 
-                        color: camera.status === 'active' ? 'green' : 'red',
-                        fontWeight: 'bold'
-                      }}>
-                        {camera.status}
-                      </span>
-                    </Typography>
-                    <Typography variant="body2" color="textSecondary">
-                      Last Active: {new Date(camera.lastActive).toLocaleString()}
-                    </Typography>
-                  </Box>
-                </Paper>
-              </Grid>
-            ))
-          )}
-        </Grid>
-      </Box>
-      
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 3 }}>
-        <Button 
-          variant="outlined" 
+        <Button
+          variant="outlined"
+          startIcon={<SettingsIcon />}
           onClick={handleOpenPasswordChange}
         >
           Change Password
         </Button>
       </Box>
       
+      {error && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {error}
+        </Alert>
+      )}
+
+      {/* Camera System */}
+      <RoleCameraViewer />
+
       {/* Password Change Dialog */}
       <Dialog open={passwordChangeDialog} onClose={() => setPasswordChangeDialog(false)} maxWidth="sm" fullWidth>
         <DialogTitle>Change Password</DialogTitle>
         <DialogContent>
-          {passwordChangeError && (
-            <Alert severity="error" sx={{ my: 2 }}>
-              {passwordChangeError}
+          {passwordChangeSuccess ? (
+            <Alert severity="success" sx={{ mt: 2 }}>
+              Password changed successfully! This dialog will close automatically.
             </Alert>
+          ) : (
+            <Box sx={{ mt: 2 }}>
+              {passwordChangeError && (
+                <Alert severity="error" sx={{ mb: 2 }}>
+                  {passwordChangeError}
+                </Alert>
+              )}
+              
+              <TextField
+                margin="dense"
+                name="currentPassword"
+                label="Current Password"
+                type="password"
+                fullWidth
+                variant="outlined"
+                value={passwordForm.currentPassword}
+                onChange={handlePasswordFormChange}
+                sx={{ mb: 2 }}
+              />
+              
+              <TextField
+                margin="dense"
+                name="newPassword"
+                label="New Password"
+                type="password"
+                fullWidth
+                variant="outlined"
+                value={passwordForm.newPassword}
+                onChange={handlePasswordFormChange}
+                sx={{ mb: 2 }}
+              />
+              
+              <TextField
+                margin="dense"
+                name="confirmPassword"
+                label="Confirm New Password"
+                type="password"
+                fullWidth
+                variant="outlined"
+                value={passwordForm.confirmPassword}
+                onChange={handlePasswordFormChange}
+              />
+            </Box>
           )}
-          
-          {passwordChangeSuccess && (
-            <Alert severity="success" sx={{ my: 2 }}>
-              Password changed successfully!
-            </Alert>
-          )}
-          
-          <TextField
-            label="Current Password"
-            name="currentPassword"
-            type="password"
-            value={passwordForm.currentPassword}
-            onChange={handlePasswordFormChange}
-            fullWidth
-            margin="normal"
-            required
-          />
-          
-          <TextField
-            label="New Password"
-            name="newPassword"
-            type="password"
-            value={passwordForm.newPassword}
-            onChange={handlePasswordFormChange}
-            fullWidth
-            margin="normal"
-            required
-          />
-          
-          <TextField
-            label="Confirm New Password"
-            name="confirmPassword"
-            type="password"
-            value={passwordForm.confirmPassword}
-            onChange={handlePasswordFormChange}
-            fullWidth
-            margin="normal"
-            required
-          />
         </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setPasswordChangeDialog(false)}>Cancel</Button>
-          <Button 
-            onClick={handlePasswordChangeSubmit} 
-            variant="contained" 
-            color="primary"
-            disabled={
-              loading || 
-              !passwordForm.currentPassword || 
-              !passwordForm.newPassword ||
-              !passwordForm.confirmPassword
-            }
-          >
-            {loading ? <CircularProgress size={24} /> : 'Change Password'}
-          </Button>
-        </DialogActions>
+        
+        {!passwordChangeSuccess && (
+          <DialogActions>
+            <Button onClick={() => setPasswordChangeDialog(false)}>Cancel</Button>
+            <Button 
+              onClick={handlePasswordChangeSubmit} 
+              variant="contained"
+              disabled={loading}
+            >
+              {loading ? <CircularProgress size={20} /> : 'Change Password'}
+            </Button>
+          </DialogActions>
+        )}
       </Dialog>
     </Container>
   );

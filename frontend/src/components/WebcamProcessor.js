@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback, useMemo, useReducer } from 'react';
 import { 
   Box, Typography, IconButton, Tooltip, CircularProgress, 
   Slider, Button, Dialog, DialogTitle, DialogContent, DialogActions,  Switch,
@@ -24,7 +24,51 @@ import {
   ControlCamera as PTZIcon
 } from '@mui/icons-material';
 import webSocketService from '../services/websocketService';
+import webcamManager from '../services/webcamManager';
 import axios from 'axios';
+
+// Camera state reducer for better state management
+const cameraReducer = (state, action) => {
+  switch (action.type) {
+    case 'LOADING_START':
+      return { ...state, isLoading: true, error: null };
+    case 'LOADING_END':
+      return { ...state, isLoading: false };
+    case 'CAMERA_ON':
+      return { ...state, isCameraOn: true, isUsingWebcam: action.isWebcam || false, error: null, isLoading: false };
+    case 'CAMERA_OFF':
+      return { ...state, isCameraOn: false, isUsingWebcam: false };
+    case 'SWITCH_TO_WEBCAM':
+      return { ...state, isCameraOn: true, isUsingWebcam: true, error: null, isLoading: false };
+    case 'SET_ERROR':
+      return { ...state, error: action.payload, isLoading: false };
+    case 'CLEAR_ERROR':
+      return { ...state, error: null };
+    case 'SET_MOTION_DETECTED':
+      return { ...state, motionDetected: action.payload };
+    case 'SET_WS_CONNECTED':
+      return { ...state, wsConnected: action.payload };
+    case 'SET_RECONNECT_ATTEMPT':
+      return { ...state, reconnectAttempt: action.payload };
+    case 'SET_ZOOM_LEVEL':
+      // FIXED: Better zoom level validation and clamping
+      const clampedZoom = Math.max(0.1, Math.min(10, action.payload));
+      return { ...state, zoomLevel: clampedZoom };
+    case 'SET_PAN_OFFSET':
+      // FIXED: Validate pan offsets to prevent infinite panning
+      const { x, y } = action.payload;
+      const maxPan = 1000; // Maximum pan distance
+      const clampedPan = {
+        x: Math.max(-maxPan, Math.min(maxPan, x || 0)),
+        y: Math.max(-maxPan, Math.min(maxPan, y || 0))
+      };
+      return { ...state, panOffset: clampedPan };
+    case 'RESET_VIEW':
+      return { ...state, zoomLevel: 1, panOffset: { x: 0, y: 0 } };
+    default:
+      return state;
+  }
+};
 
 const WebcamProcessor = ({ 
   cameraId, 
@@ -40,14 +84,50 @@ const WebcamProcessor = ({
   cameraLocation,
   isPreview = false
 }) => {
+  // Create stable reference to streamConfig with useMemo
+  const stableStreamConfig = useMemo(() => streamConfig, [JSON.stringify(streamConfig)]);
+  
+  // Use reducer for complex camera state management
+  const [cameraState, dispatch] = useReducer(cameraReducer, {
+    isLoading: false,
+    isCameraOn: false,
+    isUsingWebcam: false,
+    error: null,
+    motionDetected: false,
+    wsConnected: false,
+    reconnectAttempt: 0,
+    zoomLevel: 1,
+    panOffset: { x: 0, y: 0 }
+  });
+  
+  // Extract state values from reducer for convenience
+  const { 
+    isLoading, isCameraOn, isUsingWebcam, error, motionDetected, 
+    wsConnected, reconnectAttempt, zoomLevel, panOffset 
+  } = cameraState;
+  
+  // CRITICAL FIX: Add refs to bypass stale closures
+  const isCameraOnRef = useRef(isCameraOn);
+  const zoomLevelRef = useRef(zoomLevel);
+  const panOffsetRef = useRef(panOffset);
+  
+  // Update refs when state changes
+  useEffect(() => {
+    isCameraOnRef.current = isCameraOn;
+  }, [isCameraOn]);
+  
+  useEffect(() => {
+    zoomLevelRef.current = zoomLevel;
+  }, [zoomLevel]);
+  
+  useEffect(() => {
+    panOffsetRef.current = panOffset;
+  }, [panOffset]);
+  
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const containerRef = useRef(null);
-  const [error, setError] = useState(null);
   const [frameId, setFrameId] = useState(null);
-  const [isCameraOn, setIsCameraOn] = useState(false);
-  const [isUsingWebcam, setIsUsingWebcam] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
   const [availableCameras, setAvailableCameras] = useState([]);
   const [selectedCamera, setSelectedCamera] = useState(null);
   const [showVideoDebug, setShowVideoDebug] = useState(false);
@@ -56,15 +136,12 @@ const WebcamProcessor = ({
     height: 0,
     readyState: 0
   });
-  const [zoomLevel, setZoomLevel] = useState(1);
-  const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
   const [isSelectingRegion, setIsSelectingRegion] = useState(false);
   const [selectionStart, setSelectionStart] = useState(null);
   const [selectionEnd, setSelectionEnd] = useState(null);
   const [selectedRegion, setSelectedRegion] = useState(null);
   const [isRecording, setIsRecording] = useState(false);
   const [recordingTime, setRecordingTime] = useState(0);
-  const [motionDetected, setMotionDetected] = useState(false);
   const [showPTZControls, setShowPTZControls] = useState(false);
   const [ptzPresets, setPtzPresets] = useState([]);
   const [currentPreset, setCurrentPreset] = useState(null);
@@ -73,6 +150,7 @@ const WebcamProcessor = ({
   const [previousFrame, setPreviousFrame] = useState(null);
   const [showSettingsDialog, setShowSettingsDialog] = useState(false);
   const ws = useRef(null);
+  const webcamManagerUnsubscribe = useRef(null);
 
   // Motion detection variables
   const motionDetectionInterval = useRef(null);
@@ -84,10 +162,6 @@ const WebcamProcessor = ({
   const recordedChunks = useRef([]);
   const recordingInterval = useRef(null);
 
-  // Add these state variables
-  const [wsConnected, setWsConnected] = useState(false);
-  const [reconnectAttempt, setReconnectAttempt] = useState(0);
-
   // Add state for violence alert
   const [violenceAlert, setViolenceAlert] = useState(false);
 
@@ -98,9 +172,405 @@ const WebcamProcessor = ({
   // Add frameCount state variable
   const [frameCount, setFrameCount] = useState(0);
 
-  // Process each video frame with zoom and pan
+  // Touch event handlers for pinch zoom and pan
+  const [lastTouchDistance, setLastTouchDistance] = useState(null);
+  const [lastTouchCenter, setLastTouchCenter] = useState(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragStart, setDragStart] = useState(null);
+
+  // Memoize expensive calculations
+  const videoAspectRatio = useMemo(() => {
+    return videoStats.width > 0 ? videoStats.width / videoStats.height : 16/9;
+  }, [videoStats.width, videoStats.height]);
+
+  const getTouchDistance = (touches) => {
+    if (touches.length < 2) return null;
+    const dx = touches[0].clientX - touches[1].clientX;
+    const dy = touches[0].clientY - touches[1].clientY;
+    return Math.sqrt(dx * dx + dy * dy);
+  };
+
+  const getTouchCenter = (touches) => {
+    if (touches.length === 0) return null;
+    if (touches.length === 1) {
+      const rect = canvasRef.current.getBoundingClientRect();
+      return {
+        x: touches[0].clientX - rect.left,
+        y: touches[0].clientY - rect.top
+      };
+    }
+    const rect = canvasRef.current.getBoundingClientRect();
+    return {
+      x: (touches[0].clientX + touches[1].clientX) / 2 - rect.left,
+      y: (touches[0].clientY + touches[1].clientY) / 2 - rect.top
+    };
+  };
+
+  const handleTouchStart = (e) => {
+    e.preventDefault();
+    const touches = Array.from(e.touches);
+    
+    if (touches.length === 1) {
+      // Single touch - start dragging
+      const rect = canvasRef.current.getBoundingClientRect();
+      const touchCenter = {
+        x: touches[0].clientX - rect.left,
+        y: touches[0].clientY - rect.top
+      };
+      setIsDragging(true);
+      setDragStart(touchCenter);
+      setLastTouchCenter(touchCenter);
+    } else if (touches.length === 2) {
+      // Two touches - start pinch zoom
+      const distance = getTouchDistance(touches);
+      const center = getTouchCenter(touches);
+      setLastTouchDistance(distance);
+      setLastTouchCenter(center);
+      setIsDragging(false);
+    }
+  };
+
+  const handleTouchMove = (e) => {
+    e.preventDefault();
+    const touches = Array.from(e.touches);
+    
+    if (touches.length === 1 && isDragging && dragStart) {
+      // Single touch drag - pan
+      const rect = canvasRef.current.getBoundingClientRect();
+      const currentTouch = {
+        x: touches[0].clientX - rect.left,
+        y: touches[0].clientY - rect.top
+      };
+      
+      const deltaX = currentTouch.x - dragStart.x;
+      const deltaY = currentTouch.y - dragStart.y;
+      
+      // Apply pan with zoom-aware sensitivity (same as mouse)
+      const panSensitivity = 1 / Math.max(zoomLevel, 0.1);
+      
+      dispatch({
+        type: 'SET_PAN_OFFSET',
+        payload: {
+          x: panOffset.x + (deltaX * panSensitivity),
+          y: panOffset.y + (deltaY * panSensitivity)
+        }
+      });
+      
+      // Update drag start for smooth dragging
+      setDragStart(currentTouch);
+    } else if (touches.length === 2) {
+      // Two touch pinch - zoom
+      const currentDistance = getTouchDistance(touches);
+      const currentCenter = getTouchCenter(touches);
+      
+      if (lastTouchDistance && currentDistance && lastTouchCenter) {
+        // Calculate zoom factor based on distance change
+        const distanceRatio = currentDistance / lastTouchDistance;
+        const newZoomLevel = Math.max(0.1, Math.min(10, zoomLevel * distanceRatio));
+        
+        // Calculate pan adjustment to keep zoom centered on touch point
+        if (Math.abs(newZoomLevel - zoomLevel) > 0.001) {
+          const canvas = canvasRef.current;
+          if (canvas) {
+            // Use the center of the pinch gesture as zoom center
+            const zoomCenterX = currentCenter.x - canvas.width / 2;
+            const zoomCenterY = currentCenter.y - canvas.height / 2;
+            
+            const zoomRatio = newZoomLevel / zoomLevel;
+            const newPanX = panOffset.x - zoomCenterX * (zoomRatio - 1);
+            const newPanY = panOffset.y - zoomCenterY * (zoomRatio - 1);
+            
+            // Apply pan constraints
+            const maxPanX = (canvas.width * (newZoomLevel - 1)) / 2;
+            const maxPanY = (canvas.height * (newZoomLevel - 1)) / 2;
+            
+            const clampedPanX = Math.max(-maxPanX, Math.min(maxPanX, newPanX));
+            const clampedPanY = Math.max(-maxPanY, Math.min(maxPanY, newPanY));
+            
+            dispatch({ type: 'SET_ZOOM_LEVEL', payload: newZoomLevel });
+            dispatch({ type: 'SET_PAN_OFFSET', payload: { x: clampedPanX, y: clampedPanY } });
+          }
+        }
+      }
+      
+      setLastTouchDistance(currentDistance);
+      setLastTouchCenter(currentCenter);
+    }
+  };
+
+  const handleTouchEnd = (e) => {
+    e.preventDefault();
+    
+    // Reset all touch states
+    setIsDragging(false);
+    setDragStart(null);
+    setLastTouchDistance(null);
+    setLastTouchCenter(null);
+  };
+
+  // FIXED: Enhanced mouse wheel zoom with better center point calculation
+  const handleWheel = (e) => {
+    e.preventDefault();
+    
+    if (!canvasRef.current) return;
+    
+    const rect = canvasRef.current.getBoundingClientRect();
+    const centerX = e.clientX - rect.left;
+    const centerY = e.clientY - rect.top;
+    
+    // Improved zoom factor calculation
+    const zoomFactor = e.deltaY > 0 ? 0.9 : 1.1;
+    const newZoomLevel = Math.max(0.1, Math.min(10, zoomLevel * zoomFactor));
+    
+    // FIXED: Improved pan adjustment calculation for zoom towards mouse position
+    if (newZoomLevel !== zoomLevel && Math.abs(newZoomLevel - zoomLevel) > 0.001) {
+      const canvas = canvasRef.current;
+      
+      // Calculate zoom change ratio
+      const zoomRatio = newZoomLevel / zoomLevel;
+      
+      // Calculate the position of the mouse relative to the center of the canvas
+      const mousePosX = centerX - canvas.width / 2;
+      const mousePosY = centerY - canvas.height / 2;
+      
+      // Calculate new pan offset to keep the mouse position fixed during zoom
+      const newPanX = panOffset.x - mousePosX * (zoomRatio - 1);
+      const newPanY = panOffset.y - mousePosY * (zoomRatio - 1);
+      
+      // Apply maximum pan constraints based on zoom level
+      const maxPanX = (canvas.width * (newZoomLevel - 1)) / 2;
+      const maxPanY = (canvas.height * (newZoomLevel - 1)) / 2;
+      
+      const clampedPanX = Math.max(-maxPanX, Math.min(maxPanX, newPanX));
+      const clampedPanY = Math.max(-maxPanY, Math.min(maxPanY, newPanY));
+      
+      // Update zoom and pan
+      dispatch({ type: 'SET_ZOOM_LEVEL', payload: newZoomLevel });
+      dispatch({ type: 'SET_PAN_OFFSET', payload: { x: clampedPanX, y: clampedPanY } });
+    }
+  };
+
+  // FIXED: Improved zoom functions with proper level management
+  const zoomIn = (factor = 1.2) => {
+    const newZoom = Math.min(10, zoomLevel * factor);
+    if (Math.abs(newZoom - zoomLevel) > 0.001) {
+      // Apply pan constraints for button-based zoom (zoom towards center)
+      const canvas = canvasRef.current;
+      if (canvas) {
+        const zoomRatio = newZoom / zoomLevel;
+        
+        // For button zoom, keep existing pan but apply constraints
+        const maxPanX = (canvas.width * (newZoom - 1)) / 2;
+        const maxPanY = (canvas.height * (newZoom - 1)) / 2;
+        
+        const clampedPanX = Math.max(-maxPanX, Math.min(maxPanX, panOffset.x));
+        const clampedPanY = Math.max(-maxPanY, Math.min(maxPanY, panOffset.y));
+        
+        dispatch({ type: 'SET_ZOOM_LEVEL', payload: newZoom });
+        dispatch({ type: 'SET_PAN_OFFSET', payload: { x: clampedPanX, y: clampedPanY } });
+      } else {
+        dispatch({ type: 'SET_ZOOM_LEVEL', payload: newZoom });
+      }
+    }
+  };
+
+  const zoomOut = (factor = 1.2) => {
+    const newZoom = Math.max(0.1, zoomLevel / factor);
+    if (Math.abs(newZoom - zoomLevel) > 0.001) {
+      // Apply pan constraints for button-based zoom
+      const canvas = canvasRef.current;
+      if (canvas) {
+        const maxPanX = (canvas.width * (newZoom - 1)) / 2;
+        const maxPanY = (canvas.height * (newZoom - 1)) / 2;
+        
+        const clampedPanX = Math.max(-maxPanX, Math.min(maxPanX, panOffset.x));
+        const clampedPanY = Math.max(-maxPanY, Math.min(maxPanY, panOffset.y));
+        
+        dispatch({ type: 'SET_ZOOM_LEVEL', payload: newZoom });
+        dispatch({ type: 'SET_PAN_OFFSET', payload: { x: clampedPanX, y: clampedPanY } });
+      } else {
+        dispatch({ type: 'SET_ZOOM_LEVEL', payload: newZoom });
+      }
+    }
+  };
+
+  const resetZoom = () => {
+    dispatch({ type: 'RESET_VIEW' });
+  };
+
+  // FIXED: Enhanced pan handling with zoom-aware movement
+  const handlePan = (direction) => {
+    const panSpeed = 50 / zoomLevel; // Adjust pan speed based on zoom level
+    const canvas = canvasRef.current;
+    
+    if (!canvas) return;
+    
+    // Calculate maximum allowed pan based on current zoom level
+    const maxPanX = (canvas.width * (zoomLevel - 1)) / 2;
+    const maxPanY = (canvas.height * (zoomLevel - 1)) / 2;
+    
+    let newPanX = panOffset.x;
+    let newPanY = panOffset.y;
+    
+    switch (direction) {
+      case 'up':
+        newPanY = Math.max(-maxPanY, panOffset.y - panSpeed);
+        break;
+      case 'down':
+        newPanY = Math.min(maxPanY, panOffset.y + panSpeed);
+        break;
+      case 'left':
+        newPanX = Math.max(-maxPanX, panOffset.x - panSpeed);
+        break;
+      case 'right':
+        newPanX = Math.min(maxPanX, panOffset.x + panSpeed);
+        break;
+      default:
+        return;
+    }
+    
+    dispatch({ type: 'SET_PAN_OFFSET', payload: { x: newPanX, y: newPanY } });
+  };
+
+  // FIXED: Enhanced network camera connection with better fallback handling
+  const connectToNetworkCamera = async () => {
+    console.log(`Connecting to camera ${cameraId}`, { ipAddress, streamConfig: stableStreamConfig });
+    
+    if (!cameraId) {
+      throw new Error('Camera ID is required');
+    }
+    
+    // Clean up any existing connections first
+    if (ws.current && ws.current.readyState !== WebSocket.CLOSED) {
+      ws.current.close();
+      ws.current = null;
+    }
+    
+    try {
+      // Extended health check with better error handling
+      const testSocket = new WebSocket('ws://localhost:5000/api/health-check');
+      
+      const connectionPromise = new Promise((resolve, reject) => {
+        const connectionTimeout = setTimeout(() => {
+          testSocket.close();
+          reject(new Error('WebSocket server unavailable - will fallback to webcam'));
+        }, 5000); // Increased timeout for better reliability
+        
+        testSocket.onopen = () => {
+          clearTimeout(connectionTimeout);
+          testSocket.close();
+          resolve();
+        };
+        
+        testSocket.onerror = (error) => {
+          clearTimeout(connectionTimeout);
+          testSocket.close();
+          reject(new Error('WebSocket server error - will fallback to webcam'));
+        };
+      });
+      
+      await connectionPromise;
+      
+      // Connect to the actual camera stream with improved error handling
+      const wsUrl = `ws://localhost:5000/api/cameras/${cameraId}/stream`;
+      console.log(`Connecting to WebSocket: ${wsUrl}`);
+      
+      ws.current = new WebSocket(wsUrl);
+      
+      const streamPromise = new Promise((resolve, reject) => {
+        const streamTimeout = setTimeout(() => {
+          if (ws.current) {
+            ws.current.close();
+            ws.current = null;
+          }
+          reject(new Error(`${type} camera connection timeout - will fallback to webcam`));
+        }, 20000); // Increased timeout for IP cameras
+        
+        ws.current.onopen = () => {
+          console.log(`WebSocket connection opened for camera ${cameraId}`);
+          dispatch({ type: 'SET_WS_CONNECTED', payload: true });
+        };
+        
+        ws.current.onmessage = (event) => {
+          try {
+            const message = JSON.parse(event.data);
+            
+            if (message.type === 'stream_started') {
+              clearTimeout(streamTimeout);
+              console.log(`${type} camera stream started successfully for camera ${cameraId}`);
+              dispatch({ type: 'CAMERA_ON', isWebcam: false });
+              dispatch({ type: 'SET_RECONNECT_ATTEMPT', payload: 0 }); // Reset reconnect attempts
+              resolve();
+            } else if (message.type === 'stream_error') {
+              clearTimeout(streamTimeout);
+              console.log(`${type} camera stream failed:`, message.error);
+              
+              if (ws.current) {
+                ws.current.close();
+                ws.current = null;
+              }
+              
+              // All errors should allow fallback for IP cameras
+              reject(new Error(`${type} camera error: ${message.error} - will fallback to webcam`));
+            }
+          } catch (err) {
+            console.error('Error parsing WebSocket message:', err);
+          }
+        };
+        
+        ws.current.onclose = (event) => {
+          clearTimeout(streamTimeout);
+          console.log(`WebSocket connection closed for camera ${cameraId}`, event.code);
+          dispatch({ type: 'SET_WS_CONNECTED', payload: false });
+          
+          // Enhanced reconnection logic
+          if (event.code === 4000) {
+            reject(new Error(`${type} camera unavailable - will fallback to webcam`));
+          } else if (isCameraOnRef.current && reconnectAttempt < 3) { // Increased retry attempts
+            console.log(`Attempting to reconnect in 2s (${reconnectAttempt + 1}/3)`);
+            setTimeout(() => {
+              if (isCameraOnRef.current) {
+                dispatch({ type: 'SET_RECONNECT_ATTEMPT', payload: reconnectAttempt + 1 });
+                connectToNetworkCamera().catch(err => {
+                  console.log('Reconnection failed:', err.message);
+                  // After all reconnection attempts fail, try webcam fallback
+                  if (reconnectAttempt >= 2) {
+                    console.log('All reconnection attempts failed, trying webcam fallback...');
+                    startWebcamWithManager().catch(webcamErr => {
+                      console.error('Webcam fallback also failed:', webcamErr);
+                      dispatch({ type: 'SET_ERROR', payload: 'All camera options failed' });
+                    });
+                  }
+                });
+              }
+            }, 2000); // Increased retry delay
+          }
+        };
+        
+        ws.current.onerror = (error) => {
+          clearTimeout(streamTimeout);
+          console.error(`WebSocket connection error for ${wsUrl}`);
+          if (ws.current) {
+            ws.current.close();
+            ws.current = null;
+          }
+          reject(new Error(`Failed to connect to ${type} camera - will fallback to webcam`));
+        };
+      });
+      
+      await streamPromise;
+      
+    } catch (error) {
+      console.log(`Network camera connection failed: ${error.message}`);
+      throw error; // Re-throw to be caught by setupCamera for fallback
+    }
+  };
+
+  // FIXED: Process each video frame with zoom and pan - using refs to avoid stale closures
   const processFrame = useCallback(() => {
-    if (!videoRef.current || !canvasRef.current) return;
+    if (!videoRef.current || !canvasRef.current || !isCameraOnRef.current) {
+      return; // Stop processing if camera is off or elements don't exist
+    }
     
     const video = videoRef.current;
     const canvas = canvasRef.current;
@@ -114,8 +584,10 @@ const WebcamProcessor = ({
         height: video.videoHeight,
         readyState: video.readyState
       });
-      const id = requestAnimationFrame(processFrame);
-      setFrameId(id);
+      if (isCameraOnRef.current) { // Only continue the loop if camera is still on
+        const id = requestAnimationFrame(processFrame);
+        setFrameId(id);
+      }
       return;
     }
     
@@ -123,148 +595,99 @@ const WebcamProcessor = ({
     const container = containerRef.current;
     if (!container) return;
     
-    // Fixed dimensions for the canvas based on container size
-    const containerWidth = container.clientWidth;
-    const containerHeight = container.clientHeight;
+    const rect = container.getBoundingClientRect();
+    const containerWidth = rect.width;
+    const containerHeight = rect.height;
     
-    // Only update canvas dimensions if they don't match container or aren't set
+    // Only resize canvas when dimensions actually change
     if (canvas.width !== containerWidth || canvas.height !== containerHeight) {
       canvas.width = containerWidth;
       canvas.height = containerHeight;
-      console.log(`Canvas resized to: ${containerWidth}x${containerHeight}`);
     }
-
-    // Update video stats
-    setVideoStats({
-      width: video.videoWidth,
-      height: video.videoHeight,
-      readyState: video.readyState
-    });
-
+    
     const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    
+    // Clear canvas
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     
-    // Calculate zoom and pan parameters with constraints
-    const effectiveZoomLevel = Math.max(0.1, Math.min(10, zoomLevel));
+    // Save context state
+    ctx.save();
     
-    const zoomWidth = video.videoWidth / effectiveZoomLevel;
-    const zoomHeight = video.videoHeight / effectiveZoomLevel;
+    // Apply zoom and pan using refs (no stale closure issues)
+    const effectiveZoomLevel = Math.max(0.1, Math.min(10, zoomLevelRef.current));
+    const pan = { ...panOffsetRef.current };
     
-    // Constrain pan offset to prevent going too far off-screen
-    const maxPanX = (video.videoWidth - zoomWidth) / 2;
-    const maxPanY = (video.videoHeight - zoomHeight) / 2;
+    // Calculate video dimensions that maintain aspect ratio
+    const videoAspect = video.videoWidth / video.videoHeight;
+    const canvasAspect = canvas.width / canvas.height;
     
-    const constrainedPanX = Math.max(-maxPanX, Math.min(maxPanX, panOffset.x));
-    const constrainedPanY = Math.max(-maxPanY, Math.min(maxPanY, panOffset.y));
+    let drawWidth, drawHeight, drawX, drawY;
     
-    const zoomX = (video.videoWidth - zoomWidth) / 2 + constrainedPanX;
-    const zoomY = (video.videoHeight - zoomHeight) / 2 + constrainedPanY;
-    
-    // Ensure we don't try to draw outside the source image
-    const safeZoomX = Math.max(0, Math.min(video.videoWidth - zoomWidth, zoomX));
-    const safeZoomY = Math.max(0, Math.min(video.videoHeight - zoomHeight, zoomY));
-    const safeZoomWidth = Math.min(video.videoWidth - safeZoomX, zoomWidth);
-    const safeZoomHeight = Math.min(video.videoHeight - safeZoomY, zoomHeight);
-    
-    // Avoid drawing if we have invalid dimensions
-    if (safeZoomWidth <= 0 || safeZoomHeight <= 0 || canvas.width <= 0 || canvas.height <= 0) {
-      console.warn("Invalid draw dimensions, skipping frame");
-      const id = requestAnimationFrame(processFrame);
-      setFrameId(id);
-      return;
-    }
-    
-    // Draw the zoomed and panned video frame
-    try {
-      ctx.drawImage(
-        video,
-        safeZoomX, safeZoomY, safeZoomWidth, safeZoomHeight, // source rectangle
-        0, 0, canvas.width, canvas.height // destination rectangle
-      );
-    } catch (err) {
-      console.error('Error drawing video to canvas:', err);
-    }
-
-    // Apply grayscale effect
-    try {
-      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      const data = imageData.data;
-      
-      for (let i = 0; i < data.length; i += 4) {
-        const avg = (data[i] + data[i + 1] + data[i + 2]) / 3;
-        data[i] = avg;     // red
-        data[i + 1] = avg; // green
-        data[i + 2] = avg; // blue
-      }
-      ctx.putImageData(imageData, 0, 0);
-    } catch (err) {
-      console.error('Error processing frame:', err);
-    }
-
-    // Draw selection rectangle if in selection mode
-    if (isSelectingRegion && selectionStart && selectionEnd) {
-      ctx.strokeStyle = '#FF0000';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      const width = selectionEnd.x - selectionStart.x;
-      const height = selectionEnd.y - selectionStart.y;
-      ctx.rect(selectionStart.x, selectionStart.y, width, height);
-      ctx.stroke();
-    }
-
-    // Draw selected region if exists
-    if (selectedRegion && !isSelectingRegion) {
-      ctx.strokeStyle = '#00FF00';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.rect(selectedRegion.x, selectedRegion.y, selectedRegion.width, selectedRegion.height);
-      ctx.stroke();
-    }
-
-    // Send frame to backend for ML processing with rate limiting
-    if (isCameraOn && canvasRef.current && wsConnected && !isPreview) {
-      // Implement better rate limiting - use different rates for preview vs full view
-      const frameSkip = isPreview ? 16 : 8; // Skip more frames in preview mode
-      
-      if (frameCount % frameSkip === 0) {
-        try {
-          // Get frame data from canvas at reduced quality (0.5) to minimize data size
-          const frameData = canvas.toDataURL('image/jpeg', isPreview ? 0.3 : 0.5);
-          
-          // Debug info about frame size
-          const frameSize = Math.round((frameData.length * 0.75) / 1024);
-          console.debug(`Frame size: ~${frameSize}KB`);
-          
-          // Send frame with camera metadata
-          webSocketService.send({
-            type: 'frame',
-            cameraId: cameraId,
-            frame: frameData,
-            cameraLocation: cameraLocation || 'Unknown Location',
-            cameraName: type === 'webcam' ? 'Webcam' : 'IP Camera',
-            frameId: frameCount, // Add frame ID for tracking
-            timestamp: new Date().toISOString()
-          });
-        } catch (error) {
-          console.error('Error sending frame to ML service:', error);
-        }
-      }
-      // Use the state setter function to update frameCount
-      setFrameCount(prevCount => prevCount + 1);
-    }
-
-    // Request next frame with reduced frequency for preview mode
-    if (isPreview) {
-      // Use a slower frame rate for previews to reduce CPU usage
-      setTimeout(() => {
-        const id = requestAnimationFrame(processFrame);
-        setFrameId(id);
-      }, 100); // 10 FPS for preview
+    if (videoAspect > canvasAspect) {
+      // Video is wider than canvas
+      drawWidth = canvas.width * effectiveZoomLevel;
+      drawHeight = drawWidth / videoAspect;
+      drawX = (canvas.width - drawWidth) / 2 + pan.x;
+      drawY = (canvas.height - drawHeight) / 2 + pan.y;
     } else {
+      // Video is taller than canvas
+      drawHeight = canvas.height * effectiveZoomLevel;
+      drawWidth = drawHeight * videoAspect;
+      drawX = (canvas.width - drawWidth) / 2 + pan.x;
+      drawY = (canvas.height - drawHeight) / 2 + pan.y;
+    }
+    
+    // Draw the video frame
+    try {
+      ctx.drawImage(video, drawX, drawY, drawWidth, drawHeight);
+    } catch (err) {
+      console.warn('Error drawing video frame:', err);
+    }
+    
+    // Restore context state
+    ctx.restore();
+    
+    // Draw selected region if any
+    if (selectedRegion) {
+      ctx.strokeStyle = 'red';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(
+        selectedRegion.x,
+        selectedRegion.y,
+        selectedRegion.width,
+        selectedRegion.height
+      );
+    }
+    
+    // Draw zoom level indicator
+    if (effectiveZoomLevel !== 1) {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+      ctx.fillRect(10, 10, 80, 25);
+      ctx.fillStyle = 'white';
+      ctx.font = '12px Arial';
+      ctx.fillText(`${(effectiveZoomLevel * 100).toFixed(0)}%`, 15, 27);
+    }
+    
+    // Continue the animation loop
+    if (isCameraOnRef.current) {
       const id = requestAnimationFrame(processFrame);
       setFrameId(id);
     }
-  }, [zoomLevel, panOffset, isSelectingRegion, selectionStart, selectionEnd, selectedRegion, cameraId, cameraLocation, isCameraOn, wsConnected, frameCount, isPreview]);
+    
+    // Update frame count for debugging
+    setFrameCount(prev => prev + 1);
+    
+  }, []); // Empty dependency array - using refs avoids stale closures
+
+  // Force redraw when zoom/pan changes
+  useEffect(() => {
+    if (isCameraOn && frameId) {
+      cancelAnimationFrame(frameId);
+      const id = requestAnimationFrame(processFrame);
+      setFrameId(id);
+    }
+  }, [zoomLevel, panOffset, processFrame]);
 
   // Add this helper function to rate limit frame sending (10 FPS max)
   const shouldSendFrame = (() => {
@@ -319,7 +742,7 @@ const WebcamProcessor = ({
       
       // If significant motion detected
       if (diffPercentage > motionDetectionAreaThreshold) {
-        setMotionDetected(true);
+        dispatch({ type: 'SET_MOTION_DETECTED', payload: true });
         if (onMotionDetected) {
           onMotionDetected({
             cameraId,
@@ -333,7 +756,7 @@ const WebcamProcessor = ({
         ctx.lineWidth = 3;
         ctx.strokeRect(10, 10, canvas.width - 20, canvas.height - 20);
       } else {
-        setMotionDetected(false);
+        dispatch({ type: 'SET_MOTION_DETECTED', payload: false });
       }
       
       // Store current frame for next comparison
@@ -358,120 +781,117 @@ const WebcamProcessor = ({
 
   // Handle mouse events for region selection
   const handleMouseDown = (e) => {
-    if (!isSelectingRegion) return;
+    e.preventDefault();
     
-    const rect = canvasRef.current.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    setSelectionStart({ x, y });
-    setSelectionEnd({ x, y });
+    if (isSelectingRegion) {
+      // Region selection mode
+      const rect = canvasRef.current.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      setSelectionStart({ x, y });
+      setSelectionEnd({ x, y });
+    } else {
+      // Regular pan mode - start dragging
+      const rect = canvasRef.current.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      setIsDragging(true);
+      setDragStart({ x, y });
+    }
   };
 
   const handleMouseMove = (e) => {
-    if (!isSelectingRegion || !selectionStart) return;
+    e.preventDefault();
     
-    const rect = canvasRef.current.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    setSelectionEnd({ x, y });
+    if (isSelectingRegion && selectionStart) {
+      // Region selection mode
+      const rect = canvasRef.current.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      setSelectionEnd({ x, y });
+    } else if (isDragging && dragStart && !isSelectingRegion) {
+      // Regular pan mode - handle dragging
+      const rect = canvasRef.current.getBoundingClientRect();
+      const currentX = e.clientX - rect.left;
+      const currentY = e.clientY - rect.top;
+      
+      const deltaX = currentX - dragStart.x;
+      const deltaY = currentY - dragStart.y;
+      
+      // Apply pan with zoom-aware sensitivity
+      const panSensitivity = 1 / Math.max(zoomLevel, 0.1);
+      
+      dispatch({
+        type: 'SET_PAN_OFFSET',
+        payload: {
+          x: panOffset.x + (deltaX * panSensitivity),
+          y: panOffset.y + (deltaY * panSensitivity)
+        }
+      });
+      
+      // Update drag start position for smooth dragging
+      setDragStart({ x: currentX, y: currentY });
+    }
   };
 
+  // FIXED: Enhanced region selection and mouse drag handling
   const handleMouseUp = () => {
-    if (!isSelectingRegion || !selectionStart || !selectionEnd) {
-      setIsSelectingRegion(false);
-      return;
-    }
-    
-    // Calculate selected region
-    const region = {
-      x: Math.min(selectionStart.x, selectionEnd.x),
-      y: Math.min(selectionStart.y, selectionEnd.y),
-      width: Math.abs(selectionEnd.x - selectionStart.x),
-      height: Math.abs(selectionEnd.y - selectionStart.y)
-    };
-    
-    // Only set if significant area selected
-    if (region.width > 10 && region.height > 10) {
-      setSelectedRegion(region);
-      
-      // Auto-zoom to selected region - fixed calculation
+    if (isSelectingRegion && selectionStart && selectionEnd) {
+      // Handle region selection completion
       const canvas = canvasRef.current;
       if (!canvas) return;
 
-      // Calculate the zoom level more safely
-      const widthRatio = canvas.width / region.width;
-      const heightRatio = canvas.height / region.height;
-      
-      // Use the smaller ratio to ensure the selection fits
-      const newZoomLevel = Math.min(widthRatio, heightRatio) * 0.8; // 80% to give some margin
-      
-      // Cap zoom level to reasonable bounds
-      const capped = Math.min(8, Math.max(1, newZoomLevel));
-      setZoomLevel(capped);
-      
-      // Calculate center of selected region
-      const centerX = region.x + (region.width / 2);
-      const centerY = region.y + (region.height / 2);
-      
-      // Calculate canvas center
-      const canvasCenterX = canvas.width / 2;
-      const canvasCenterY = canvas.height / 2;
-      
-      // Set pan offset to center the selected region
-      setPanOffset({
-        x: (canvasCenterX - centerX) * (videoStats.width / canvas.width),
-        y: (canvasCenterY - centerY) * (videoStats.height / canvas.height)
-      });
-    }
-    
-    setIsSelectingRegion(false);
-    setSelectionStart(null);
-    setSelectionEnd(null);
-  };
+      const region = {
+        x: Math.min(selectionStart.x, selectionEnd.x),
+        y: Math.min(selectionStart.y, selectionEnd.y),
+        width: Math.abs(selectionEnd.x - selectionStart.x),
+        height: Math.abs(selectionEnd.y - selectionStart.y)
+      };
 
-  // Zoom functions
-  const zoomIn = () => {
-    setZoomLevel(prev => Math.min(prev * 1.2, 10)); // Max 10x zoom
-  };
+      // Only process region if it's large enough (minimum 20x20 pixels)
+      if (region.width > 20 && region.height > 20) {
+        setSelectedRegion(region);
 
-  const zoomOut = () => {
-    setZoomLevel(prev => {
-      const newZoom = prev / 1.2;
-      if (newZoom < 1) {
-        // Reset pan when zoomed all the way out
-        setPanOffset({ x: 0, y: 0 });
-        return 1;
+        // FIXED: Improved auto-zoom to selected region calculation
+        const container = containerRef.current;
+        if (container) {
+          const containerRect = container.getBoundingClientRect();
+          
+          // Calculate zoom level to fit region with some padding
+          const padding = 0.1; // 10% padding
+          const availableWidth = containerRect.width * (1 - padding);
+          const availableHeight = containerRect.height * (1 - padding);
+          
+          const widthRatio = availableWidth / region.width;
+          const heightRatio = availableHeight / region.height;
+          const optimalZoom = Math.min(widthRatio, heightRatio, 10); // Cap at max zoom
+          
+          // Calculate center of selected region
+          const regionCenterX = region.x + (region.width / 2);
+          const regionCenterY = region.y + (region.height / 2);
+          
+          // Calculate required pan offset to center the region
+          const canvasCenterX = canvas.width / 2;
+          const canvasCenterY = canvas.height / 2;
+          
+          const panX = (canvasCenterX - regionCenterX) * optimalZoom;
+          const panY = (canvasCenterY - regionCenterY) * optimalZoom;
+          
+          // Apply zoom and pan with smooth transition
+          dispatch({ type: 'SET_ZOOM_LEVEL', payload: optimalZoom });
+          dispatch({ type: 'SET_PAN_OFFSET', payload: { x: panX, y: panY } });
+        }
       }
-      return newZoom;
-    });
-  };
 
-  const resetZoom = () => {
-    setZoomLevel(1);
-    setPanOffset({ x: 0, y: 0 });
-    setSelectedRegion(null);
-  };
-
-  // Pan functions
-  const handlePan = (direction) => {
-    const panAmount = 50 / zoomLevel; // Pan less when zoomed in more
-    
-    switch (direction) {
-      case 'up':
-        setPanOffset(prev => ({ ...prev, y: prev.y - panAmount }));
-        break;
-      case 'down':
-        setPanOffset(prev => ({ ...prev, y: prev.y + panAmount }));
-        break;
-      case 'left':
-        setPanOffset(prev => ({ ...prev, x: prev.x - panAmount }));
-        break;
-      case 'right':
-        setPanOffset(prev => ({ ...prev, x: prev.x + panAmount }));
-        break;
-      default:
-        break;
+      // Reset selection state
+      setIsSelectingRegion(false);
+      setSelectionStart(null);
+      setSelectionEnd(null);
     }
+    
+    // Always reset dragging state
+    setIsDragging(false);
+    setDragStart(null);
   };
 
   // Recording functions
@@ -526,7 +946,7 @@ const WebcamProcessor = ({
       }
     } catch (err) {
       console.error('Recording error:', err);
-      setError('Recording failed: ' + err.message);
+      dispatch({ type: 'SET_ERROR', payload: 'Recording failed: ' + err.message });
     }
   };
 
@@ -558,8 +978,8 @@ const WebcamProcessor = ({
   };
 
   const recallPreset = (preset) => {
-    setZoomLevel(preset.zoom);
-    setPanOffset(preset.pan);
+    dispatch({ type: 'SET_ZOOM_LEVEL', payload: preset.zoom });
+    dispatch({ type: 'SET_PAN_OFFSET', payload: preset.pan });
     setCurrentPreset(preset);
   };
 
@@ -569,24 +989,21 @@ const WebcamProcessor = ({
     
     const initCamera = async () => {
       try {
-        setIsLoading(true);
-        setError(null);
+        dispatch({ type: 'CLEAR_ERROR' });
         
         if (type === 'webcam' || (!ipAddress && !streamConfig.url)) {
           console.log('Starting local webcam');
-          await startWebcam();
+          await startWebcamWithManager();
         } else {
           console.log('Connecting to network camera', { ipAddress, streamConfig });
           await connectToNetworkCamera();
         }
       } catch (err) {
         console.error('Error initializing camera:', err);
-        setError(`Failed to initialize camera: ${err.message}`);
+        dispatch({ type: 'SET_ERROR', payload: `Failed to initialize camera: ${err.message}` });
         if (onError) {
           onError(err);
         }
-      } finally {
-        setIsLoading(false);
       }
     };
     
@@ -597,11 +1014,10 @@ const WebcamProcessor = ({
     };
   }, [cameraId, type, ipAddress, JSON.stringify(streamConfig)]);
 
-  // Get available cameras
+  // Get available cameras - now using webcamManager
   const getAvailableCameras = async () => {
     try {
-      const devices = await navigator.mediaDevices.enumerateDevices();
-      const cameras = devices.filter(device => device.kind === 'videoinput');
+      const cameras = await webcamManager.getAvailableCameras();
       setAvailableCameras(cameras);
       
       // Select the default camera if available
@@ -615,243 +1031,119 @@ const WebcamProcessor = ({
     }
   };
 
-  // Initialize camera based on type
+  // Initialize camera based on type - consolidated init logic
   useEffect(() => {
+    async function setupCamera() {
     // Get available cameras on initial load
-    getAvailableCameras();
+      await getAvailableCameras();
     
-    // Don't auto-start webcam in full view, let user click the button
-    if (type === 'webcam' && !isPreview) {
-      return;
-    }
-    
-    // Auto-start for preview mode or network cameras
-    if (isPreview || type !== 'webcam') {
-      initializeCamera();
-    }
-    
-    return () => {
-      if (videoRef.current) {
-        videoRef.current.onloadedmetadata = null;
-        videoRef.current.onerror = null;
-      }
-      stopCamera();
-    };
-  }, [type, ipAddress, streamConfig, isPreview]);
-
-  const initializeCamera = async () => {
-    setIsLoading(true);
-    setError(null);
-    
-    try {
+      dispatch({ type: 'LOADING_START' });
+      dispatch({ type: 'CLEAR_ERROR' });
+      
+      try {
+        // In preview mode, use webcam as fallback more aggressively to avoid conflicts
+        if (isPreview) {
+          console.log(`Preview mode: Starting camera ${cameraId} with type ${type}`);
+          
+          // For preview mode, prioritize webcam fallback for stability
+          if (type === 'webcam') {
+            console.log('Preview mode: Starting webcam directly');
+            await startWebcamWithManager();
+          } else {
+            // For IP cameras in preview mode, try connection but fallback faster
+            console.log(`Preview mode: Attempting ${type} camera with quick fallback`);
+            try {
+              // Use a shorter timeout for preview mode
+              const originalTimeout = 5000;
+              await Promise.race([
+                connectToNetworkCamera(),
+                new Promise((_, reject) => 
+                  setTimeout(() => reject(new Error('Preview timeout')), originalTimeout)
+                )
+              ]);
+              console.log(`Preview mode: ${type} camera connected successfully`);
+            } catch (previewError) {
+              console.log(`Preview mode: ${type} camera failed, using webcam fallback:`, previewError.message);
+              await startWebcamWithManager();
+            }
+          }
+          
+          dispatch({ type: 'LOADING_END' });
+          return;
+        }
+        
+        // For IP cameras (type === 'ip' or 'ipcam'), try network connection first
+        if (type === 'ip' || type === 'ipcam' || type === 'rtsp') {
+          console.log(`Attempting to connect to ${type} camera...`);
+          try {
+            await connectToNetworkCamera();
+            console.log(`${type} camera connected successfully`);
+            return;
+          } catch (networkError) {
+            console.log(`${type} camera connection failed, falling back to webcam:`, networkError.message);
+            
+            // Clear any error state before trying webcam
+            dispatch({ type: 'CLEAR_ERROR' });
+            
+            // Fall through to webcam fallback
+            console.log('Starting webcam as fallback...');
+            try {
+              await startWebcamWithManager();
+              console.log('Webcam fallback successful');
+              return;
+            } catch (webcamError) {
+              console.error('Webcam fallback failed:', webcamError.message);
+              throw new Error(`${type} camera not accessible and webcam fallback failed: ${webcamError.message}`);
+            }
+          }
+        }
+        
+        // For webcam type
       if (type === 'webcam') {
-        await startWebcam();
+          console.log('Starting webcam as primary camera...');
+          await startWebcamWithManager();
       } else {
-        await connectToNetworkCamera();
+          throw new Error(`Unsupported camera type: ${type}`);
       }
     } catch (err) {
-      console.error('Failed to initialize camera:', err);
-      setError(`Failed to initialize camera: ${err.message}`);
-      if (onError) onError(`Failed to initialize camera: ${err.message}`);
+        console.error('Error initializing camera:', err);
+        dispatch({ type: 'SET_ERROR', payload: `Failed to initialize camera: ${err.message}` });
       
-      // Fallback to webcam if available and not in preview mode
-      if (!isPreview && availableCameras.length > 0) {
-        console.log('Falling back to webcam');
-        setIsUsingWebcam(true);
-        await startWebcam().catch(e => {
-          console.error('Webcam fallback also failed:', e);
-          setError(`Camera connection failed. Webcam fallback also failed: ${e.message}`);
-        });
+        // Last resort: try webcam if we haven't already
+        if (type !== 'webcam') {
+          console.log('Last resort: attempting webcam fallback...');
+          try {
+            await startWebcamWithManager();
+            dispatch({ type: 'CLEAR_ERROR' }); // Clear error if webcam works
+          } catch (webcamError) {
+            console.error('Final webcam fallback failed:', webcamError);
+            dispatch({ type: 'SET_ERROR', payload: 'All camera options failed. Please check permissions.' });
+          }
+        }
+        
+        if (onError) {
+          onError(err);
       }
     } finally {
-      setIsLoading(false);
+        dispatch({ type: 'LOADING_END' });
     }
-  };
-
-  // Connect to network camera (IP, RTSP, ONVIF)
-  const connectToNetworkCamera = async () => {
-    try {
-      console.log(`Connecting to camera ${cameraId}`, { ipAddress, streamConfig });
-      
-      if (!cameraId) {
-        throw new Error('Camera ID is required');
-      }
-      
-      // Clean up any existing connections
-      if (ws.current) {
-        ws.current.close();
-      }
-      
-      // Connect to the WebSocket server
-      const wsUrl = `ws://localhost:5000/api/cameras/${cameraId}/stream`;
-      console.log(`Connecting to WebSocket: ${wsUrl}`);
-      
-      ws.current = webSocketService.connect(wsUrl);
-      
-      // Set up event listeners
-      ws.current.onmessage = (event) => {
-        try {
-          const message = JSON.parse(event.data);
-          
-          if (message.type === 'frame') {
-            // Handle video frame
-            if (videoRef.current) {
-              videoRef.current.src = message.data;
-              setIsCameraOn(true);
-            }
-          } else if (message.type === 'error') {
-            console.error('Camera stream error:', message.error);
-            setError(`Camera stream error: ${message.error}`);
-          } else if (message.type === 'motion') {
-            setMotionDetected(true);
-            if (onMotionDetected) {
-              onMotionDetected(message.data);
-            }
-            
-            // Auto-clear motion detection after 2 seconds
-            setTimeout(() => {
-              setMotionDetected(false);
-            }, 2000);
-          } else if (message.type === 'anomaly') {
-            setAnomalyAlert(message.data);
-            setAlertVisible(true);
-            
-            // Auto-hide alert after 5 seconds
-            setTimeout(() => {
-              setAlertVisible(false);
-            }, 5000);
-          }
-        } catch (err) {
-          console.error('Error processing WebSocket message:', err);
-        }
-      };
-      
-      ws.current.onopen = () => {
-        console.log(`WebSocket connection opened for camera ${cameraId}`);
-        setWsConnected(true);
-        setError(null);
-      };
-      
-      ws.current.onclose = () => {
-        console.log(`WebSocket connection closed for camera ${cameraId}`);
-        setWsConnected(false);
-        
-        // Try to reconnect after a delay
-        setTimeout(() => {
-          if (reconnectAttempt < 5) {
-            console.log(`Attempting to reconnect (${reconnectAttempt + 1}/5)`);
-            setReconnectAttempt(prev => prev + 1);
-            connectToNetworkCamera();
-          } else {
-            setError('Failed to connect to camera after multiple attempts');
-          }
-        }, 2000);
-      };
-      
-      ws.current.onerror = (err) => {
-        console.error(`WebSocket error for camera ${cameraId}:`, err);
-        setError(`WebSocket error: ${err.message || 'Unknown error'}`);
-      };
-    } catch (err) {
-      console.error('Error connecting to network camera:', err);
-      setError(`Failed to connect to camera: ${err.message}`);
-      throw err;
-    }
-  };
-
-  // Start local webcam
-  const startWebcam = async () => {
-    try {
-      const video = videoRef.current;
-      if (!video) return;
-      
-      // Stop any existing stream
-      if (video.srcObject) {
-        const tracks = video.srcObject.getTracks();
-        tracks.forEach(track => track.stop());
-        video.srcObject = null;
-      }
-      
-      // Get webcam stream
-      const constraints = {
-        video: {
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
-          facingMode: 'environment'
-        }
-      };
-      
-      // If we have a selected camera device ID, use it
-      if (selectedCamera) {
-        constraints.video.deviceId = { exact: selectedCamera };
-      }
-      
-      const stream = await navigator.mediaDevices.getUserMedia(constraints);
-      video.srcObject = stream;
-      
-      // Handle video events
-      video.onloadedmetadata = () => {
-        console.log(`Webcam connected: ${video.videoWidth}x${video.videoHeight}`);
-        setIsCameraOn(true);
-        setIsUsingWebcam(true);
-        
-        // Start processing frames
-        const id = requestAnimationFrame(processFrame);
-        setFrameId(id);
-      };
-      
-      // Start playing the video
-      await video.play();
-      
-    } catch (err) {
-      console.error('Error starting webcam:', err);
-      setError(`Failed to start webcam: ${err.message}`);
-      if (onError) onError(`Failed to start webcam: ${err.message}`);
-      throw err;
-    }
-  };
-
-  // Stop camera
-  const stopCamera = () => {
-    if (frameId) {
-      cancelAnimationFrame(frameId);
-      setFrameId(null);
     }
     
-    if (videoRef.current && videoRef.current.srcObject) {
-      const tracks = videoRef.current.srcObject.getTracks();
-      tracks.forEach(track => track.stop());
-      videoRef.current.srcObject = null;
-    }
-    
-    setIsCameraOn(false);
-  };
+    setupCamera();
 
-  // Toggle camera on/off
-  const toggleCamera = async () => {
-    if (isCameraOn) {
-      stopCamera();
-    } else {
-      await initializeCamera();
-    }
-  };
-
-  // Update video element visibility when debug mode changes
-  useEffect(() => {
-    if (videoRef.current) {
-      videoRef.current.style.display = showVideoDebug ? 'block' : 'none';
-    }
-  }, [showVideoDebug]);
-
-  // Cleanup function for component unmounting
-  useEffect(() => {
+    // Comprehensive cleanup
     return () => {
-      // Cleanup any resources
       if (frameId) {
         cancelAnimationFrame(frameId);
       }
-      stopCamera();
-      // Cleanup the animation frame
+      if (ws.current) {
+        ws.current.close();
+        ws.current = null;
+      }
+      if (webcamManagerUnsubscribe.current) {
+        webcamManagerUnsubscribe.current();
+        webcamManagerUnsubscribe.current = null;
+      }
       if (motionDetectionInterval.current) {
         clearInterval(motionDetectionInterval.current);
       }
@@ -861,8 +1153,494 @@ const WebcamProcessor = ({
       if (mediaRecorder.current && mediaRecorder.current.state !== 'inactive') {
         mediaRecorder.current.stop();
       }
+      dispatch({ type: 'CAMERA_OFF' });
     };
-  }, []);
+  }, [cameraId, type, ipAddress, stableStreamConfig, isPreview]);
+
+  // Update video element visibility when debug mode changes
+  useEffect(() => {
+    if (videoRef.current) {
+      videoRef.current.style.display = showVideoDebug ? 'block' : 'none';
+    }
+  }, [showVideoDebug]);
+
+  // Start local webcam using WebcamManager - FIXED for black screen issue
+  const startWebcamWithManager = async () => {
+    try {
+      const video = videoRef.current;
+      if (!video) {
+        throw new Error('Video element not available');
+      }
+      
+      console.log(`Requesting webcam access for camera ${cameraId}...`);
+      
+      // CRITICAL FIX: Stop any existing streams first
+      if (video.srcObject) {
+        video.srcObject.getTracks().forEach(track => track.stop());
+        video.srcObject = null;
+      }
+      
+      // Register with webcam manager and handle stream updates
+      webcamManagerUnsubscribe.current = webcamManager.registerListener(cameraId, (stream, isActive) => {
+        try {
+          if (isActive && stream) {
+            console.log('Webcam callback: Setting stream to video element', {
+              streamActive: stream.active,
+              streamId: stream.id,
+              videoTracks: stream.getVideoTracks().length
+            });
+            
+            video.srcObject = stream;
+            
+            const handleVideoReady = () => {
+              console.log(`Webcam connected: ${video.videoWidth}x${video.videoHeight}`);
+              
+              // Force canvas resize to ensure proper dimensions
+              const container = containerRef.current;
+              if (container && canvasRef.current) {
+                const rect = container.getBoundingClientRect();
+                const containerWidth = rect.width;
+                const containerHeight = rect.height;
+                canvasRef.current.width = containerWidth;
+                canvasRef.current.height = containerHeight;
+                console.log('Forced canvas resize:', containerWidth, 'x', containerHeight);
+              }
+              
+              dispatch({ type: 'SWITCH_TO_WEBCAM' });
+              
+              // Start processing frames immediately
+              console.log('Starting frame processing...');
+              if (frameId) {
+                cancelAnimationFrame(frameId);
+              }
+              const id = requestAnimationFrame(processFrame);
+              setFrameId(id);
+              console.log('Frame processing started with ID:', id);
+            };
+            
+            // FIXED: Better event handling for video ready state
+            video.onloadedmetadata = () => {
+              console.log('Video onloadedmetadata event fired');
+              if (video.videoWidth > 0) {
+                handleVideoReady();
+              }
+            };
+            
+            video.oncanplay = () => {
+              console.log('Video can play event fired');
+              if (video.readyState >= HTMLMediaElement.HAVE_METADATA && video.videoWidth > 0 && !isCameraOnRef.current) {
+                console.log('Video ready via oncanplay event, starting processing');
+                handleVideoReady();
+              }
+            };
+            
+            // FIXED: Add error boundary for video element
+            video.onerror = (error) => {
+              console.error('Video element error:', error);
+              dispatch({ type: 'SET_ERROR', payload: 'Video playback error' });
+            };
+            
+            // FIXED: Better play handling
+            video.play().then(() => {
+              console.log('Video play() succeeded');
+              
+              // Fallback timeout check
+              setTimeout(() => {
+                if (video.readyState >= HTMLMediaElement.HAVE_METADATA && video.videoWidth > 0 && !isCameraOnRef.current) {
+                  console.log('Fallback video check passed, starting processing');
+                  handleVideoReady();
+                }
+              }, 2000); // Extended timeout for better fallback
+              
+            }).catch(playError => {
+              console.warn('Video play failed:', playError);
+            });
+            
+            // Immediate check for already loaded metadata
+            if (video.readyState >= HTMLMediaElement.HAVE_METADATA && video.videoWidth > 0) {
+              console.log('Video metadata already available, starting processing immediately');
+              handleVideoReady();
+            }
+            
+          } else {
+            // Stream stopped or not active
+            console.log('Webcam callback: Stream stopped or not active');
+            if (video.srcObject) {
+              video.srcObject.getTracks().forEach(track => track.stop());
+              video.srcObject = null;
+            }
+            dispatch({ type: 'CAMERA_OFF' });
+            if (frameId) {
+              cancelAnimationFrame(frameId);
+              setFrameId(null);
+            }
+          }
+        } catch (error) {
+          console.error('Error in webcam manager callback:', error);
+          dispatch({ type: 'SET_ERROR', payload: `Webcam callback error: ${error.message}` });
+        }
+      });
+      
+      // Request webcam access through manager
+      await webcamManager.requestWebcam(cameraId, selectedCamera);
+      
+    } catch (err) {
+      console.error('Error starting webcam:', err);
+      
+      // Provide more specific error messages
+      let errorMessage = 'Failed to start webcam';
+      if (err.name === 'NotAllowedError') {
+        errorMessage = 'Camera access denied. Please allow camera permissions and try again.';
+      } else if (err.name === 'NotFoundError') {
+        errorMessage = 'No camera found. Please connect a camera and try again.';
+      } else if (err.name === 'NotReadableError') {
+        errorMessage = 'Camera is already in use by another application.';
+      } else if (err.name === 'AbortError' || err.message.includes('interrupted') || err.message.includes('aborted')) {
+        errorMessage = 'Camera access was interrupted. This is normal in development mode.';
+        console.warn('Webcam access interrupted (normal in React Strict Mode):', err.message);
+        return; // Don't set error state for abort errors
+      } else if (err.message.includes('request already in progress')) {
+        errorMessage = 'Camera is being accessed by another component. Please wait.';
+      } else if (err.message.includes('cancelled')) {
+        console.warn('Webcam request was cancelled:', err.message);
+        return; // Don't show as error
+      } else {
+        errorMessage = `Failed to start webcam: ${err.message}`;
+      }
+      
+      dispatch({ type: 'SET_ERROR', payload: errorMessage });
+      if (onError) onError(errorMessage);
+      throw new Error(errorMessage);
+    }
+  };
+
+  // Update the original startWebcam to use the manager
+  const startWebcam = async () => {
+    await startWebcamWithManager();
+  };
+
+  // FIXED: Stop camera with proper cleanup
+  const stopCamera = () => {
+    if (frameId) {
+      cancelAnimationFrame(frameId);
+      setFrameId(null);
+    }
+    
+    // Stop all tracks if using webcam
+    const video = videoRef.current;
+    if (video && video.srcObject) {
+      video.srcObject.getTracks().forEach(track => track.stop());
+      video.srcObject = null;
+    }
+    
+    // Clean up WebSocket connection
+    if (ws.current && ws.current.readyState !== WebSocket.CLOSED) {
+      ws.current.close();
+      ws.current = null;
+    }
+    
+    if (webcamManagerUnsubscribe.current) {
+      webcamManagerUnsubscribe.current();
+      webcamManagerUnsubscribe.current = null;
+    }
+    
+    dispatch({ type: 'CAMERA_OFF' });
+  };
+
+  // FIXED: Toggle camera with proper fallback mechanism
+  const toggleCamera = async () => {
+    if (isCameraOn) {
+      stopCamera();
+    } else {
+      dispatch({ type: 'LOADING_START' });
+      try {
+        // Try network camera first for non-webcam types
+        if (type === 'ip' || type === 'ipcam' || type === 'rtsp' || type === 'ptz_camera') {
+          try {
+            console.log(`Attempting ${type} camera connection...`);
+            await connectToNetworkCamera();
+          } catch (networkError) {
+            console.log(`${type} camera failed, falling back to webcam:`, networkError.message);
+            dispatch({ type: 'SWITCH_TO_WEBCAM' });
+            await startWebcamWithManager();
+          }
+        } else {
+          // Direct webcam access for webcam type
+          await startWebcamWithManager();
+        }
+      } catch (error) {
+        console.error('Camera toggle failed:', error);
+        dispatch({ type: 'SET_ERROR', payload: error.message });
+        if (onError) onError(error.message);
+      } finally {
+        dispatch({ type: 'LOADING_END' });
+      }
+    }
+  };
+
+  // FIXED: Enhanced fullscreen functionality with proper event handling
+  useEffect(() => {
+    const handleKeyPress = (e) => {
+      if (!isCameraOn) return;
+      
+      // Prevent default for all camera control keys
+      switch (e.key) {
+        case 'f':
+        case 'F':
+          e.preventDefault();
+          if (onFullscreenToggle) onFullscreenToggle();
+          break;
+        case '=':
+        case '+':
+          e.preventDefault();
+          zoomIn();
+          break;
+        case '-':
+        case '_':
+          e.preventDefault();
+          zoomOut();
+          break;
+        case '0':
+          e.preventDefault();
+          resetZoom();
+          break;
+        case 'Escape':
+          e.preventDefault();
+          if (isFullscreen && onFullscreenToggle) {
+            onFullscreenToggle();
+          }
+          // Also exit region selection mode
+          if (isSelectingRegion) {
+            setIsSelectingRegion(false);
+            setSelectionStart(null);
+            setSelectionEnd(null);
+          }
+          break;
+        case 'ArrowUp':
+          e.preventDefault();
+          handlePan('up');
+          break;
+        case 'ArrowDown':
+          e.preventDefault();
+          handlePan('down');
+          break;
+        case 'ArrowLeft':
+          e.preventDefault();
+          handlePan('left');
+          break;
+        case 'ArrowRight':
+          e.preventDefault();
+          handlePan('right');
+          break;
+        case 'r':
+        case 'R':
+          e.preventDefault();
+          setIsSelectingRegion(!isSelectingRegion);
+          break;
+        default:
+          break;
+      }
+    };
+
+    // FIXED: Add event listener to document for global keyboard shortcuts
+    if (isCameraOn) {
+      document.addEventListener('keydown', handleKeyPress, { passive: false });
+    }
+    
+    return () => {
+      document.removeEventListener('keydown', handleKeyPress);
+    };
+  }, [isFullscreen, isCameraOn, onFullscreenToggle, zoomLevel, panOffset, isSelectingRegion]);
+
+  // FIXED: Enhanced fullscreen button handler with better error handling
+  const handleFullscreen = () => {
+    const container = containerRef.current;
+    if (!container) {
+      console.warn('Container not available for fullscreen');
+      return;
+    }
+    
+    try {
+      if (document.fullscreenElement) {
+        document.exitFullscreen().then(() => {
+          console.log('Exited fullscreen successfully');
+        }).catch(err => {
+          console.error('Exit fullscreen failed:', err);
+        });
+      } else {
+        container.requestFullscreen().then(() => {
+          console.log('Entered fullscreen successfully');
+        }).catch(err => {
+          console.error('Enter fullscreen failed:', err);
+          // Try alternative fullscreen methods
+          if (container.webkitRequestFullscreen) {
+            container.webkitRequestFullscreen();
+          } else if (container.mozRequestFullScreen) {
+            container.mozRequestFullScreen();
+          } else if (container.msRequestFullscreen) {
+            container.msRequestFullscreen();
+          }
+        });
+      }
+    } catch (error) {
+      console.error('Fullscreen operation failed:', error);
+    }
+    
+    // Always call the toggle callback
+    if (onFullscreenToggle) onFullscreenToggle();
+  };
+
+  // FIXED: Setup camera with proper error handling and fallback
+  useEffect(() => {
+    let isCancelled = false;
+    
+    const initCamera = async () => {
+      if (isPreview || !cameraId) return;
+      
+      dispatch({ type: 'LOADING_START' });
+      dispatch({ type: 'CLEAR_ERROR' });
+      
+      try {
+        // Enhanced fallback logic for IP cameras
+        if (type === 'ip' || type === 'ipcam' || type === 'rtsp' || type === 'ptz_camera') {
+          try {
+            if (!isCancelled) {
+              console.log(`Attempting ${type} camera connection...`);
+              await connectToNetworkCamera();
+              console.log(`${type} camera connected successfully`);
+              return;
+            }
+          } catch (networkError) {
+            if (!isCancelled) {
+              console.log(`${type} camera failed, initiating webcam fallback:`, networkError.message);
+              
+              // Clear error state before fallback
+              dispatch({ type: 'CLEAR_ERROR' });
+              
+              // Give user a moment to see what happened
+              setTimeout(async () => {
+                if (!isCancelled) {
+                  try {
+                    console.log('Starting webcam fallback...');
+                    await startWebcamWithManager();
+                    console.log('Webcam fallback successful');
+                    
+                    // Show a brief success message about fallback
+                    dispatch({ type: 'CLEAR_ERROR' });
+                  } catch (webcamError) {
+                    console.error('Webcam fallback failed:', webcamError.message);
+                    dispatch({ type: 'SET_ERROR', payload: `${type} camera unavailable. Webcam fallback also failed: ${webcamError.message}` });
+                  }
+                }
+              }, 1000);
+            }
+          }
+        } else if (type === 'webcam') {
+          // Direct webcam for webcam type
+          if (!isCancelled) {
+            console.log('Starting webcam as primary camera...');
+            await startWebcamWithManager();
+          }
+        } else {
+          throw new Error(`Unsupported camera type: ${type}`);
+        }
+      } catch (error) {
+        if (!isCancelled) {
+          console.error('Camera initialization failed:', error);
+          dispatch({ type: 'SET_ERROR', payload: `Camera initialization failed: ${error.message}` });
+          if (onError) onError(error.message);
+        }
+      } finally {
+        if (!isCancelled) {
+          dispatch({ type: 'LOADING_END' });
+        }
+      }
+    };
+    
+    initCamera();
+
+    // Enhanced cleanup function
+    return () => {
+      isCancelled = true;
+      
+      if (frameId) {
+        cancelAnimationFrame(frameId);
+        setFrameId(null);
+      }
+      
+      if (ws.current && ws.current.readyState !== WebSocket.CLOSED) {
+        ws.current.close();
+        ws.current = null;
+      }
+      
+      if (webcamManagerUnsubscribe.current) {
+        webcamManagerUnsubscribe.current();
+        webcamManagerUnsubscribe.current = null;
+      }
+      
+      if (motionDetectionInterval.current) {
+        clearInterval(motionDetectionInterval.current);
+        motionDetectionInterval.current = null;
+      }
+      
+      if (recordingInterval.current) {
+        clearInterval(recordingInterval.current);
+        recordingInterval.current = null;
+      }
+      
+      if (mediaRecorder.current && mediaRecorder.current.state !== 'inactive') {
+        try {
+          mediaRecorder.current.stop();
+        } catch (e) {
+          console.warn('Error stopping media recorder:', e);
+        }
+      }
+      
+      dispatch({ type: 'CAMERA_OFF' });
+    };
+  }, [cameraId, type, ipAddress, stableStreamConfig, isPreview]);
+
+  // Enhanced debug information
+  const getDebugInfo = () => {
+    if (!showVideoDebug) return null;
+    
+    return (
+      <Box sx={{
+        position: 'absolute',
+        bottom: 8,
+        left: 120,
+        backgroundColor: 'rgba(0, 0, 0, 0.8)',
+        padding: 1,
+        borderRadius: 1,
+        color: 'white',
+        fontSize: '0.75rem',
+        zIndex: 15,
+        maxWidth: '300px'
+      }}>
+        <Typography variant="caption" component="div">
+          Video: {videoStats.width}x{videoStats.height} | Ready: {videoStats.readyState}
+        </Typography>
+        <Typography variant="caption" component="div">
+          Canvas: {canvasRef.current?.width || 0}x{canvasRef.current?.height || 0}
+        </Typography>
+        <Typography variant="caption" component="div">
+          Zoom: {zoomLevel.toFixed(2)}x | Pan: ({panOffset.x.toFixed(0)}, {panOffset.y.toFixed(0)})
+        </Typography>
+        <Typography variant="caption" component="div">
+          Cameras: {availableCameras.length} detected | Selected: {selectedCamera || 'default'}
+        </Typography>
+        <Typography variant="caption" component="div">
+          Frame: {frameCount} | Motion: {motionDetected ? 'YES' : 'NO'}
+        </Typography>
+        <Typography variant="caption" component="div">
+          WebSocket: {wsConnected ? 'Connected' : 'Disconnected'}
+        </Typography>
+        <Typography variant="caption" component="div">
+          Controls: F=Fullscreen, +/-=Zoom, 0=Reset, Arrows=Pan, Esc=Exit
+        </Typography>
+      </Box>
+    );
+  };
 
   // Determine if we should show "Refresh" or "Retry connection" based on camera type and status
   const getRetryButtonText = () => {
@@ -894,7 +1672,7 @@ const WebcamProcessor = ({
         );
         
         // Set the alert states
-        setMotionDetected(true);
+        dispatch({ type: 'SET_MOTION_DETECTED', payload: true });
         setAnomalyAlert({
           type: bestResult.type || 'violence',
           confidence: bestResult.confidence || 0.85,
@@ -910,24 +1688,196 @@ const WebcamProcessor = ({
             cameraId,
             timestamp: new Date().toISOString(),
             confidence: bestResult.confidence || 0.85,
-            type: bestResult.type || 'violence'
+            type: bestResult.type || 'violence',
+            severity: bestResult.severity_level || 'high'
           });
         }
         
-        alert('Violence detected in test video! Check the anomaly alert for details.');
+        console.log('Anomaly alert triggered:', bestResult);
         
-        // Hide alert after 10 seconds
+        // Auto-hide alert after 5 seconds
         setTimeout(() => {
           setAlertVisible(false);
-          setMotionDetected(false);
-        }, 10000);
+          dispatch({ type: 'SET_MOTION_DETECTED', payload: false });
+        }, 5000);
+        
       } else {
-        console.log('No violence detected in test video');
-        alert('No violence detected in test video. The ML service may need to be checked.');
+        console.log('No anomaly detected in test video');
+        
+        // Show a brief "test completed" message
+        setAnomalyAlert({
+          type: 'normal',
+          confidence: 0.95,
+          severity: 'info',
+          eventType: 'test',
+          timestamp: new Date().toISOString()
+        });
+        setAlertVisible(true);
+        
+        setTimeout(() => {
+          setAlertVisible(false);
+        }, 2000);
       }
+      
     } catch (error) {
-      console.error('Error testing violence detection:', error);
-      alert('Error testing violence detection: ' + (error.response?.data?.error || error.message));
+      console.error('Violence detection test failed:', error);
+      
+      // Show error alert
+      setAnomalyAlert({
+        type: 'error',
+        confidence: 0,
+        severity: 'error',
+        eventType: 'test_failed',
+        timestamp: new Date().toISOString(),
+        message: 'Test failed: ' + error.message
+      });
+      setAlertVisible(true);
+      
+      setTimeout(() => {
+        setAlertVisible(false);
+      }, 3000);
+    }
+  };
+
+  // Add ResizeObserver for proper canvas sizing
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const container = containerRef.current;
+    
+    if (!canvas || !container) return;
+    
+    // Initial resize
+    const initialResize = () => {
+      const rect = container.getBoundingClientRect();
+      const { width, height } = rect;
+      if (width > 0 && height > 0) {
+        canvas.width = width;
+        canvas.height = height;
+        console.log('Initial canvas resize:', width, 'x', height);
+      }
+    };
+    
+    // Force initial resize
+    setTimeout(initialResize, 100);
+    
+    const resizeObserver = new ResizeObserver(entries => {
+      for (const entry of entries) {
+        const { width, height } = entry.contentRect;
+        if (width > 0 && height > 0) {
+          canvas.width = width;
+          canvas.height = height;
+          console.log('ResizeObserver canvas resize:', width, 'x', height);
+        }
+      }
+    });
+    
+    resizeObserver.observe(container);
+    
+    // Also listen for window resize
+    const handleWindowResize = () => {
+      setTimeout(() => {
+        const rect = container.getBoundingClientRect();
+        const { width, height } = rect;
+        if (width > 0 && height > 0) {
+          canvas.width = width;
+          canvas.height = height;
+          console.log('Window resize canvas update:', width, 'x', height);
+        }
+      }, 100);
+    };
+    
+    window.addEventListener('resize', handleWindowResize);
+    
+    return () => {
+      resizeObserver.disconnect();
+      window.removeEventListener('resize', handleWindowResize);
+    };
+  }, []);
+
+  // Debug function to manually trigger camera processing
+  const debugStartProcessing = () => {
+    console.log('Debug: Manually triggering camera processing');
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    const container = containerRef.current;
+    
+    if (!video) {
+      console.log('Debug: No video element');
+      return;
+    }
+    
+    if (!canvas) {
+      console.log('Debug: No canvas element');
+      return;
+    }
+    
+    if (!container) {
+      console.log('Debug: No container element');
+      return;
+    }
+    
+    // Force container and canvas resize
+    const rect = container.getBoundingClientRect();
+    console.log('Debug: Container rect:', rect);
+    
+    if (rect.width > 0 && rect.height > 0) {
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+      console.log('Debug: Forced canvas resize to:', rect.width, 'x', rect.height);
+    }
+    
+    console.log('Debug: Video state', {
+      readyState: video.readyState,
+      videoWidth: video.videoWidth,
+      videoHeight: video.videoHeight,
+      srcObject: !!video.srcObject,
+      paused: video.paused,
+      currentTime: video.currentTime,
+      duration: video.duration
+    });
+    
+    if (video.srcObject && video.videoWidth > 0) {
+      console.log('Debug: Video seems ready, setting camera on');
+      dispatch({ type: 'CAMERA_ON', isWebcam: true });
+      dispatch({ type: 'CLEAR_ERROR' });
+      dispatch({ type: 'LOADING_END' });
+      
+      // Start processing frames
+      if (frameId) {
+        cancelAnimationFrame(frameId);
+      }
+      const id = requestAnimationFrame(processFrame);
+      setFrameId(id);
+      console.log('Debug: Started frame processing with ID:', id);
+      
+      // Force an immediate frame draw
+      setTimeout(() => {
+        processFrame();
+      }, 100);
+    } else {
+      console.log('Debug: Video not ready or no source');
+    }
+  };
+  
+  // Function to force refresh the canvas and video
+  const forceRefresh = () => {
+    console.log('Force refresh triggered');
+    const container = containerRef.current;
+    const canvas = canvasRef.current;
+    
+    if (container && canvas) {
+      const rect = container.getBoundingClientRect();
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+      console.log('Force refresh: Canvas resized to', rect.width, 'x', rect.height);
+      
+      // Reset zoom and pan
+      dispatch({ type: 'RESET_VIEW' });
+      
+      // Trigger a frame processing if camera is on
+      if (isCameraOn) {
+        processFrame();
+      }
     }
   };
 
@@ -938,8 +1888,11 @@ const WebcamProcessor = ({
         position: 'relative', 
         width: '100%', 
         height: isPreview ? '100%' : '100%',
+        minHeight: isPreview ? '200px' : '400px', // Ensure minimum height
         overflow: 'hidden',
-        backgroundColor: '#111'
+        backgroundColor: '#111',
+        display: 'flex',
+        flexDirection: 'column'
       }}
     >
       {/* Video element - hidden by default unless in debug mode */}
@@ -965,15 +1918,163 @@ const WebcamProcessor = ({
         style={{
           width: '100%',
           height: '100%',
+          flex: 1, // Take up remaining space
           objectFit: 'cover',
           backgroundColor: '#222',
-          cursor: isSelectingRegion ? 'crosshair' : 'default'
+          cursor: isSelectingRegion 
+            ? 'crosshair' 
+            : isDragging 
+              ? 'grabbing' 
+              : zoomLevel > 1 
+                ? 'grab' 
+                : 'default',
+          display: 'block', // Ensure canvas is displayed
+          userSelect: 'none', // Prevent text selection
+          touchAction: 'none' // Prevent default touch behaviors
         }}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
         onMouseLeave={handleMouseUp}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        onWheel={handleWheel}
+        tabIndex={0} // Make canvas focusable for keyboard events
+        onKeyDown={(e) => {
+          // Handle keyboard shortcuts directly on canvas
+          switch (e.key) {
+            case '=':
+            case '+':
+              e.preventDefault();
+              zoomIn();
+              break;
+            case '-':
+            case '_':
+              e.preventDefault();
+              zoomOut();
+              break;
+            case '0':
+              e.preventDefault();
+              resetZoom();
+              break;
+            case 'ArrowUp':
+              e.preventDefault();
+              handlePan('up');
+              break;
+            case 'ArrowDown':
+              e.preventDefault();
+              handlePan('down');
+              break;
+            case 'ArrowLeft':
+              e.preventDefault();
+              handlePan('left');
+              break;
+            case 'ArrowRight':
+              e.preventDefault();
+              handlePan('right');
+              break;
+            default:
+              break;
+          }
+        }}
       />
+      
+      {/* Selection overlay for region selection */}
+      {isSelectingRegion && selectionStart && selectionEnd && (
+        <Box sx={{
+          position: 'absolute',
+          left: Math.min(selectionStart.x, selectionEnd.x),
+          top: Math.min(selectionStart.y, selectionEnd.y),
+          width: Math.abs(selectionEnd.x - selectionStart.x),
+          height: Math.abs(selectionEnd.y - selectionStart.y),
+          border: '2px dashed #00ff00',
+          backgroundColor: 'rgba(0, 255, 0, 0.1)',
+          pointerEvents: 'none',
+          zIndex: 10
+        }} />
+      )}
+
+      {/* Region selection instruction */}
+      {isSelectingRegion && !isPreview && (
+        <Box sx={{
+          position: 'absolute',
+          top: '50%',
+          left: '50%',
+          transform: 'translate(-50%, -50%)',
+          backgroundColor: 'rgba(0, 0, 0, 0.8)',
+          color: 'white',
+          padding: 2,
+          borderRadius: 1,
+          textAlign: 'center',
+          pointerEvents: 'none',
+          zIndex: 15
+        }}>
+          <Typography variant="h6">Region Selection Mode</Typography>
+          <Typography variant="body2">
+            Click and drag to select an area to zoom into
+          </Typography>
+          <Typography variant="caption">
+            Click anywhere outside to cancel
+          </Typography>
+        </Box>
+      )}
+
+      {/* Controls help overlay */}
+      {!isPreview && (
+        <Box sx={{
+          position: 'absolute',
+          top: 8,
+          left: 8,
+          backgroundColor: 'rgba(0, 0, 0, 0.6)',
+          color: 'white',
+          padding: 1,
+          borderRadius: 1,
+          fontSize: '0.7rem',
+          zIndex: 15,
+          opacity: showPTZControls ? 1 : 0.7,
+          transition: 'opacity 0.3s'
+        }}>
+          <Typography variant="caption" component="div">
+            🖱️ Scroll: Zoom | 🖱️ Drag: Pan | 🖱️ Select: Region Zoom
+          </Typography>
+          <Typography variant="caption" component="div">
+            📱 Pinch: Zoom | 📱 Touch: Pan
+          </Typography>
+          {isFullscreen && (
+            <Typography variant="caption" component="div">
+              ⌨️ F: Exit | +/-: Zoom | 0: Reset | ←↑↓→: Pan | R: Region | Esc: Exit
+            </Typography>
+          )}
+          {isSelectingRegion && (
+            <Typography variant="caption" component="div" sx={{ color: '#ff6b6b' }}>
+              🎯 Click and drag to select zoom region | Esc: Cancel
+            </Typography>
+          )}
+        </Box>
+      )}
+
+      {/* Current zoom level indicator */}
+      {(zoomLevel > 1 || selectedRegion) && !isPreview && (
+        <Box sx={{
+          position: 'absolute',
+          top: 8,
+          right: 120,
+          backgroundColor: 'rgba(0, 0, 0, 0.7)',
+          color: 'white',
+          padding: '2px 8px',
+          borderRadius: 1,
+          fontSize: '0.8rem',
+          zIndex: 15
+        }}>
+          {zoomLevel.toFixed(1)}x
+          {selectedRegion && (
+            <Typography variant="caption" component="div">
+              Region: {selectedRegion.width}×{selectedRegion.height}
+            </Typography>
+          )}
+        </Box>
+      )}
       
       {/* Loading indicator */}
       {isLoading && (
@@ -984,6 +2085,7 @@ const WebcamProcessor = ({
           right: 0,
           bottom: 0,
           display: 'flex',
+          flexDirection: 'column',
           justifyContent: 'center',
           alignItems: 'center',
           backgroundColor: 'rgba(0,0,0,0.7)',
@@ -991,7 +2093,9 @@ const WebcamProcessor = ({
         }}>
           <CircularProgress color="primary" />
           {!isPreview && (
-            <Typography color="white" sx={{ ml: 2 }}>Loading camera...</Typography>
+            <Typography color="white" sx={{ ml: 2, mt: 1 }}>
+              {type === 'ip' || type === 'ipcam' ? 'Connecting to IP camera...' : 'Loading camera...'}
+            </Typography>
           )}
         </Box>
       )}
@@ -1052,7 +2156,7 @@ const WebcamProcessor = ({
           }}>
             <Tooltip title="Zoom In">
               <IconButton
-                onClick={zoomIn}
+                onClick={() => zoomIn()}
                 sx={{
                   backgroundColor: 'rgba(0,0,0,0.5)',
                   color: 'white',
@@ -1065,7 +2169,7 @@ const WebcamProcessor = ({
             
             <Tooltip title="Zoom Out">
               <IconButton
-                onClick={zoomOut}
+                onClick={() => zoomOut()}
                 sx={{
                   backgroundColor: 'rgba(0,0,0,0.5)',
                   color: 'white',
@@ -1089,13 +2193,22 @@ const WebcamProcessor = ({
               </IconButton>
             </Tooltip>
             
-            <Tooltip title="Select Region to Zoom">
+            {/* FIXED: Enhanced region selection button */}
+            <Tooltip title="Select Region to Zoom (R key)">
               <IconButton
-                onClick={() => setIsSelectingRegion(!isSelectingRegion)}
+                onClick={() => {
+                  setIsSelectingRegion(!isSelectingRegion);
+                  if (isSelectingRegion) {
+                    // Cancel current selection
+                    setSelectionStart(null);
+                    setSelectionEnd(null);
+                    setSelectedRegion(null);
+                  }
+                }}
                 sx={{
                   backgroundColor: isSelectingRegion ? 'rgba(255,0,0,0.7)' : 'rgba(0,0,0,0.5)',
                   color: 'white',
-                  '&:hover': { backgroundColor: 'rgba(0,0,0,0.7)' }
+                  '&:hover': { backgroundColor: isSelectingRegion ? 'rgba(255,0,0,0.9)' : 'rgba(0,0,0,0.7)' }
                 }}
               >
                 <RegionSelectIcon />
@@ -1154,6 +2267,20 @@ const WebcamProcessor = ({
                 </Tooltip>
               )}
               
+              {/* Refresh button */}
+              <Tooltip title="Refresh camera and canvas">
+                <IconButton
+                  onClick={forceRefresh}
+                  sx={{
+                    backgroundColor: 'rgba(0,0,0,0.5)',
+                    color: 'white',
+                    '&:hover': { backgroundColor: 'rgba(0,0,0,0.7)' }
+                  }}
+                >
+                  <RefreshIcon />
+                </IconButton>
+              </Tooltip>
+              
               {/* Recording button */}
               <Tooltip title={isRecording ? "Stop recording" : "Start recording"}>
                 <IconButton
@@ -1171,7 +2298,7 @@ const WebcamProcessor = ({
               {/* Fullscreen button */}
               <Tooltip title={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}>
                 <IconButton
-                  onClick={onFullscreenToggle}
+                  onClick={handleFullscreen}
                   sx={{
                     backgroundColor: 'rgba(0,0,0,0.5)',
                     color: 'white',
@@ -1213,26 +2340,81 @@ const WebcamProcessor = ({
           </Box>
           
           {/* Debug information */}
-          {showVideoDebug && (
+          {getDebugInfo()}
+
+          {/* PTZ controls panel */}
+          {showPTZControls && !isPreview && (
             <Box sx={{
               position: 'absolute',
-              bottom: 8,
-              left: 120,
-              backgroundColor: 'rgba(0, 0, 0, 0.7)',
+              bottom: 80,
+              left: 8,
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              backgroundColor: 'rgba(0,0,0,0.7)',
+              borderRadius: 2,
               padding: 1,
-              borderRadius: 1,
-              color: 'white',
-              fontSize: '0.75rem',
               zIndex: 15
             }}>
-              <Typography variant="caption" component="div">
-                Video: {videoStats.width}x{videoStats.height} | Ready: {videoStats.readyState}
-              </Typography>
-              <Typography variant="caption" component="div">
-                Zoom: {zoomLevel.toFixed(1)}x | Pan: {panOffset.x.toFixed(0)}, {panOffset.y.toFixed(0)}
-              </Typography>
-              <Typography variant="caption" component="div">
-                Cameras: {availableCameras.length} detected
+              {/* Up arrow */}
+              <IconButton
+                onClick={() => handlePan('up')}
+                sx={{
+                  color: 'white',
+                  '&:hover': { backgroundColor: 'rgba(255,255,255,0.1)' }
+                }}
+              >
+                <span style={{ fontSize: '24px' }}>⬆️</span>
+              </IconButton>
+              
+              {/* Left, Center, Right row */}
+              <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                <IconButton
+                  onClick={() => handlePan('left')}
+                  sx={{
+                    color: 'white',
+                    '&:hover': { backgroundColor: 'rgba(255,255,255,0.1)' }
+                  }}
+                >
+                  <span style={{ fontSize: '24px' }}>⬅️</span>
+                </IconButton>
+                
+                <IconButton
+                  onClick={resetZoom}
+                  sx={{
+                    color: 'white',
+                    margin: '0 8px',
+                    '&:hover': { backgroundColor: 'rgba(255,255,255,0.1)' }
+                  }}
+                >
+                  <CenterViewIcon />
+                </IconButton>
+                
+                <IconButton
+                  onClick={() => handlePan('right')}
+                  sx={{
+                    color: 'white',
+                    '&:hover': { backgroundColor: 'rgba(255,255,255,0.1)' }
+                  }}
+                >
+                  <span style={{ fontSize: '24px' }}>➡️</span>
+                </IconButton>
+              </Box>
+              
+              {/* Down arrow */}
+              <IconButton
+                onClick={() => handlePan('down')}
+                sx={{
+                  color: 'white',
+                  '&:hover': { backgroundColor: 'rgba(255,255,255,0.1)' }
+                }}
+              >
+                <span style={{ fontSize: '24px' }}>⬇️</span>
+              </IconButton>
+              
+              {/* Zoom level indicator */}
+              <Typography variant="caption" color="white" sx={{ mt: 1 }}>
+                Zoom: {zoomLevel.toFixed(1)}x
               </Typography>
             </Box>
           )}
@@ -1307,6 +2489,56 @@ const WebcamProcessor = ({
                     Add New Preset
                   </Button>
                 </Box>
+              </Box>
+              
+              <Box>
+                <Typography gutterBottom>Debug Options</Typography>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                  <Typography variant="body2">Show Video Element</Typography>
+                  <Switch
+                    checked={showVideoDebug}
+                    onChange={(e) => setShowVideoDebug(e.target.checked)}
+                  />
+                </Box>
+                <Typography variant="caption" color="text.secondary">
+                  Shows the raw video element for debugging
+                </Typography>
+                <Box sx={{ mt: 2, display: 'flex', flexDirection: 'column', gap: 1 }}>
+                  <Button 
+                    variant="outlined" 
+                    size="small" 
+                    onClick={debugStartProcessing}
+                    color="warning"
+                  >
+                    Force Start Processing
+                  </Button>
+                  <Button 
+                    variant="outlined" 
+                    size="small" 
+                    onClick={forceRefresh}
+                    color="info"
+                  >
+                    Force Refresh Canvas
+                  </Button>
+                  <Typography variant="caption" color="text.secondary">
+                    Manually trigger camera processing if stuck
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    Camera State: {isCameraOn ? 'ON' : 'OFF'} | 
+                    Zoom: {zoomLevel.toFixed(2)}x | 
+                    Pan: ({panOffset.x.toFixed(0)}, {panOffset.y.toFixed(0)})
+                  </Typography>
+                </Box>
+              </Box>
+              
+              <Box>
+                <Typography gutterBottom>Canvas Fitting</Typography>
+                <Typography variant="body2" gutterBottom>
+                  Current: {videoStats.width}x{videoStats.height} → {canvasRef.current?.width || 0}x{canvasRef.current?.height || 0}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  Video is automatically scaled to fill the canvas while maintaining aspect ratio
+                </Typography>
               </Box>
             </Box>
           </DialogContent>
@@ -1437,11 +2669,36 @@ const WebcamProcessor = ({
           <Button 
             variant="contained" 
             color="primary" 
-            onClick={initializeCamera}
+            onClick={toggleCamera}
             sx={{ mt: 1 }}
           >
-            Retry Connection
+            {getRetryButtonText()}
           </Button>
+        </Box>
+      )}
+
+      {/* FIXED: Enhanced region selection instruction overlay */}
+      {isSelectingRegion && !isPreview && (
+        <Box sx={{
+          position: 'absolute',
+          top: '50%',
+          left: '50%',
+          transform: 'translate(-50%, -50%)',
+          backgroundColor: 'rgba(0, 0, 0, 0.8)',
+          color: 'white',
+          padding: 2,
+          borderRadius: 2,
+          textAlign: 'center',
+          zIndex: 20,
+          border: '2px solid #ff6b6b'
+        }}>
+          <Typography variant="h6" sx={{ color: '#ff6b6b' }}>Region Selection Mode</Typography>
+          <Typography variant="body2">
+            Click and drag to select an area to zoom into
+          </Typography>
+          <Typography variant="caption" display="block" sx={{ mt: 1 }}>
+            Press R or Esc to cancel
+          </Typography>
         </Box>
       )}
     </Box>

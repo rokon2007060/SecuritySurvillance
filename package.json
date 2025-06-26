@@ -25,5 +25,8 @@
   "dependencies": {
     "concurrently": "^7.6.0",
     "nodemon": "^2.0.15"
+  },
+  "devDependencies": {
+    "axios": "^1.10.0"
   }
 }

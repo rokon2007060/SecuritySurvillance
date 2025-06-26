@@ -127,7 +127,7 @@ const Cameras = () => {
   const [selectedCamera, setSelectedCamera] = useState(null);
   const [tabValue, setTabValue] = useState(0);
   const [viewMode, setViewMode] = useState('grid'); // 'grid' or 'detail'
-  const [showLivePreview, setShowLivePreview] = useState(true);
+  const [showLivePreview, setShowLivePreview] = useState(false); // Changed to false by default
   const [motionDetected, setMotionDetected] = useState({});
   const [formTab, setFormTab] = useState(0);
   const [users, setUsers] = useState([]);
@@ -179,6 +179,16 @@ const Cameras = () => {
   const handleOpen = (camera = null) => {
     if (camera) {
       setEditingCamera(camera);
+      // Ensure all nested objects are properly initialized
+      const analytics = camera.analytics || { enabled: true };
+      analytics.features = analytics.features || {
+        faceDetection: false,
+        objectDetection: true,
+        motionTracking: true,
+        crowdAnalysis: false,
+        violence: true
+      };
+
       setFormData({
         ...camera,
         type: camera.type || 'fixed',
@@ -210,16 +220,7 @@ const Cameras = () => {
             zoom: camera.type === 'ptz'
           }
         },
-        analytics: camera.analytics || {
-          enabled: true,
-          features: {
-            faceDetection: false,
-            objectDetection: true,
-            motionTracking: true,
-            crowdAnalysis: false,
-            violence: true
-          }
-        },
+        analytics: analytics,
         resolution: camera.resolution || {
           width: 1280,
           height: 720
@@ -682,7 +683,7 @@ const Cameras = () => {
                     color="primary"
                   />
                 }
-                label="Live Preview"
+                label="Enable Live Previews"
                 sx={{ mr: 2 }}
               />
               <Button
@@ -695,6 +696,13 @@ const Cameras = () => {
               </Button>
             </Box>
           </Box>
+
+          {!showLivePreview && (
+            <Alert severity="info" sx={{ mb: 3 }}>
+              Live previews are disabled to prevent webcam conflicts. Enable them above to see camera feeds in the grid, 
+              or click "View" on any camera for full controls.
+            </Alert>
+          )}
 
           <Grid container spacing={3}>
             {cameras.map((camera) => (
@@ -761,11 +769,13 @@ const Cameras = () => {
                       <Box sx={{ height: '100%', overflow: 'hidden' }}>
                         <WebcamProcessor 
                           cameraId={camera._id}
-                          type={camera.ipAddress ? 'ip' : 'webcam'}
+                          type={camera.cameraType || camera.type || 'webcam'}
                           ipAddress={camera.ipAddress}
+                          streamConfig={camera.streamConfig || {}}
                           cameraLocation={camera.location}
                           isPreview={true}
                           onMotionDetected={(data) => handleMotionDetected(camera._id, data)}
+                          onError={(error) => console.log(`Camera ${camera.name} preview error:`, error)}
                         />
                       </Box>
                     ) : (
@@ -975,10 +985,12 @@ const Cameras = () => {
             <Box sx={{ height: '70vh', position: 'relative' }}>
               <WebcamProcessor 
                 cameraId={selectedCamera._id}
-                type={selectedCamera.ipAddress ? 'ip' : 'webcam'}
+                type={selectedCamera.cameraType || selectedCamera.type || 'webcam'}
                 ipAddress={selectedCamera.ipAddress}
+                streamConfig={selectedCamera.streamConfig || {}}
                 cameraLocation={selectedCamera.location}
                 onMotionDetected={(data) => handleMotionDetected(selectedCamera._id, data)}
+                onError={(error) => console.log(`Camera ${selectedCamera.name} detail error:`, error)}
               />
             </Box>
           </TabPanel>

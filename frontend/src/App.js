@@ -16,6 +16,7 @@ import AnomalyReview from './pages/AnomalyReview';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import VerifyEmail from './pages/VerifyEmail';
+import CameraManagement from './components/admin/CameraManagement';
 import { UserProvider, useUser } from './contexts/UserContext';
 import axios from 'axios';
 import { CircularProgress, Box } from '@mui/material';

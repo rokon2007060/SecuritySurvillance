@@ -20,6 +20,7 @@ const EnhancedVideoPlayer = ({
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
   const [zoomActive, setZoomActive] = useState(false);
   const [zoomRegion, setZoomRegion] = useState(null);
+  const [zoomTransition, setZoomTransition] = useState(false);
   
   // Style for the severity indicator
   const getSeverityColor = (level) => {
@@ -108,7 +109,7 @@ const EnhancedVideoPlayer = ({
     };
   }, [cameraId]);
   
-  // Handle anomaly data changes and draw bounding boxes
+  // FIXED: Enhanced anomaly data handling with better region calculation
   useEffect(() => {
     if (!anomalyData || !canvasRef.current || !videoRef.current) return;
     
@@ -116,18 +117,49 @@ const EnhancedVideoPlayer = ({
     if (anomalyData.boundingBox && anomalyData.is_anomaly) {
       const [x1, y1, x2, y2] = anomalyData.boundingBox;
       
-      // Set zoom region with some padding
-      const padding = 50; // pixels of padding around the detection
-      setZoomRegion({
-        x: Math.max(0, x1 - padding),
-        y: Math.max(0, y1 - padding),
-        width: (x2 - x1) + (padding * 2),
-        height: (y2 - y1) + (padding * 2)
-      });
+      // FIXED: Better region calculation with validation
+      const width = Math.abs(x2 - x1);
+      const height = Math.abs(y2 - y1);
       
-      setZoomActive(true);
+      // Only proceed if the region is significant
+      if (width > 10 && height > 10) {
+        // Calculate zoom region with adaptive padding based on region size
+        const basePadding = 20;
+        const adaptivePadding = Math.min(basePadding, Math.min(width, height) * 0.2);
+        
+        const regionWithPadding = {
+          x: Math.max(0, Math.min(x1, x2) - adaptivePadding),
+          y: Math.max(0, Math.min(y1, y2) - adaptivePadding),
+          width: width + (adaptivePadding * 2),
+          height: height + (adaptivePadding * 2)
+        };
+        
+        // Ensure region doesn't exceed video bounds
+        const video = videoRef.current;
+        if (video && video.videoWidth > 0 && video.videoHeight > 0) {
+          regionWithPadding.x = Math.max(0, Math.min(regionWithPadding.x, video.videoWidth - regionWithPadding.width));
+          regionWithPadding.y = Math.max(0, Math.min(regionWithPadding.y, video.videoHeight - regionWithPadding.height));
+          regionWithPadding.width = Math.min(regionWithPadding.width, video.videoWidth - regionWithPadding.x);
+          regionWithPadding.height = Math.min(regionWithPadding.height, video.videoHeight - regionWithPadding.y);
+        }
+        
+        setZoomRegion(regionWithPadding);
+        setZoomTransition(true);
+        setZoomActive(true);
+        
+        // Reset transition state after animation
+        setTimeout(() => setZoomTransition(false), 500);
+      }
     } else {
-      setZoomActive(false);
+      // Gradually zoom out when no anomaly
+      if (zoomActive) {
+        setZoomTransition(true);
+        setTimeout(() => {
+          setZoomActive(false);
+          setZoomRegion(null);
+          setZoomTransition(false);
+        }, 300);
+      }
     }
     
     // Draw bounding box on canvas
@@ -136,45 +168,60 @@ const EnhancedVideoPlayer = ({
       const ctx = canvas.getContext('2d');
       const video = videoRef.current;
       
+      if (!canvas || !ctx || !video) return;
+      
       // Clear previous drawings
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       
       // If we have anomaly data with a bounding box
       if (anomalyData && anomalyData.boundingBox && anomalyData.is_anomaly) {
         // Calculate scaling factors if video and canvas dimensions differ
-        const scaleX = canvas.width / video.videoWidth;
-        const scaleY = canvas.height / video.videoHeight;
+        const scaleX = canvas.width / (video.videoWidth || canvas.width);
+        const scaleY = canvas.height / (video.videoHeight || canvas.height);
         
         // Get bounding box coordinates
         const [x1, y1, x2, y2] = anomalyData.boundingBox;
         
-        // Draw rectangle
+        // FIXED: Better bounding box drawing with proper coordinates
+        const rectX = Math.min(x1, x2) * scaleX;
+        const rectY = Math.min(y1, y2) * scaleY;
+        const rectWidth = Math.abs(x2 - x1) * scaleX;
+        const rectHeight = Math.abs(y2 - y1) * scaleY;
+        
+        // Draw rectangle with glow effect
         ctx.beginPath();
         ctx.lineWidth = 3;
         ctx.strokeStyle = getSeverityColor(anomalyData.severityLevel || 'medium');
-        ctx.rect(
-          x1 * scaleX, 
-          y1 * scaleY, 
-          (x2 - x1) * scaleX, 
-          (y2 - y1) * scaleY
-        );
+        ctx.shadowColor = ctx.strokeStyle;
+        ctx.shadowBlur = 10;
+        ctx.rect(rectX, rectY, rectWidth, rectHeight);
         ctx.stroke();
         
-        // Add label
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
-        ctx.fillRect(
-          x1 * scaleX, 
-          y1 * scaleY - 20, 
-          (anomalyData.type.length * 8) + 10, 
-          20
-        );
+        // Reset shadow for text
+        ctx.shadowBlur = 0;
+        
+        // Add label with better positioning
+        const labelText = anomalyData.type || 'Anomaly';
+        const labelWidth = labelText.length * 8 + 10;
+        const labelHeight = 20;
+        
+        // Position label above or below the box depending on space
+        const labelY = rectY > labelHeight + 5 ? rectY - 5 : rectY + rectHeight + labelHeight;
+        
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+        ctx.fillRect(rectX, labelY - labelHeight, labelWidth, labelHeight);
+        
         ctx.fillStyle = '#ffffff';
         ctx.font = '14px Arial';
-        ctx.fillText(
-          anomalyData.type, 
-          (x1 * scaleX) + 5, 
-          (y1 * scaleY) - 5
-        );
+        ctx.textAlign = 'left';
+        ctx.fillText(labelText, rectX + 5, labelY - 5);
+        
+        // Add confidence score if available
+        if (anomalyData.confidence) {
+          const confidenceText = `${(anomalyData.confidence * 100).toFixed(1)}%`;
+          ctx.font = '12px Arial';
+          ctx.fillText(confidenceText, rectX + 5, labelY - 20);
+        }
       }
     };
     
@@ -183,48 +230,81 @@ const EnhancedVideoPlayer = ({
     const interval = setInterval(drawBoundingBox, 100);
     
     return () => clearInterval(interval);
-  }, [anomalyData]);
+  }, [anomalyData, zoomActive]);
   
-  // Apply CSS zoom when zoomActive changes
+  // FIXED: Enhanced CSS zoom application with smooth transitions
   useEffect(() => {
     if (!videoRef.current || !zoomRegion) return;
     
     const applyZoom = () => {
       const video = videoRef.current;
+      const container = containerRef.current;
+      
+      if (!video || !container) return;
       
       if (zoomActive && zoomRegion) {
         // Calculate scale and translate values for CSS transform
         const videoWidth = video.videoWidth || video.clientWidth;
         const videoHeight = video.videoHeight || video.clientHeight;
         
-        // Calculate zoom scale (make region fill ~70% of the container)
-        const scaleX = (dimensions.width * 0.7) / zoomRegion.width;
-        const scaleY = (dimensions.height * 0.7) / zoomRegion.height;
-        const scale = Math.min(scaleX, scaleY, 3); // Limit max zoom to 3x
+        if (videoWidth === 0 || videoHeight === 0) return;
         
-        // Calculate center point of region
-        const centerX = zoomRegion.x + (zoomRegion.width / 2);
-        const centerY = zoomRegion.y + (zoomRegion.height / 2);
+        // FIXED: Improved zoom calculation for better fit
+        const containerWidth = container.clientWidth;
+        const containerHeight = container.clientHeight;
         
-        // Apply transform with transition
-        video.style.transition = 'transform 1s ease-in-out';
-        video.style.transformOrigin = 'center';
-        video.style.transform = `scale(${scale}) 
-          translateX(${-(centerX - (videoWidth/2))/scale}px) 
-          translateY(${-(centerY - (videoHeight/2))/scale}px)`;
+        // Calculate zoom scale to make region fill most of the container
+        const scaleX = (containerWidth * 0.8) / zoomRegion.width;
+        const scaleY = (containerHeight * 0.8) / zoomRegion.height;
+        const scale = Math.min(scaleX, scaleY, 3); // Cap maximum zoom
+        
+        // Calculate center point of region in video coordinates
+        const regionCenterX = zoomRegion.x + (zoomRegion.width / 2);
+        const regionCenterY = zoomRegion.y + (zoomRegion.height / 2);
+        
+        // Convert to container coordinates
+        const centerX = (regionCenterX / videoWidth) * containerWidth;
+        const centerY = (regionCenterY / videoHeight) * containerHeight;
+        
+        // Calculate translation to center the region
+        const translateX = (containerWidth / 2 - centerX) * scale + (containerWidth / 2 - containerWidth * scale / 2);
+        const translateY = (containerHeight / 2 - centerY) * scale + (containerHeight / 2 - containerHeight * scale / 2);
+        
+        // Apply transform with smooth transition
+        video.style.transition = zoomTransition ? 'transform 0.5s ease-in-out' : 'none';
+        video.style.transform = `scale(${scale}) translate(${translateX / scale}px, ${translateY / scale}px)`;
+        video.style.transformOrigin = 'top left';
       } else {
-        // Reset transform
-        video.style.transition = 'transform 1s ease-in-out';
-        video.style.transform = 'scale(1) translateX(0) translateY(0)';
+        // Reset zoom with smooth transition
+        video.style.transition = zoomTransition ? 'transform 0.3s ease-out' : 'none';
+        video.style.transform = 'none';
+        video.style.transformOrigin = 'center';
       }
     };
     
     applyZoom();
-  }, [zoomActive, zoomRegion, dimensions]);
+    
+    // Re-apply on resize
+    const handleResize = () => {
+      if (zoomActive) {
+        applyZoom();
+      }
+    };
+    
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+    
+  }, [zoomActive, zoomRegion, dimensions, zoomTransition]);
 
   if (loading) {
     return (
-      <Box display="flex" justifyContent="center" alignItems="center" minHeight="200px">
+      <Box sx={{ 
+        display: 'flex', 
+        justifyContent: 'center', 
+        alignItems: 'center', 
+        height: '100%',
+        backgroundColor: '#000'
+      }}>
         <CircularProgress />
       </Box>
     );
@@ -232,115 +312,111 @@ const EnhancedVideoPlayer = ({
 
   if (error) {
     return (
-      <Box p={2}>
+      <Box sx={{ 
+        display: 'flex', 
+        justifyContent: 'center', 
+        alignItems: 'center', 
+        height: '100%',
+        backgroundColor: '#000',
+        color: 'white'
+      }}>
         <Alert severity="error">{error}</Alert>
       </Box>
     );
   }
 
   return (
-    <Box 
+    <Box
       ref={containerRef}
-      sx={{ 
-        position: 'relative', 
-        width: '100%', 
-        height, 
-        overflow: 'hidden',
-        borderRadius: 1,
-        border: anomalyData?.is_anomaly ? `3px solid ${getSeverityColor(anomalyData.severityLevel || 'medium')}` : '1px solid #ccc'
+      sx={{
+        position: 'relative',
+        width: '100%',
+        height,
+        backgroundColor: '#000',
+        overflow: 'hidden', // FIXED: Ensure zoomed content doesn't overflow
+        borderRadius: 1
       }}
     >
       {/* Video element */}
       <video
         ref={videoRef}
-        style={{ 
-          width: '100%', 
-          height: '100%', 
-          objectFit: 'cover'
+        style={{
+          width: '100%',
+          height: '100%',
+          objectFit: 'cover',
+          // FIXED: Better z-index management
+          position: 'relative',
+          zIndex: 1
         }}
-        controls={showControls}
-        autoPlay
+        playsInline
         muted
       />
       
-      {/* Canvas overlay for drawing bounding boxes */}
+      {/* Canvas overlay for bounding boxes */}
       <canvas
         ref={canvasRef}
-        width={dimensions.width}
-        height={dimensions.height}
         style={{
           position: 'absolute',
           top: 0,
           left: 0,
           width: '100%',
           height: '100%',
-          pointerEvents: 'none'
+          pointerEvents: 'none',
+          zIndex: 2
         }}
+        width={dimensions.width}
+        height={dimensions.height}
       />
       
-      {/* Camera type indicator */}
-      <Typography
-        variant="caption"
-        sx={{
+      {/* FIXED: Enhanced zoom indicator */}
+      {zoomActive && (
+        <Box sx={{
           position: 'absolute',
-          bottom: 8,
-          left: 8,
-          backgroundColor: 'rgba(0, 0, 0, 0.5)',
+          top: 8,
+          right: 8,
+          backgroundColor: 'rgba(255, 152, 0, 0.9)',
           color: 'white',
-          padding: '2px 8px',
-          borderRadius: 1
-        }}
-      >
-        {type === 'webcam' ? 'Webcam' : 'IP Camera'}
-      </Typography>
-      
-      {/* Anomaly indicator */}
-      {anomalyData?.is_anomaly && (
-        <Badge
-          badgeContent={
-            <WarningIcon sx={{ color: getSeverityColor(anomalyData.severityLevel || 'medium') }} />
+          padding: '4px 8px',
+          borderRadius: 1,
+          fontSize: '0.75rem',
+          fontWeight: 'bold',
+          zIndex: 3,
+          animation: zoomTransition ? 'pulse 0.5s ease-in-out' : 'none',
+          '@keyframes pulse': {
+            '0%': { transform: 'scale(1)' },
+            '50%': { transform: 'scale(1.1)' },
+            '100%': { transform: 'scale(1)' }
           }
-          sx={{
-            position: 'absolute',
-            top: 8,
-            right: 8,
-            '& .MuiBadge-badge': {
-              backgroundColor: 'white',
-              padding: '4px',
-              borderRadius: '50%'
-            }
-          }}
-        >
-          <Box sx={{ 
-            backgroundColor: 'rgba(0,0,0,0.7)', 
-            color: 'white', 
-            px: 1, 
-            py: 0.5, 
-            borderRadius: 1, 
-            fontSize: '0.75rem',
-            fontWeight: 'bold'
-          }}>
-            {anomalyData.type} ({(anomalyData.confidence * 100).toFixed(0)}%)
-          </Box>
-        </Badge>
+        }}>
+          🔍 AUTO-ZOOM
+        </Box>
       )}
       
-      {/* Zoom indicator */}
-      {zoomActive && (
-        <Typography
-          variant="caption"
+      {/* Anomaly severity indicator */}
+      {anomalyData && anomalyData.is_anomaly && (
+        <Badge
           sx={{
             position: 'absolute',
             top: 8,
             left: 8,
-            backgroundColor: 'rgba(0, 0, 0, 0.5)',
-            color: 'white',
-            padding: '2px 8px',
-            borderRadius: 1
+            zIndex: 3
           }}
-        >
-          Zoom Active
-        </Typography>
+          badgeContent={
+            <Box sx={{ 
+              display: 'flex', 
+              alignItems: 'center',
+              backgroundColor: getSeverityColor(anomalyData.severityLevel),
+              px: 1,
+              py: 0.5,
+              borderRadius: 1
+            }}>
+              <WarningIcon sx={{ fontSize: 16, mr: 0.5 }} />
+              <Typography variant="caption" sx={{ fontWeight: 'bold', textTransform: 'uppercase' }}>
+                {anomalyData.severityLevel || 'Alert'}
+              </Typography>
+            </Box>
+          }
+        />
       )}
     </Box>
   );
