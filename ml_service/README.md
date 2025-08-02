@@ -1,128 +1,221 @@
-# ML Service for Security Surveillance System
+# MoviNet A2 Violence Detection Service
 
-Advanced machine learning service for security surveillance, providing real-time anomaly detection, violence detection, and intelligent video analysis.
+This service provides real-time violence detection using Google's MoviNet A2 model for security surveillance systems.
 
 ## Features
 
-### Core Capabilities
+- **MoviNet A2 Model**: State-of-the-art video action recognition model
+- **Real-time Violence Detection**: Detects violence in video streams with high accuracy
+- **Automatic Alerting**: Sends alerts to backend service when violence is detected
+- **Frame Buffering**: Processes 16-frame sequences for temporal analysis
+- **Multiple Severity Levels**: Categorizes violence by severity (low, medium, high, critical)
+- **RESTful API**: Easy integration with existing surveillance systems
 
-1. **Real-time Frame Processing**
-   - Processes video streams from security cameras
-   - Supports both single-frame and batch processing (16-frame windows)
+## Setup
 
-2. **Advanced Violence Detection**
-   - Uses MoviNet for action recognition
-   - Identifies 16+ types of anomalies including:
-     - Fighting, punching, kicking
-     - Loitering
-     - Crowd gathering
-     - Unauthorized access
-     - Object theft
-     - Weapon detection
+### 1. Environment Variables
 
-3. **Multimodal Analysis**
-   - Combined video + audio detection for higher accuracy
-   - Audio analysis for gunshots, screams, breaking glass
+Create a `.env` file in the ml_service directory with the following configuration:
 
-4. **Zone-Aware Intelligence**
-   - Different thresholds and allowed behaviors per zone
-   - Time-of-day adaptive detection
-   - Self-learning normal patterns for each zone
+```bash
+# Service Configuration
+ML_SERVICE_PORT=5001
+TF_CPP_MIN_LOG_LEVEL=2
 
-5. **Self-Learning Feedback Loop**
-   - Saves frames for continuous learning
-   - Adjusts based on operator feedback (true/false positives)
+# Security
+JWT_SECRET=5763b8521c10068ba74ad1ce6968585df8ec0502b4f0c1da0c2be9e7ef783354
+ML_API_KEY=1122
 
-6. **Smart Frame Processing**
-   - Enhances low-light conditions
-   - Skips processing of inactive scenes
-   - Video tampering detection (frozen/looped feeds)
+# Backend Integration
+BACKEND_URL=http://localhost:5000
 
-7. **Secure API with JWT Authentication**
-   - All endpoints protected with token auth
-   - Role-based access control
+# Model Configuration
+ML_MODEL_PATH=./models
+
+# Video Processing
+MAX_FRAME_RATE=15
+DETECTION_INTERVAL=3
+CONFIDENCE_THRESHOLD=0.65
+
+# Logging
+LOG_LEVEL=info
+
+# Hardware Acceleration (optional)
+# CUDA_VISIBLE_DEVICES=0
+```
+
+### 2. Installation
+
+```bash
+# Install dependencies
+pip install -r requirements.txt
+
+# Start the service
+python app.py
+```
+
+### 3. Docker Setup
+
+```bash
+# Build the image
+docker build -t movinet-violence-detector .
+
+# Run the container
+docker run -p 5001:5001 --env-file .env movinet-violence-detector
+```
 
 ## API Endpoints
 
-- `/detect` - Single frame anomaly detection
-- `/detect-batch` - Process 16 frames at once (preferred)
-- `/audio-detect` - Audio-only anomaly detection
-- `/zones` - Get/update zone configurations
-- `/feedback` - Submit feedback for continuous learning
-- `/threshold` - Manage detection sensitivity
-- `/health` - Service health check
-- `/supported-anomalies` - List of detectable anomaly types
-- `/test-video` - Test detection on sample videos
-- `/generate-token` - Generate JWT token for testing
-
-## Setup and Installation
-
-1. Create a virtual environment:
-   ```
-   python -m venv venv
-   source venv/bin/activate  # On Windows: venv\Scripts\activate
-   ```
-
-2. Install dependencies:
-   ```
-   pip install -r requirements.txt
-   ```
-
-3. Prepare model directories:
-   ```
-   mkdir -p resources/learning_data resources/zone_data models
-   ```
-
-4. Start the service:
-   ```
-   ./start_ml_service.sh
-   ```
-
-For production use:
-   ```
-   ./start_ml_service.sh production
-   ```
-
-## Environment Variables
-
-- `ML_MODEL_PATH` - Path to model files
-- `JWT_SECRET` - Secret key for JWT token signing
-- `ML_API_KEY` - API key for token generation
-
-## Usage Example
-
-```python
-import requests
-import base64
-import json
-
-# Get JWT token
-token_response = requests.post(
-    'http://localhost:5001/generate-token',
-    json={'user_id': 'admin', 'api_key': 'test_api_key'}
-)
-token = token_response.json()['token']
-
-# Prepare image
-with open('image.jpg', 'rb') as f:
-    img_data = base64.b64encode(f.read()).decode('utf-8')
-
-# Detect anomalies
-response = requests.post(
-    'http://localhost:5001/detect',
-    headers={'x-auth-token': token},
-    json={
-        'frame': f'data:image/jpeg;base64,{img_data}',
-        'camera_id': 'entrance_cam_1',
-        'zone': 'entrance'
-    }
-)
-
-result = response.json()
-print(f"Anomaly detected: {result['is_anomaly']}")
-print(f"Type: {result['type']}, Confidence: {result['confidence']}")
+### Health Check
+```http
+GET /health
 ```
 
-## Contributing
+### Single Frame Detection
+```http
+POST /detect
+Content-Type: application/json
+x-auth-token: <your-api-key>
 
-See CONTRIBUTING.md for guidelines on how to contribute to this project. 
+{
+  "frame": "data:image/jpeg;base64,<base64-encoded-frame>",
+  "camera_id": "camera-1"
+}
+```
+
+### Batch Frame Detection
+```http
+POST /detect-batch  
+Content-Type: application/json
+x-auth-token: <your-api-key>
+
+{
+  "frames": ["data:image/jpeg;base64,<frame1>", "data:image/jpeg;base64,<frame2>", ...],
+  "camera_id": "camera-1"
+}
+```
+
+### Test Video
+```http
+GET /test-video?deterministic=true
+```
+
+### Manage Threshold
+```http
+GET /threshold
+POST /threshold
+Content-Type: application/json
+x-auth-token: <your-api-key>
+
+{
+  "threshold": 0.7
+}
+```
+
+## Response Format
+
+```json
+{
+  "is_anomaly": true,
+  "confidence": 0.85,
+  "type": "violence",
+  "bounding_box": [50, 50, 400, 350],
+  "severity_level": "high",
+  "event_type": "violence"
+}
+```
+
+## Model Details
+
+### MoviNet A2
+- **Input**: 16 frames of 224x224 RGB images
+- **Output**: Action classification with confidence scores
+- **Processing**: Temporal analysis for violence detection
+- **Accuracy**: High accuracy for violence detection scenarios
+
+### Fallback Model
+If MoviNet A2 is unavailable, a simple CNN fallback model is used for testing.
+
+## Violence Detection
+
+The service detects various types of violence:
+- Fighting
+- Punching
+- Kicking
+- Hitting
+- Aggressive behavior
+- Physical altercations
+
+### Severity Levels
+- **Low**: Minor aggressive behavior
+- **Medium**: Moderate violence
+- **High**: Serious violence
+- **Critical**: Extreme violence requiring immediate attention
+
+## Integration with Backend
+
+When violence is detected, the service automatically sends alerts to the backend service at `/api/alerts/violence`. The backend then:
+
+1. Creates an anomaly record
+2. Finds relevant users to notify
+3. Sends email, SMS, and push notifications
+4. Logs the incident
+5. Escalates high-severity alerts to administrators
+
+## Configuration
+
+### Detection Settings
+- `CONFIDENCE_THRESHOLD`: Minimum confidence for violence detection (default: 0.65)
+- `DETECTION_INTERVAL`: Minimum seconds between detections (default: 3)
+- `MAX_FRAME_RATE`: Maximum frames per second to process (default: 15)
+
+### Performance Optimization
+- Frame buffering for batch processing
+- Configurable detection intervals
+- GPU acceleration support (optional)
+
+## Troubleshooting
+
+### Common Issues
+
+1. **Model Loading Error**
+   - Check internet connection for downloading MoviNet A2
+   - Verify TensorFlow and TensorFlow Hub versions
+
+2. **Alert Sending Failed**
+   - Verify `BACKEND_URL` is correct
+   - Check backend service is running
+   - Ensure proper API key configuration
+
+3. **Low Performance**
+   - Reduce `MAX_FRAME_RATE` for slower hardware
+   - Increase `DETECTION_INTERVAL` to reduce processing frequency
+   - Consider GPU acceleration for better performance
+
+### Logs
+Check `ml_service.log` for detailed error messages and processing information.
+
+## Security Considerations
+
+- Use strong API keys in production
+- Implement rate limiting for API endpoints
+- Secure communication between ML service and backend
+- Regular security updates for dependencies
+
+## Development
+
+### Testing
+```bash
+# Run unit tests
+python -m pytest tests/
+
+# Test with sample video
+curl -X GET http://localhost:5001/test-video?deterministic=true
+```
+
+### Model Updates
+To use a different model version, update the `model_url` in `movinet_violence_detector.py`.
+
+## Support
+
+For issues and feature requests, please check the logs and ensure proper configuration before reporting problems. 

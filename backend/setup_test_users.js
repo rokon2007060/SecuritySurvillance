@@ -168,7 +168,7 @@ const testCameras = [
     name: 'Gate Camera',
     location: 'Main Gate',
     description: 'Main gate access control',
-    type: 'ptz_camera',
+    type: 'ipcam',
     ipAddress: '192.168.1.102',
     streamConfig: {
       protocol: 'rtsp',

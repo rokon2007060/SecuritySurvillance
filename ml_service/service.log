@@ -1,0 +1,73 @@
+2025-07-09 00:27:44,424 - ML_Service - INFO - Starting Multi-threaded ML service with model path: ./models
+2025-07-09 00:27:44.715135: E external/local_xla/xla/stream_executor/cuda/cuda_fft.cc:467] Unable to register cuFFT factory: Attempting to register factory for plugin cuFFT when one has already been registered
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+E0000 00:00:1751999264.727340   19331 cuda_dnn.cc:8579] Unable to register cuDNN factory: Attempting to register factory for plugin cuDNN when one has already been registered
+E0000 00:00:1751999264.731515   19331 cuda_blas.cc:1407] Unable to register cuBLAS factory: Attempting to register factory for plugin cuBLAS when one has already been registered
+W0000 00:00:1751999264.740923   19331 computation_placer.cc:177] computation placer already registered. Please check linkage and avoid linking the same target more than once.
+W0000 00:00:1751999264.740952   19331 computation_placer.cc:177] computation placer already registered. Please check linkage and avoid linking the same target more than once.
+W0000 00:00:1751999264.740955   19331 computation_placer.cc:177] computation placer already registered. Please check linkage and avoid linking the same target more than once.
+W0000 00:00:1751999264.740957   19331 computation_placer.cc:177] computation placer already registered. Please check linkage and avoid linking the same target more than once.
+/home/rokon/system project/SecuritySurvillance/ml_service/venv_ml/lib/python3.12/site-packages/tensorflow_hub/__init__.py:61: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  from pkg_resources import parse_version
+2025-07-09 00:27:46.534937: E external/local_xla/xla/stream_executor/cuda/cuda_platform.cc:51] failed call to cuInit: INTERNAL: CUDA error: Failed call to cuInit: UNKNOWN ERROR (303)
+2025-07-09 00:27:46,535 - ThreadedMoviNetDetector - INFO - No GPU detected, using CPU
+2025-07-09 00:27:46,535 - ThreadedMoviNetDetector - INFO - Loading MoviNet A2 Stream model...
+2025-07-09 00:27:46,535 - ThreadedMoviNetDetector - INFO - ThreadedMoviNetDetector initialized with 4 workers, 2 GPU slots
+2025-07-09 00:27:46,535 - absl - INFO - Using /tmp/tfhub_modules to cache modules.
+2025-07-09 00:27:46,535 - ML_Service - INFO - Threaded MoviNet Stream detector initialized
+2025-07-09 00:27:46,536 - absl - INFO - Module 'https://tfhub.dev/tensorflow/movinet/a2/stream/kinetics-600/classification/3' already being downloaded by 'rokon-HP-Pavilion-Laptop-15-eg1xxx.18135.4f35df78905348f6b5b6c1d48e6b2911'. Waiting.
+2025-07-09 00:27:46,540 - ML_Service - INFO - Multi-threaded ML service initialization complete
+ * Serving Flask app 'app'
+ * Debug mode: off
+2025-07-09 00:27:46,542 - WebSocketService - INFO - WebSocket server thread started on port 5002
+2025-07-09 00:27:46,542 - werkzeug - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5001
+ * Running on http://192.169.0.107:5001
+2025-07-09 00:27:46,542 - ML_Service - INFO - WebSocket service started on port 5002
+2025-07-09 00:27:46,542 - WebSocketService - INFO - WebSocket manager initialized on port 5002
+2025-07-09 00:27:46,542 - werkzeug - INFO - [33mPress CTRL+C to quit[0m
+2025-07-09 00:27:46,542 - WebSocketService - INFO - Starting WebSocket server on port 5002
+2025-07-09 00:27:46,548 - websockets.server - INFO - server listening on 127.0.0.1:5002
+2025-07-09 00:27:46,548 - WebSocketService - INFO - WebSocket server started on ws://localhost:5002
+2025-07-09 00:27:56,174 - werkzeug - INFO - 127.0.0.1 - - [09/Jul/2025 00:27:56] "GET /health HTTP/1.1" 200 -
+2025-07-09 00:28:36,539 - absl - INFO - Module 'https://tfhub.dev/tensorflow/movinet/a2/stream/kinetics-600/classification/3' already being downloaded by 'rokon-HP-Pavilion-Laptop-15-eg1xxx.18135.4f35df78905348f6b5b6c1d48e6b2911'. Waiting.
+2025-07-09 00:29:26,542 - absl - INFO - Module 'https://tfhub.dev/tensorflow/movinet/a2/stream/kinetics-600/classification/3' already being downloaded by 'rokon-HP-Pavilion-Laptop-15-eg1xxx.18135.4f35df78905348f6b5b6c1d48e6b2911'. Waiting.
+2025-07-09 00:30:16,544 - absl - INFO - Module 'https://tfhub.dev/tensorflow/movinet/a2/stream/kinetics-600/classification/3' already being downloaded by 'rokon-HP-Pavilion-Laptop-15-eg1xxx.18135.4f35df78905348f6b5b6c1d48e6b2911'. Waiting.
+2025-07-09 00:31:06,547 - absl - INFO - Module 'https://tfhub.dev/tensorflow/movinet/a2/stream/kinetics-600/classification/3' already being downloaded by 'rokon-HP-Pavilion-Laptop-15-eg1xxx.18135.4f35df78905348f6b5b6c1d48e6b2911'. Waiting.
+2025-07-09 00:31:56,550 - absl - INFO - Module 'https://tfhub.dev/tensorflow/movinet/a2/stream/kinetics-600/classification/3' already being downloaded by 'rokon-HP-Pavilion-Laptop-15-eg1xxx.18135.4f35df78905348f6b5b6c1d48e6b2911'. Waiting.
+2025-07-09 00:32:46,553 - absl - INFO - Module 'https://tfhub.dev/tensorflow/movinet/a2/stream/kinetics-600/classification/3' already being downloaded by 'rokon-HP-Pavilion-Laptop-15-eg1xxx.18135.4f35df78905348f6b5b6c1d48e6b2911'. Waiting.
+2025-07-09 00:33:36,555 - absl - INFO - Module 'https://tfhub.dev/tensorflow/movinet/a2/stream/kinetics-600/classification/3' already being downloaded by 'rokon-HP-Pavilion-Laptop-15-eg1xxx.18135.4f35df78905348f6b5b6c1d48e6b2911'. Waiting.
+2025-07-09 00:34:26,558 - absl - INFO - Module 'https://tfhub.dev/tensorflow/movinet/a2/stream/kinetics-600/classification/3' already being downloaded by 'rokon-HP-Pavilion-Laptop-15-eg1xxx.18135.4f35df78905348f6b5b6c1d48e6b2911'. Waiting.
+2025-07-09 00:35:16,561 - absl - INFO - Module 'https://tfhub.dev/tensorflow/movinet/a2/stream/kinetics-600/classification/3' already being downloaded by 'rokon-HP-Pavilion-Laptop-15-eg1xxx.18135.4f35df78905348f6b5b6c1d48e6b2911'. Waiting.
+2025-07-09 00:36:06,564 - absl - INFO - Module 'https://tfhub.dev/tensorflow/movinet/a2/stream/kinetics-600/classification/3' already being downloaded by 'rokon-HP-Pavilion-Laptop-15-eg1xxx.18135.4f35df78905348f6b5b6c1d48e6b2911'. Waiting.
+2025-07-09 00:36:56,566 - absl - INFO - Module 'https://tfhub.dev/tensorflow/movinet/a2/stream/kinetics-600/classification/3' already being downloaded by 'rokon-HP-Pavilion-Laptop-15-eg1xxx.18135.4f35df78905348f6b5b6c1d48e6b2911'. Waiting.
+2025-07-09 00:37:46,569 - absl - INFO - Module 'https://tfhub.dev/tensorflow/movinet/a2/stream/kinetics-600/classification/3' already being downloaded by 'rokon-HP-Pavilion-Laptop-15-eg1xxx.18135.4f35df78905348f6b5b6c1d48e6b2911'. Waiting.
+2025-07-09 00:38:36,571 - absl - INFO - Module 'https://tfhub.dev/tensorflow/movinet/a2/stream/kinetics-600/classification/3' already being downloaded by 'rokon-HP-Pavilion-Laptop-15-eg1xxx.18135.4f35df78905348f6b5b6c1d48e6b2911'. Waiting.
+2025-07-09 00:39:26,574 - absl - INFO - Module 'https://tfhub.dev/tensorflow/movinet/a2/stream/kinetics-600/classification/3' already being downloaded by 'rokon-HP-Pavilion-Laptop-15-eg1xxx.18135.4f35df78905348f6b5b6c1d48e6b2911'. Waiting.
+2025-07-09 00:40:16,577 - absl - INFO - Module 'https://tfhub.dev/tensorflow/movinet/a2/stream/kinetics-600/classification/3' already being downloaded by 'rokon-HP-Pavilion-Laptop-15-eg1xxx.18135.4f35df78905348f6b5b6c1d48e6b2911'. Waiting.
+2025-07-09 00:41:06,579 - absl - INFO - Module 'https://tfhub.dev/tensorflow/movinet/a2/stream/kinetics-600/classification/3' already being downloaded by 'rokon-HP-Pavilion-Laptop-15-eg1xxx.18135.4f35df78905348f6b5b6c1d48e6b2911'. Waiting.
+2025-07-09 00:41:56,582 - absl - INFO - Module 'https://tfhub.dev/tensorflow/movinet/a2/stream/kinetics-600/classification/3' already being downloaded by 'rokon-HP-Pavilion-Laptop-15-eg1xxx.18135.4f35df78905348f6b5b6c1d48e6b2911'. Waiting.
+2025-07-09 00:42:46,585 - absl - INFO - Module 'https://tfhub.dev/tensorflow/movinet/a2/stream/kinetics-600/classification/3' already being downloaded by 'rokon-HP-Pavilion-Laptop-15-eg1xxx.18135.4f35df78905348f6b5b6c1d48e6b2911'. Waiting.
+2025-07-09 00:43:36,588 - absl - INFO - Module 'https://tfhub.dev/tensorflow/movinet/a2/stream/kinetics-600/classification/3' already being downloaded by 'rokon-HP-Pavilion-Laptop-15-eg1xxx.18135.4f35df78905348f6b5b6c1d48e6b2911'. Waiting.
+2025-07-09 00:44:26,590 - absl - INFO - Module 'https://tfhub.dev/tensorflow/movinet/a2/stream/kinetics-600/classification/3' already being downloaded by 'rokon-HP-Pavilion-Laptop-15-eg1xxx.18135.4f35df78905348f6b5b6c1d48e6b2911'. Waiting.
+2025-07-09 00:45:16,593 - absl - INFO - Module 'https://tfhub.dev/tensorflow/movinet/a2/stream/kinetics-600/classification/3' already being downloaded by 'rokon-HP-Pavilion-Laptop-15-eg1xxx.18135.4f35df78905348f6b5b6c1d48e6b2911'. Waiting.
+2025-07-09 00:46:06,596 - absl - INFO - Module 'https://tfhub.dev/tensorflow/movinet/a2/stream/kinetics-600/classification/3' already being downloaded by 'rokon-HP-Pavilion-Laptop-15-eg1xxx.18135.4f35df78905348f6b5b6c1d48e6b2911'. Waiting.
+2025-07-09 00:46:56,598 - absl - INFO - Module 'https://tfhub.dev/tensorflow/movinet/a2/stream/kinetics-600/classification/3' already being downloaded by 'rokon-HP-Pavilion-Laptop-15-eg1xxx.18135.4f35df78905348f6b5b6c1d48e6b2911'. Waiting.
+2025-07-09 00:47:46,601 - absl - INFO - Module 'https://tfhub.dev/tensorflow/movinet/a2/stream/kinetics-600/classification/3' already being downloaded by 'rokon-HP-Pavilion-Laptop-15-eg1xxx.18135.4f35df78905348f6b5b6c1d48e6b2911'. Waiting.
+2025-07-09 00:47:46,601 - absl - WARNING - Deleting lock file /tmp/tfhub_modules/73a34ee5fa8e2c32efaaeab2abb7ca083f4e1239.lock due to inactivity.
+2025-07-09 00:47:51,602 - absl - INFO - Downloading TF-Hub Module 'https://tfhub.dev/tensorflow/movinet/a2/stream/kinetics-600/classification/3'.
+2025-07-09 00:48:02,638 - absl - INFO - Downloaded https://tfhub.dev/tensorflow/movinet/a2/stream/kinetics-600/classification/3, Total size: 77.15MB
+2025-07-09 00:48:02,638 - absl - INFO - Downloaded TF-Hub Module 'https://tfhub.dev/tensorflow/movinet/a2/stream/kinetics-600/classification/3'.
+2025-07-09 00:48:13,834 - absl - WARNING - `state/b4/l2/pool_buffer` is not a valid tf.function parameter name. Sanitizing to `state_b4_l2_pool_buffer`.
+2025-07-09 00:48:13,835 - absl - WARNING - `state/b1/l2/pool_buffer` is not a valid tf.function parameter name. Sanitizing to `state_b1_l2_pool_buffer`.
+2025-07-09 00:48:13,835 - absl - WARNING - `state/b1/l1/pool_frame_count` is not a valid tf.function parameter name. Sanitizing to `state_b1_l1_pool_frame_count`.
+2025-07-09 00:48:13,835 - absl - WARNING - `state/b1/l0/pool_frame_count` is not a valid tf.function parameter name. Sanitizing to `state_b1_l0_pool_frame_count`.
+2025-07-09 00:48:13,835 - absl - WARNING - `state/b2/l2/pool_buffer` is not a valid tf.function parameter name. Sanitizing to `state_b2_l2_pool_buffer`.
+2025-07-09 00:48:26,737 - absl - INFO - Fingerprint not found. Saved model loading will continue.
+2025-07-09 00:48:26,738 - absl - INFO - path_and_singleprint metric could not be logged. Saved model loading will continue.
+2025-07-09 00:48:26,739 - ThreadedMoviNetDetector - ERROR - Failed to load MoviNet A2 Stream: 'serving_default'
+2025-07-09 00:48:26,739 - ThreadedMoviNetDetector - WARNING - Creating fallback model for testing
+/home/rokon/system project/SecuritySurvillance/ml_service/venv_ml/lib/python3.12/site-packages/keras/src/layers/convolutional/base_conv.py:113: UserWarning: Do not pass an `input_shape`/`input_dim` argument to a layer. When using Sequential models, prefer using an `Input(shape)` object as the first layer in the model instead.
+  super().__init__(activity_regularizer=activity_regularizer, **kwargs)
+2025-07-09 00:48:26,836 - ThreadedMoviNetDetector - INFO - Fallback model created

@@ -1,0 +1,26 @@
+DocumentViewer Close Button Fix - Test Document
+
+Date: July 19, 2025
+Time: 16:30
+
+ISSUE RESOLVED:
+- Close button on document viewer modal was causing runtime errors
+- Error: "can't access property 'originalName', attachment is null"
+- Modal was trying to render with null attachment after close
+
+FIXES APPLIED:
+1. Added null checks for attachment prop throughout component
+2. Early return in renderFileContent if attachment is null
+3. Proper state cleanup in useEffect
+4. Custom handleClose function that cleans state before closing
+5. Prevented dialog rendering when attachment is null
+
+TESTING:
+✅ Modal opens correctly with document preview
+✅ Close button works without errors
+✅ State is properly cleaned up on close
+✅ No more null reference errors
+
+This document is stored in MongoDB GridFS and served through authenticated API endpoints.
+
+Security Surveillance System - Document Viewing Test

@@ -100,6 +100,37 @@ const anomalySchema = new mongoose.Schema({
   tags: [String]
 });
 
+// **CRITICAL FIX: Add virtual fields for frontend compatibility**
+
+// Frontend expects 'severityLevel' but schema has 'severity'
+anomalySchema.virtual('severityLevel').get(function() {
+  return this.severity;
+});
+
+// Frontend expects 'createdAt' but schema has 'timestamp'  
+anomalySchema.virtual('createdAt').get(function() {
+  return this.timestamp;
+});
+
+// Frontend expects 'frameData' but schema has 'snapshot.imageUrl'
+anomalySchema.virtual('frameData').get(function() {
+  return this.snapshot ? this.snapshot.imageUrl : null;
+});
+
+// Frontend expects 'cameraName' - will be populated from cameraId
+anomalySchema.virtual('cameraName').get(function() {
+  return this.cameraId && this.cameraId.name ? this.cameraId.name : 'Unknown Camera';
+});
+
+// Frontend expects 'eventType' - use type as alias
+anomalySchema.virtual('eventType').get(function() {
+  return this.type;
+});
+
+// Ensure virtual fields are included in JSON output
+anomalySchema.set('toJSON', { virtuals: true });
+anomalySchema.set('toObject', { virtuals: true });
+
 // Indexes
 anomalySchema.index({ cameraId: 1, timestamp: -1 });
 anomalySchema.index({ status: 1 });

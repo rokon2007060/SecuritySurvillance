@@ -1,0 +1,72 @@
+{
+  "admin": {
+    "canSendTo": [
+      "admin",
+      "security_officer",
+      "gatekeeper",
+      "operator",
+      "viewer"
+    ],
+    "canSendBroadcast": true,
+    "canSendEmergency": true,
+    "canSendCommands": true,
+    "specialPermissions": [
+      "System-wide broadcasts",
+      "Emergency alerts to all roles",
+      "Administrative commands",
+      "User management communications"
+    ]
+  },
+  "security_officer": {
+    "canSendTo": [
+      "admin",
+      "security_officer",
+      "operator"
+    ],
+    "canSendBroadcast": true,
+    "canSendEmergency": true,
+    "canSendCommands": true,
+    "specialPermissions": [
+      "Emergency broadcasts",
+      "Operational commands",
+      "Incident escalation"
+    ]
+  },
+  "gatekeeper": {
+    "canSendTo": [
+      "admin",
+      "security_officer",
+      "gatekeeper"
+    ],
+    "canSendBroadcast": false,
+    "canSendEmergency": true,
+    "canSendCommands": false,
+    "specialPermissions": [
+      "Gate-specific emergency alerts",
+      "Access control notifications"
+    ]
+  },
+  "operator": {
+    "canSendTo": [
+      "admin",
+      "security_officer",
+      "operator"
+    ],
+    "canSendBroadcast": false,
+    "canSendEmergency": false,
+    "canSendCommands": false,
+    "specialPermissions": [
+      "Standard messaging",
+      "Status reports"
+    ]
+  },
+  "viewer": {
+    "canSendTo": [],
+    "canSendBroadcast": false,
+    "canSendEmergency": false,
+    "canSendCommands": false,
+    "specialPermissions": [
+      "Can only acknowledge received messages"
+    ]
+  }
+}

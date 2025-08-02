@@ -21,11 +21,13 @@ import {
   FiberManualRecord as RecordIcon,
   Stop as StopIcon,
   Warning as AlertIcon,
-  ControlCamera as PTZIcon
+  ControlCamera as PTZIcon,
+  PlayArrow as PlayIcon
 } from '@mui/icons-material';
 import webSocketService from '../services/websocketService';
 import webcamManager from '../services/webcamManager';
 import axios from 'axios';
+import VideoTestPlayer from './VideoTestPlayer';
 
 // Camera state reducer for better state management
 const cameraReducer = (state, action) => {
@@ -162,6 +164,15 @@ const WebcamProcessor = ({
   const recordedChunks = useRef([]);
   const recordingInterval = useRef(null);
 
+  // Add state for violence detection - ENABLED BY DEFAULT for ALL cameras
+  const [violenceDetectionEnabled, setViolenceDetectionEnabled] = useState(true);
+  const [mlProcessingStatus, setMlProcessingStatus] = useState('disconnected'); // 'disconnected', 'connected', 'buffering', 'processing'
+  const [detectionStats, setDetectionStats] = useState({
+    framesProcessed: 0,
+    violenceDetected: 0,
+    lastDetection: null
+  });
+
   // Add state for violence alert
   const [violenceAlert, setViolenceAlert] = useState(false);
 
@@ -171,6 +182,9 @@ const WebcamProcessor = ({
 
   // Add frameCount state variable
   const [frameCount, setFrameCount] = useState(0);
+  
+  // Add state for video test player
+  const [showVideoTestPlayer, setShowVideoTestPlayer] = useState(false);
 
   // Touch event handlers for pinch zoom and pan
   const [lastTouchDistance, setLastTouchDistance] = useState(null);
@@ -447,6 +461,12 @@ const WebcamProcessor = ({
     }
     
     try {
+      // Get authentication token
+      const token = localStorage.getItem('token');
+      if (!token) {
+        throw new Error('Authentication token not found - please log in again');
+      }
+      
       // Extended health check with better error handling
       const testSocket = new WebSocket('ws://localhost:5000/api/health-check');
       
@@ -471,11 +491,24 @@ const WebcamProcessor = ({
       
       await connectionPromise;
       
-      // Connect to the actual camera stream with improved error handling
+      // Connect to the actual camera stream with authentication
       const wsUrl = `ws://localhost:5000/api/cameras/${cameraId}/stream`;
       console.log(`Connecting to WebSocket: ${wsUrl}`);
       
+      // Create WebSocket with authentication headers
       ws.current = new WebSocket(wsUrl);
+      
+      // Send authentication token after connection opens
+      ws.current.onopen = () => {
+        console.log(`WebSocket connection opened for camera ${cameraId}`);
+        dispatch({ type: 'SET_WS_CONNECTED', payload: true });
+        
+        // Send authentication token
+        ws.current.send(JSON.stringify({
+          type: 'auth',
+          token: token
+        }));
+      };
       
       const streamPromise = new Promise((resolve, reject) => {
         const streamTimeout = setTimeout(() => {
@@ -486,16 +519,21 @@ const WebcamProcessor = ({
           reject(new Error(`${type} camera connection timeout - will fallback to webcam`));
         }, 20000); // Increased timeout for IP cameras
         
-        ws.current.onopen = () => {
-          console.log(`WebSocket connection opened for camera ${cameraId}`);
-          dispatch({ type: 'SET_WS_CONNECTED', payload: true });
-        };
-        
         ws.current.onmessage = (event) => {
           try {
             const message = JSON.parse(event.data);
             
-            if (message.type === 'stream_started') {
+            if (message.type === 'auth_success') {
+              console.log('Authentication successful for camera stream');
+            } else if (message.type === 'auth_error') {
+              clearTimeout(streamTimeout);
+              console.log('Authentication failed for camera stream:', message.error);
+              if (ws.current) {
+                ws.current.close();
+                ws.current = null;
+              }
+              reject(new Error(`Authentication failed: ${message.error} - will fallback to webcam`));
+            } else if (message.type === 'stream_started') {
               clearTimeout(streamTimeout);
               console.log(`${type} camera stream started successfully for camera ${cameraId}`);
               dispatch({ type: 'CAMERA_ON', isWebcam: false });
@@ -669,6 +707,46 @@ const WebcamProcessor = ({
       ctx.fillText(`${(effectiveZoomLevel * 100).toFixed(0)}%`, 15, 27);
     }
     
+    // Send frame to ML service for violence detection (ALL cameras including preview)
+    if (violenceDetectionEnabled && 
+        mlProcessingStatus !== 'disconnected' && 
+        shouldSendFrame() && 
+        canvas.width > 0 && canvas.height > 0) {
+      
+      try {
+        // Capture frame as base64 image
+        const frameData = canvas.toDataURL('image/jpeg', 0.8);
+        
+        // Log frame sending for each camera
+        console.log(`[Camera ${cameraId}] Sending frame to ML service`, {
+          camera: `Camera ${cameraId}`,
+          location: cameraLocation || 'Unknown Location',
+          isPreview: isPreview,
+          frameSize: `${canvas.width}x${canvas.height}`,
+          timestamp: new Date().toISOString()
+        });
+        
+        // Send to ML service
+        webSocketService.send({
+          type: 'frame',
+          frame: frameData,
+          cameraId: cameraId,
+          cameraName: 'Camera ' + cameraId,
+          cameraLocation: cameraLocation || 'Unknown Location',
+          timestamp: new Date().toISOString()
+        });
+        
+        // Update stats
+        setDetectionStats(prev => ({
+          ...prev,
+          framesProcessed: prev.framesProcessed + 1
+        }));
+        
+      } catch (error) {
+        console.warn(`[Camera ${cameraId}] Error sending frame to ML service:`, error);
+      }
+    }
+    
     // Continue the animation loop
     if (isCameraOnRef.current) {
       const id = requestAnimationFrame(processFrame);
@@ -778,6 +856,132 @@ const WebcamProcessor = ({
       clearInterval(motionDetectionInterval.current);
     };
   }, [isCameraOn, motionDetectionEnabled, detectMotion]);
+
+  // Initialize ML WebSocket connection
+  useEffect(() => {
+    // Enable violence detection for ALL cameras (live view AND preview)
+    if (violenceDetectionEnabled && cameraId && isCameraOn) {
+      console.log(`[Camera ${cameraId}] Connecting to ML service for violence detection...`);
+      webSocketService.connect();
+      
+      // Set up ML service listeners
+      const messageListener = webSocketService.addListener('message', handleMLMessage);
+      const openListener = webSocketService.addListener('open', () => {
+        console.log(`[Camera ${cameraId}] ML WebSocket connected`);
+        setMlProcessingStatus('connected');
+        
+        // Log ML service readiness
+        console.log(`🔗 [Camera ${cameraId}] ML SERVICE READY FOR VIOLENCE DETECTION`, {
+          camera: `Camera ${cameraId}`,
+          location: cameraLocation || 'Unknown Location',
+          mode: isPreview ? 'Preview Mode' : 'Live View Mode',
+          status: 'ML WebSocket Connected',
+          ready: 'System ready to process video frames',
+          timestamp: new Date().toISOString()
+        });
+        
+        // Send camera info to ML service
+        webSocketService.send({
+          type: 'camera_info',
+          cameraId: cameraId,
+          cameraName: 'Camera ' + cameraId,
+          cameraLocation: cameraLocation || 'Unknown Location',
+          timestamp: new Date().toISOString()
+        });
+      });
+      
+      const closeListener = webSocketService.addListener('close', () => {
+        console.log(`[Camera ${cameraId}] ML WebSocket disconnected`);
+        setMlProcessingStatus('disconnected');
+      });
+
+      const errorListener = webSocketService.addListener('error', (error) => {
+        console.error(`[Camera ${cameraId}] ML WebSocket error:`, error);
+        setMlProcessingStatus('disconnected');
+      });
+
+      return () => {
+        messageListener();
+        openListener();
+        closeListener();
+        errorListener();
+      };
+    }
+  }, [violenceDetectionEnabled, cameraId, isCameraOn, cameraLocation]);
+
+  // Handle ML service messages
+  const handleMLMessage = (message) => {
+    switch (message.type) {
+      case 'processing_status':
+        if (message.status === 'buffering') {
+          console.log(`[Camera ${cameraId}] ML Service: Buffering frames`);
+          setMlProcessingStatus('buffering');
+        } else if (message.status === 'processing') {
+          console.log(`[Camera ${cameraId}] ML Service: Processing frame`);
+          setMlProcessingStatus('processing');
+        }
+        break;
+        
+      case 'anomaly_detected':
+        console.log(`🚨 [Camera ${cameraId}] VIOLENCE DETECTED!`, {
+          camera: `Camera ${cameraId}`,
+          location: cameraLocation || 'Unknown Location',
+          type: message.data.type || 'violence',
+          confidence: (message.data.confidence * 100).toFixed(1) + '%',
+          severity: message.data.severityLevel || 'medium',
+          timestamp: message.data.timestamp || new Date().toISOString(),
+          isPreview: isPreview,
+          data: message.data
+        });
+        setMlProcessingStatus('connected');
+        
+        // Update detection stats
+        setDetectionStats(prev => ({
+          ...prev,
+          violenceDetected: prev.violenceDetected + 1,
+          lastDetection: message.data
+        }));
+        
+        // Show violence alert (for both live view AND preview)
+        setAnomalyAlert({
+          type: message.data.type || 'violence',
+          confidence: message.data.confidence || 0,
+          severity: message.data.severityLevel || 'medium',
+          eventType: message.data.eventType || 'violence',
+          timestamp: message.data.timestamp || new Date().toISOString(),
+          boundingBox: message.data.boundingBox
+        });
+        setAlertVisible(true);
+        
+        // Auto-hide alert after 10 seconds for high severity, 5 for others
+        const hideDelay = message.data.severityLevel === 'high' ? 10000 : 5000;
+        setTimeout(() => {
+          setAlertVisible(false);
+        }, hideDelay);
+        
+        // Notify parent component
+        if (onMotionDetected) {
+          onMotionDetected({
+            cameraId,
+            type: 'violence',
+            confidence: message.data.confidence,
+            severity: message.data.severityLevel,
+            timestamp: message.data.timestamp,
+            data: message.data
+          });
+        }
+        break;
+        
+      case 'processing_error':
+        console.error(`[Camera ${cameraId}] ML processing error:`, message.error);
+        setMlProcessingStatus('connected'); // Stay connected but note the error
+        break;
+        
+      default:
+        console.log(`[Camera ${cameraId}] Unknown ML message:`, message);
+        break;
+    }
+  };
 
   // Handle mouse events for region selection
   const handleMouseDown = (e) => {
@@ -1633,6 +1837,12 @@ const WebcamProcessor = ({
           Frame: {frameCount} | Motion: {motionDetected ? 'YES' : 'NO'}
         </Typography>
         <Typography variant="caption" component="div">
+          ML Status: {mlProcessingStatus} | Frames Sent: {detectionStats.framesProcessed}
+        </Typography>
+        <Typography variant="caption" component="div">
+          Violence Detected: {detectionStats.violenceDetected}
+        </Typography>
+        <Typography variant="caption" component="div">
           WebSocket: {wsConnected ? 'Connected' : 'Disconnected'}
         </Typography>
         <Typography variant="caption" component="div">
@@ -1650,15 +1860,20 @@ const WebcamProcessor = ({
     return "Retry connection";
   };
 
-  // Update the testViolenceDetection function to properly handle the response
+  // Test violence detection function
   const testViolenceDetection = async () => {
-    console.log('Test violence detection triggered');
+    console.log(`[Camera ${cameraId}] Test violence detection triggered`, {
+      camera: `Camera ${cameraId}`,
+      location: cameraLocation || 'Unknown Location',
+      isPreview: isPreview,
+      timestamp: new Date().toISOString()
+    });
     
     try {
       // Use deterministic parameter for reliable testing
       const response = await axios.get('/api/test-video?deterministic=true');
       
-      console.log('Test response:', response.data);
+      console.log(`[Camera ${cameraId}] Test response:`, response.data);
       
       // Check if anomaly was detected in the test video
       if (response.data.anomaly_detected || 
@@ -1670,6 +1885,16 @@ const WebcamProcessor = ({
           current.confidence > best.confidence ? current : best, 
           { confidence: 0 }
         );
+        
+        console.log(`✅ [Camera ${cameraId}] Test violence detection SUCCESS`, {
+          camera: `Camera ${cameraId}`,
+          location: cameraLocation || 'Unknown Location',
+          isPreview: isPreview,
+          type: bestResult.type || 'violence',
+          confidence: (bestResult.confidence * 100).toFixed(1) + '%',
+          severity: bestResult.severity_level || 'high',
+          timestamp: new Date().toISOString()
+        });
         
         // Set the alert states
         dispatch({ type: 'SET_MOTION_DETECTED', payload: true });
@@ -1693,8 +1918,6 @@ const WebcamProcessor = ({
           });
         }
         
-        console.log('Anomaly alert triggered:', bestResult);
-        
         // Auto-hide alert after 5 seconds
         setTimeout(() => {
           setAlertVisible(false);
@@ -1702,7 +1925,11 @@ const WebcamProcessor = ({
         }, 5000);
         
       } else {
-        console.log('No anomaly detected in test video');
+        console.log(`ℹ️ [Camera ${cameraId}] Test completed - No anomaly detected`, {
+          camera: `Camera ${cameraId}`,
+          isPreview: isPreview,
+          timestamp: new Date().toISOString()
+        });
         
         // Show a brief "test completed" message
         setAnomalyAlert({
@@ -1720,7 +1947,12 @@ const WebcamProcessor = ({
       }
       
     } catch (error) {
-      console.error('Violence detection test failed:', error);
+      console.error(`❌ [Camera ${cameraId}] Violence detection test FAILED:`, {
+        camera: `Camera ${cameraId}`,
+        isPreview: isPreview,
+        error: error.message,
+        timestamp: new Date().toISOString()
+      });
       
       // Show error alert
       setAnomalyAlert({
@@ -1880,6 +2112,42 @@ const WebcamProcessor = ({
       }
     }
   };
+
+  // Log camera initialization with violence detection status
+  useEffect(() => {
+    console.log(`[Camera ${cameraId}] Initialized`, {
+      camera: `Camera ${cameraId}`,
+      type: type,
+      isPreview: isPreview,
+      violenceDetectionEnabled: violenceDetectionEnabled,
+      location: cameraLocation || 'Unknown Location',
+      timestamp: new Date().toISOString()
+    });
+
+    // Summary log for violence detection system status
+    if (violenceDetectionEnabled) {
+      console.log(`🛡️ [Camera ${cameraId}] VIOLENCE DETECTION SYSTEM ACTIVE`, {
+        message: '🚨 Violence detection is NOW ENABLED for this camera',
+        details: {
+          camera: `Camera ${cameraId}`,
+          mode: isPreview ? 'Preview Mode' : 'Live View Mode',
+          type: type,
+          location: cameraLocation || 'Unknown Location',
+          features: [
+            '✅ Real-time frame analysis',
+            '✅ ML service integration',
+            '✅ Automatic anomaly alerts',
+            '✅ Console logging for incidents',
+            '✅ Database storage of detections'
+          ],
+          frameRate: '10 FPS max processing',
+          alertDuration: 'High severity: 10s, Medium/Low: 5s',
+          testButton: 'Available for manual testing'
+        },
+        timestamp: new Date().toISOString()
+      });
+    }
+  }, [cameraId, type, isPreview, violenceDetectionEnabled, cameraLocation]);
 
   return (
     <Box 
@@ -2116,6 +2384,39 @@ const WebcamProcessor = ({
         }}>
           <AlertIcon sx={{ mr: 1 }} />
           <Typography variant="caption">MOTION DETECTED</Typography>
+        </Box>
+      )}
+      
+      {/* ML Status Indicator - Show for ALL cameras including preview */}
+      {violenceDetectionEnabled && (
+        <Box sx={{
+          position: 'absolute',
+          top: 8,
+          right: 8,
+          backgroundColor: mlProcessingStatus === 'connected' ? 'rgba(0,255,0,0.7)' :
+                          mlProcessingStatus === 'buffering' ? 'rgba(255,255,0,0.7)' :
+                          mlProcessingStatus === 'processing' ? 'rgba(0,150,255,0.7)' :
+                          'rgba(255,0,0,0.7)',
+          color: 'white',
+          padding: '4px 8px',
+          borderRadius: 1,
+          fontSize: '0.75rem',
+          zIndex: 15,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 1
+        }}>
+          <Box sx={{
+            width: 8,
+            height: 8,
+            borderRadius: '50%',
+            backgroundColor: 'currentColor',
+            animation: mlProcessingStatus === 'processing' ? 'pulse 1s infinite' : 'none'
+          }} />
+          {mlProcessingStatus === 'connected' ? 'ML Ready' :
+           mlProcessingStatus === 'buffering' ? 'Buffering' :
+           mlProcessingStatus === 'processing' ? 'Processing' :
+           'ML Offline'}
         </Box>
       )}
       
@@ -2540,6 +2841,35 @@ const WebcamProcessor = ({
                   Video is automatically scaled to fill the canvas while maintaining aspect ratio
                 </Typography>
               </Box>
+              
+              <Box>
+                <Typography gutterBottom>Violence Detection</Typography>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                  <Typography variant="body2">Enable ML Processing</Typography>
+                  <Switch
+                    checked={violenceDetectionEnabled}
+                    onChange={(e) => setViolenceDetectionEnabled(e.target.checked)}
+                  />
+                </Box>
+                <Typography variant="caption" color="text.secondary">
+                  Sends video frames to ML service for real-time violence detection
+                </Typography>
+                
+                {violenceDetectionEnabled && (
+                  <Box sx={{ mt: 2, p: 2, bgcolor: 'background.paper', borderRadius: 1 }}>
+                    <Typography variant="body2" gutterBottom>Detection Stats:</Typography>
+                    <Typography variant="caption" component="div">
+                      Status: {mlProcessingStatus}
+                    </Typography>
+                    <Typography variant="caption" component="div">
+                      Frames Processed: {detectionStats.framesProcessed}
+                    </Typography>
+                    <Typography variant="caption" component="div">
+                      Violence Detected: {detectionStats.violenceDetected}
+                    </Typography>
+                  </Box>
+                )}
+              </Box>
             </Box>
           </DialogContent>
           <DialogActions>
@@ -2579,8 +2909,8 @@ const WebcamProcessor = ({
         )
       )}
 
-      {/* Anomaly Alert Overlay - hidden in preview mode */}
-      {alertVisible && anomalyAlert && !isPreview && (
+      {/* Violence Alert Overlay - Show for ALL cameras including preview */}
+      {alertVisible && anomalyAlert && (
         <Box 
           sx={{
             position: 'absolute',
@@ -2619,25 +2949,29 @@ const WebcamProcessor = ({
               Event Type: {anomalyAlert.eventType || 'unknown'}
             </Typography>
             <Typography variant="caption" sx={{ display: 'block', opacity: 0.8 }}>
-              {new Date(anomalyAlert.timestamp).toLocaleTimeString()}
+              {new Date(anomalyAlert.timestamp).toLocaleTimeString()} | Camera: {cameraId} | {isPreview ? 'Preview' : 'Live'}
             </Typography>
           </Box>
         </Box>
       )}
 
-      {/* Test Violence Detection button - hidden in preview mode */}
-      {!isPreview && (
+      {/* Test Violence Detection button - Show for ALL cameras including preview */}
+      {violenceDetectionEnabled && (
         <Box sx={{
           position: 'absolute',
           bottom: '20px',
           right: '20px',
-          zIndex: 100
+          zIndex: 100,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 1
         }}>
-          <Button
+          {/* <Button
             variant="contained"
             color="error"
             onClick={testViolenceDetection}
             startIcon={<AlertIcon />}
+            size={isPreview ? 'small' : 'medium'}
             sx={{
               backgroundColor: 'rgba(255,0,0,0.7)',
               color: 'white',
@@ -2645,6 +2979,21 @@ const WebcamProcessor = ({
             }}
           >
             Test Violence Detection
+          </Button> */}
+          
+          <Button
+            variant="contained"
+            color="primary"
+            onClick={() => setShowVideoTestPlayer(true)}
+            startIcon={<PlayIcon />}
+            size={isPreview ? 'small' : 'medium'}
+            sx={{
+              backgroundColor: 'rgba(0,100,255,0.7)',
+              color: 'white',
+              '&:hover': { backgroundColor: 'rgba(0,100,255,0.9)' }
+            }}
+          >
+            🎬 Video Test
           </Button>
         </Box>
       )}
@@ -2701,6 +3050,13 @@ const WebcamProcessor = ({
           </Typography>
         </Box>
       )}
+      
+      {/* Video Test Player */}
+      <VideoTestPlayer
+        open={showVideoTestPlayer}
+        onClose={() => setShowVideoTestPlayer(false)}
+        testVideo="nonviolence.mp4" 
+      />
     </Box>
   );
 };

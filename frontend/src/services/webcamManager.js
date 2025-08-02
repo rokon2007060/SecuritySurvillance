@@ -76,17 +76,35 @@ class WebcamManager {
     if (this.activeStream && this.activeCamera !== cameraId) {
       console.log(`WebcamManager: Stopping camera ${this.activeCamera} to start camera ${cameraId}`);
       this.stopWebcam();
+      // Add small delay to ensure cleanup is complete
+      await new Promise(resolve => setTimeout(resolve, 150));
     }
 
-    // Prevent multiple simultaneous requests
+    // Prevent multiple simultaneous requests with better queue management
     if (this.isRequesting) {
-      await new Promise(resolve => setTimeout(resolve, 300));
+      console.log(`WebcamManager: Another request in progress, waiting for camera ${cameraId}`);
+      
+      // Wait for current request to complete
+      let attempts = 0;
+      while (this.isRequesting && attempts < 20) { // Max 6 seconds wait
+        await new Promise(resolve => setTimeout(resolve, 300));
+        attempts++;
+      }
+      
+      // If still requesting after wait, reject to prevent deadlock
       if (this.isRequesting) {
         throw new Error('Webcam request already in progress, please try again');
+      }
+      
+      // Check if we now have the stream we wanted
+      if (this.activeCamera === cameraId && this.activeStream) {
+        console.log(`WebcamManager: Found existing stream for camera ${cameraId} after wait`);
+        return this.activeStream;
       }
     }
 
     this.isRequesting = true;
+    console.log(`WebcamManager: Starting webcam request for camera ${cameraId}`);
 
     try {
       const constraints = await this._getBestConstraints(deviceId);
@@ -101,9 +119,26 @@ class WebcamManager {
         throw new Error('Webcam request was cancelled');
       }
       
+      // Double-check if another request overtook us
+      if (this.activeStream && this.activeCamera !== cameraId) {
+        console.log(`WebcamManager: Another camera became active during request, stopping new stream`);
+        stream.getTracks().forEach(track => track.stop());
+        throw new Error('Another camera became active during request');
+      }
+      
       this.activeStream = stream;
       this.activeCamera = cameraId;
       this.fallbackAttempts.delete(cameraId);
+
+      // Add stream event listeners for automatic cleanup
+      stream.getVideoTracks().forEach(track => {
+        track.addEventListener('ended', () => {
+          console.log(`WebcamManager: Video track ended for camera ${cameraId}`);
+          if (this.activeCamera === cameraId) {
+            this.stopWebcam();
+          }
+        });
+      });
 
       // Notify all listeners for this camera
       this.notifyListeners(cameraId, stream, true);
@@ -114,15 +149,31 @@ class WebcamManager {
     } catch (error) {
       console.error(`WebcamManager: Failed to get webcam for camera ${cameraId}:`, error);
       
-      if (!deviceId && !this.fallbackAttempts.get(cameraId)) {
+      // Enhanced error handling with specific error types
+      if (error.name === 'NotAllowedError') {
+        throw new Error('Camera permission denied. Please allow camera access and try again.');
+      } else if (error.name === 'NotFoundError') {
+        throw new Error('No camera device found. Please connect a camera and try again.');
+      } else if (error.name === 'NotReadableError') {
+        throw new Error('Camera is already in use by another application. Please close other camera apps and try again.');
+      } else if (error.name === 'AbortError') {
+        throw new Error('Camera access was interrupted');
+      } else if (error.name === 'OverconstrainedError') {
+        console.log(`WebcamManager: Camera constraints too strict, trying fallback for camera ${cameraId}`);
+        // Don't throw immediately, try fallback
+      }
+      
+      // Try fallback constraints if this is first attempt and not a permission issue
+      if (!deviceId && !this.fallbackAttempts.get(cameraId) && error.name !== 'NotAllowedError') {
         console.log(`WebcamManager: Trying fallback constraints for camera ${cameraId}`);
         this.fallbackAttempts.set(cameraId, true);
         
         try {
           const fallbackConstraints = {
             video: {
-              width: { ideal: 640 },
-              height: { ideal: 480 }
+              width: { ideal: 640, max: 1280 },
+              height: { ideal: 480, max: 720 },
+              frameRate: { ideal: 15, max: 30 }
             }
           };
           
@@ -133,8 +184,26 @@ class WebcamManager {
             throw new Error('Webcam request was cancelled');
           }
           
+          // Check if another request overtook us during fallback
+          if (this.activeStream && this.activeCamera !== cameraId) {
+            console.log(`WebcamManager: Another camera became active during fallback, stopping stream`);
+            fallbackStream.getTracks().forEach(track => track.stop());
+            throw new Error('Another camera became active during fallback');
+          }
+          
           this.activeStream = fallbackStream;
           this.activeCamera = cameraId;
+          
+          // Add event listeners for fallback stream too
+          fallbackStream.getVideoTracks().forEach(track => {
+            track.addEventListener('ended', () => {
+              console.log(`WebcamManager: Fallback video track ended for camera ${cameraId}`);
+              if (this.activeCamera === cameraId) {
+                this.stopWebcam();
+              }
+            });
+          });
+          
           this.notifyListeners(cameraId, fallbackStream, true);
           
           console.log(`WebcamManager: Fallback webcam access granted for camera ${cameraId}`);
@@ -142,6 +211,10 @@ class WebcamManager {
           
         } catch (fallbackError) {
           console.error(`WebcamManager: Fallback also failed for camera ${cameraId}:`, fallbackError);
+          // Use the fallback error if it's more specific
+          if (fallbackError.name === 'NotAllowedError') {
+            throw fallbackError;
+          }
         }
       }
       
@@ -149,8 +222,8 @@ class WebcamManager {
       this.activeStream = null;
       this.activeCamera = null;
       
-      // Only re-throw if it's not an abort error
-      if (error.name === 'AbortError' || error.message.includes('aborted')) {
+      // Only re-throw if it's not an abort error in development
+      if (error.name === 'AbortError' || error.message.includes('aborted') || error.message.includes('interrupted')) {
         console.warn(`WebcamManager: Webcam request aborted for camera ${cameraId} (this is normal in React Strict Mode)`);
         throw new Error('Webcam access was interrupted');
       }
@@ -158,6 +231,7 @@ class WebcamManager {
       throw error;
     } finally {
       this.isRequesting = false;
+      console.log(`WebcamManager: Request completed for camera ${cameraId}`);
     }
   }
 

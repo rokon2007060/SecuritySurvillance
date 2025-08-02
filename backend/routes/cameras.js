@@ -449,6 +449,30 @@ router.get('/active-streams', (req, res) => {
   res.json({ activeStreams });
 });
 
+// Test camera configuration endpoint
+router.get('/:id/test-config', async (req, res) => {
+  try {
+    const result = await videoStreamController.testCameraConfiguration(req.params.id);
+    res.json(result);
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      error: error.message,
+      cameraId: req.params.id
+    });
+  }
+});
+
+// Test WebSocket setup
+router.get('/websocket-test', (req, res) => {
+  const status = videoStreamController.validateWebSocketSetup();
+  res.json({
+    success: true,
+    websocketStatus: status,
+    instructions: 'To test WebSocket connection, try connecting to: ws://localhost:5000/api/cameras/{cameraId}/stream'
+  });
+});
+
 // @route   GET api/cameras/test-assignments/:userId
 // @desc    Test route to check camera assignments for a specific user (Admin only)
 // @access  Private (Admin only)

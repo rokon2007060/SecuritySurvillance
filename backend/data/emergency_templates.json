@@ -1,0 +1,30 @@
+{
+  "security_breach": {
+    "subject": "🚨 Security Breach Alert",
+    "message": "Unauthorized access detected at {location}. All security personnel respond immediately to assess and contain the situation.",
+    "priority": "emergency",
+    "category": "security",
+    "requiresAcknowledgment": true
+  },
+  "fire_alarm": {
+    "subject": "🔥 Fire Emergency",
+    "message": "Fire alarm activated in {location}. Initiate evacuation procedures immediately. All personnel report to designated assembly points.",
+    "priority": "emergency",
+    "category": "emergency",
+    "requiresAcknowledgment": true
+  },
+  "medical_emergency": {
+    "subject": "🚑 Medical Emergency",
+    "message": "Medical emergency reported at {location}. Medical team and security support requested immediately.",
+    "priority": "emergency",
+    "category": "emergency",
+    "requiresAcknowledgment": true
+  },
+  "lockdown": {
+    "subject": "🔒 Facility Lockdown",
+    "message": "Security lockdown initiated. All personnel remain in current locations until all-clear is given. Do not attempt to move between areas.",
+    "priority": "emergency",
+    "category": "security",
+    "requiresAcknowledgment": true
+  }
+}

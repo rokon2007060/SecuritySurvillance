@@ -318,6 +318,63 @@ userSchema.methods.getAssignedCameras = async function() {
   return cameras;
 };
 
+// Method to check if user has access to a specific camera
+userSchema.methods.hasCameraAccess = async function(cameraId, accessLevel = 'view') {
+  // Admin has access to all cameras
+  if (this.role === 'admin') {
+    return true;
+  }
+  
+  // Convert cameraId to string for comparison
+  const cameraIdStr = cameraId.toString();
+  
+  // Check direct camera assignments
+  if (this.cameraAssignments && this.cameraAssignments.length > 0) {
+    for (const assignment of this.cameraAssignments) {
+      const assignedCameraId = assignment.camera instanceof mongoose.Types.ObjectId 
+        ? assignment.camera.toString() 
+        : assignment.camera.toString();
+      
+      if (assignedCameraId === cameraIdStr) {
+        // Check access level
+        const userAccessLevel = assignment.accessLevel || 'view';
+        
+        // Define access level hierarchy
+        const accessLevels = {
+          'view': 1,
+          'control': 2,
+          'admin': 3
+        };
+        
+        const requiredLevel = accessLevels[accessLevel] || 1;
+        const userLevel = accessLevels[userAccessLevel] || 1;
+        
+        return userLevel >= requiredLevel;
+      }
+    }
+  }
+  
+  // Check responsible areas
+  if (this.responsibleAreas && this.responsibleAreas.length > 0) {
+    for (const area of this.responsibleAreas) {
+      if (area.cameras && area.cameras.length > 0) {
+        for (const areaCameraId of area.cameras) {
+          const areaCameraIdStr = areaCameraId instanceof mongoose.Types.ObjectId 
+            ? areaCameraId.toString() 
+            : areaCameraId.toString();
+          
+          if (areaCameraIdStr === cameraIdStr) {
+            // For responsible areas, assume view access
+            return accessLevel === 'view';
+          }
+        }
+      }
+    }
+  }
+  
+  return false;
+};
+
 // Method to get user's assigned anomalies
 userSchema.methods.getAssignedAnomalies = async function() {
   const Anomaly = mongoose.model('Anomaly');

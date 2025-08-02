@@ -33,6 +33,7 @@ import PersonIcon from '@mui/icons-material/Person';
 import HistoryIcon from '@mui/icons-material/History';
 import TimelineIcon from '@mui/icons-material/Timeline';
 import AssignmentIcon from '@mui/icons-material/Assignment';
+import MessageIcon from '@mui/icons-material/Message';
 import { useUser } from '../contexts/UserContext';
 
 const drawerWidth = 240;
@@ -66,23 +67,30 @@ function Layout({ children }) {
     if (isAdmin()) {
       return [
         { text: 'Cameras', icon: <VideocamIcon />, path: '/cameras' },
+        { text: 'Messages', icon: <MessageIcon />, path: '/messages' },
         { text: 'Anomalies', icon: <WarningIcon />, path: '/anomalies' },
         { text: 'Settings', icon: <SettingsIcon />, path: '/settings' },
       ];
     } else if (isSecurityOfficer()) {
       return [
         { text: 'Cameras', icon: <VideocamIcon />, path: '/cameras' },
+        { text: 'Messages', icon: <MessageIcon />, path: '/messages' },
         { text: 'Anomalies', icon: <WarningIcon />, path: '/anomalies' },
       ];
     } else if (isOperator()) {
       return [
         { text: 'Cameras', icon: <VideocamIcon />, path: '/cameras' },
+        { text: 'Messages', icon: <MessageIcon />, path: '/messages' },
         { text: 'Anomalies', icon: <WarningIcon />, path: '/anomalies' },
       ];
     } else if (isGatekeeper()) {
-      return [];
+      return [
+        { text: 'Messages', icon: <MessageIcon />, path: '/messages' },
+      ];
     } else if (isViewer()) {
-      return [];
+      return [
+        { text: 'Messages', icon: <MessageIcon />, path: '/messages' },
+      ];
     }
     
     // Default fallback
@@ -94,7 +102,6 @@ function Layout({ children }) {
       return [
         { text: 'Admin Dashboard', icon: <AdminPanelSettingsIcon />, path: '/admin-dashboard' },
         { text: 'User Management', icon: <PersonIcon />, path: '/admin-dashboard/users' },
-        { text: 'Camera Management', icon: <VideocamIcon />, path: '/admin-dashboard/cameras' },
         { text: 'System Settings', icon: <SettingsIcon />, path: '/admin-dashboard/settings' },
         { text: 'Activity Logs', icon: <HistoryIcon />, path: '/admin-dashboard/activity' },
         { text: 'Analytics', icon: <TimelineIcon />, path: '/admin-dashboard/analytics' },

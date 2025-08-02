@@ -188,7 +188,7 @@ class CameraAssignmentSetup {
           name: 'Security Gate Camera',
           location: 'Security Gate',
           description: 'Gate access control monitoring',
-          type: 'ptz_camera',
+          type: 'ipcam',
           accessLevel: 'restricted',
           status: 'active',
           ptz: { enabled: true, capabilities: { pan: true, tilt: true, zoom: true } },
@@ -252,7 +252,11 @@ class CameraAssignmentSetup {
       if (userData.cameraAssignments.length > 0) {
         userData.cameraAssignments.forEach((assignment, index) => {
           const camera = assignment.camera;
-          console.log(`     ${index + 1}. ${camera.name} (${camera.location}) - ${assignment.accessLevel} access`);
+          if (camera && camera.name) {
+            console.log(`     ${index + 1}. ${camera.name} (${camera.location}) - ${assignment.accessLevel} access`);
+          } else {
+            console.log(`     ${index + 1}. [Deleted Camera] - ${assignment.accessLevel} access`);
+          }
         });
       }
 

@@ -44,9 +44,9 @@ exports.getAnomalies = async (req, res) => {
       query.status = status;
     }
 
-    // Filter by severity level
+    // FIXED: Filter by severity (not severityLevel since that's a virtual field)
     if (severityLevel) {
-      query.severityLevel = severityLevel;
+      query.severity = severityLevel;
     }
 
     // For non-admin users, limit to assigned cameras
@@ -70,16 +70,38 @@ exports.getAnomalies = async (req, res) => {
     // Count total results matching the query
     const total = await Anomaly.countDocuments(query);
 
-    // Execute query with pagination and sorting
+    // CRITICAL FIX: Execute query with proper population for frontend compatibility
     const anomalies = await Anomaly.find(query)
       .sort(sort)
       .skip(parseInt(skip))
       .limit(parseInt(limit))
-      .populate('cameraId', 'name location')
-      .populate('acknowledgment.acknowledgedBy', 'username email role')
-      .populate('resolution.resolvedBy', 'username email role');
+      .populate('cameraId', 'name location') // This enables the cameraName virtual field
+      .populate('acknowledgements.userId', 'username email role')
+      .populate('resolution.resolvedBy', 'username email role')
+      .lean(); // Use lean for better performance
 
-    res.json({ anomalies, total });
+    // Transform the data to ensure frontend compatibility
+    const transformedAnomalies = anomalies.map(anomaly => {
+      // Create a new object with all required fields
+      const transformed = {
+        ...anomaly,
+        // Map virtual fields manually since lean() doesn't include virtuals
+        severityLevel: anomaly.severity,
+        createdAt: anomaly.timestamp,
+        frameData: anomaly.snapshot ? anomaly.snapshot.imageUrl : null,
+        cameraName: anomaly.cameraId ? anomaly.cameraId.name : 'Unknown Camera',
+        eventType: anomaly.type,
+        // Flatten location if it exists
+        location: anomaly.location ? 
+          (anomaly.location.description || 'Unknown Location') : 
+          (anomaly.cameraId && anomaly.cameraId.location ? anomaly.cameraId.location : 'Unknown Location')
+      };
+      
+      return transformed;
+    });
+
+    // Return data in the format expected by frontend
+    res.json(transformedAnomalies); // Return array directly for compatibility with most frontend code
   } catch (err) {
     console.error('Error fetching anomalies:', err);
     res.status(500).json({ msg: 'Server error' });

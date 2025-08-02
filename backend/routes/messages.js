@@ -1,316 +1,387 @@
 const express = require('express');
 const router = express.Router();
-const auth = require('../middleware/auth');
-const User = require('../models/User');
-const Message = require('../models/Message');
-const Anomaly = require('../models/Anomaly');
 const mongoose = require('mongoose');
+const auth = require('../middleware/auth');
+const roleAuth = require('../middleware/roleAuth');
+const messageController = require('../controllers/messageController');
 
-// @route   POST api/messages
+// Import the upload middleware from messageController
+const { upload } = messageController;
+
+// @route   GET /api/messages
+// @desc    Get messages for the current user (inbox)
+// @access  Private
+router.get('/', auth, messageController.getMessages);
+
+// @route   GET /api/messages/sent
+// @desc    Get messages sent by the current user
+// @access  Private
+router.get('/sent', auth, messageController.getSentMessages);
+
+// @route   GET /api/messages/conversations
+// @desc    Get conversations list for the current user
+// @access  Private
+router.get('/conversations', auth, messageController.getConversations);
+
+// @route   GET /api/messages/conversation/:userId
+// @desc    Get conversation with a specific user
+// @access  Private
+router.get('/conversation/:userId', auth, messageController.getConversationWithUser);
+
+// @route   GET /api/messages/users
+// @desc    Get available users to message based on role permissions
+// @access  Private
+router.get('/users', auth, messageController.getAvailableUsers);
+
+// @route   POST /api/messages
 // @desc    Send a new message
 // @access  Private
-router.post('/', auth, async (req, res) => {
-  try {
-    const {
-      receivers,
-      targetRoles,
-      subject,
-      content,
-      priority,
-      category,
-      relatedAnomaly,
-      relatedArea,
-      requiresAcknowledgment,
-      isFromCentralCommand
-    } = req.body;
+router.post('/', 
+  auth, 
+  upload.array('attachments', 5), // Allow up to 5 file attachments
+  messageController.sendMessage
+);
 
-    // Validate input
-    if (!subject || !content) {
-      return res.status(400).json({ msg: 'Subject and content are required' });
-    }
+// @route   POST /api/messages/broadcast-alert
+// @desc    Send broadcast alert (admin/security only)
+// @access  Private (Admin, Security Officer)
+router.post('/broadcast-alert', 
+  auth, 
+  roleAuth(['admin', 'security_officer']), 
+  messageController.broadcastAlert
+);
 
-    // Check if user has permission to send from central command
-    if (isFromCentralCommand && req.user.role !== 'admin') {
-      return res.status(403).json({ msg: 'Not authorized to send messages from central command' });
-    }
-
-    // Create a new message
-    const newMessage = new Message({
-      sender: req.user.id,
-      subject,
-      content,
-      priority: priority || 'normal',
-      category: category || 'general',
-      requiresAcknowledgment: !!requiresAcknowledgment,
-      isFromCentralCommand: !!isFromCentralCommand
-    });
-
-    // Add receivers if specified
-    if (receivers && receivers.length > 0) {
-      // Validate that receivers exist
-      const existingUsers = await User.find({ _id: { $in: receivers } }).select('_id');
-      const existingUserIds = existingUsers.map(user => user._id.toString());
-      
-      newMessage.receivers = receivers
-        .filter(id => existingUserIds.includes(id))
-        .map(id => ({ user: id }));
-    }
-
-    // Add target roles if specified
-    if (targetRoles && targetRoles.length > 0) {
-      newMessage.targetRoles = targetRoles;
-    }
-
-    // Add related anomaly if specified
-    if (relatedAnomaly) {
-      const anomaly = await Anomaly.findById(relatedAnomaly);
-      if (anomaly) {
-        newMessage.relatedAnomaly = relatedAnomaly;
-      }
-    }
-
-    // Add related area if specified
-    if (relatedArea) {
-      newMessage.relatedArea = relatedArea;
-    }
-
-    await newMessage.save();
-
-    // Populate sender info for response
-    await newMessage.populate('sender', 'username firstName lastName role');
-
-    res.status(201).json({
-      msg: 'Message sent successfully',
-      message: newMessage
-    });
-  } catch (err) {
-    console.error('Error sending message:', err.message);
-    res.status(500).json({ msg: 'Server error' });
-  }
-});
-
-// @route   GET api/messages
-// @desc    Get all messages for current user
+// @route   PUT /api/messages/:id/read
+// @desc    Mark message as read
 // @access  Private
-router.get('/', auth, async (req, res) => {
-  try {
-    const { limit = 50, skip = 0, category, priority, unreadOnly = false } = req.query;
+router.put('/:id/read', auth, messageController.markAsRead);
 
-    // Build query for messages where user is either:
-    // 1. A direct receiver
-    // 2. Has a role that matches targetRoles
-    const query = {
-      $or: [
-        { 'receivers.user': mongoose.Types.ObjectId(req.user.id) },
-        { targetRoles: req.user.role }
-      ]
-    };
-
-    // Add filters
-    if (category) {
-      query.category = category;
-    }
-
-    if (priority) {
-      query.priority = priority;
-    }
-
-    // Handle unread only filter
-    if (unreadOnly === 'true') {
-      query['receivers'] = {
-        $elemMatch: {
-          user: mongoose.Types.ObjectId(req.user.id),
-          readAt: { $exists: false }
-        }
-      };
-    }
-
-    const messages = await Message.find(query)
-      .sort({ createdAt: -1 })
-      .skip(parseInt(skip))
-      .limit(parseInt(limit))
-      .populate('sender', 'username firstName lastName role')
-      .populate('relatedAnomaly', 'type location timestamp status');
-
-    // Get total count for pagination
-    const total = await Message.countDocuments(query);
-
-    res.json({
-      messages,
-      pagination: {
-        total,
-        limit: parseInt(limit),
-        skip: parseInt(skip)
-      }
-    });
-  } catch (err) {
-    console.error('Error fetching messages:', err.message);
-    res.status(500).json({ msg: 'Server error' });
-  }
-});
-
-// @route   GET api/messages/sent
-// @desc    Get all messages sent by current user
+// @route   PUT /api/messages/:id/acknowledge
+// @desc    Acknowledge a message
 // @access  Private
-router.get('/sent', auth, async (req, res) => {
-  try {
-    const { limit = 50, skip = 0, category, priority } = req.query;
+router.put('/:id/acknowledge', auth, messageController.acknowledgeMessage);
 
-    // Build query for messages sent by user
-    const query = { sender: req.user.id };
-
-    // Add filters
-    if (category) {
-      query.category = category;
-    }
-
-    if (priority) {
-      query.priority = priority;
-    }
-
-    const messages = await Message.find(query)
-      .sort({ createdAt: -1 })
-      .skip(parseInt(skip))
-      .limit(parseInt(limit))
-      .populate('receivers.user', 'username firstName lastName role')
-      .populate('relatedAnomaly', 'type location timestamp status');
-
-    // Get total count for pagination
-    const total = await Message.countDocuments(query);
-
-    res.json({
-      messages,
-      pagination: {
-        total,
-        limit: parseInt(limit),
-        skip: parseInt(skip)
-      }
-    });
-  } catch (err) {
-    console.error('Error fetching sent messages:', err.message);
-    res.status(500).json({ msg: 'Server error' });
-  }
-});
-
-// @route   GET api/messages/:id
-// @desc    Get a message by ID
+// @route   GET /api/messages/:id
+// @desc    Get a specific message by ID
 // @access  Private
 router.get('/:id', auth, async (req, res) => {
   try {
+    const Message = require('../models/Message');
     const message = await Message.findById(req.params.id)
       .populate('sender', 'username firstName lastName role')
-      .populate('receivers.user', 'username firstName lastName role')
-      .populate('relatedAnomaly', 'type location timestamp status')
-      .populate('acknowledgments.user', 'username firstName lastName role');
+      .populate('recipients.user', 'username firstName lastName role')
+      .populate('cameraId', 'name location')
+      .populate('anomalyId', 'type severity timestamp');
 
     if (!message) {
-      return res.status(404).json({ msg: 'Message not found' });
+      return res.status(404).json({
+        success: false,
+        message: 'Message not found'
+      });
     }
 
-    // Check if user has access to this message
-    const isReceiver = message.receivers.some(r => r.user._id.toString() === req.user.id);
-    const isTargetRole = message.targetRoles && message.targetRoles.includes(req.user.role);
-    const isSender = message.sender._id.toString() === req.user.id;
+    // Check if user is sender or recipient
+    const isRecipient = message.recipients.some(r => r.user._id.toString() === req.user.id);
+    const isSender = message.sender && message.sender._id.toString() === req.user.id;
 
-    if (!isReceiver && !isTargetRole && !isSender && req.user.role !== 'admin') {
-      return res.status(403).json({ msg: 'Not authorized to view this message' });
+    if (!isRecipient && !isSender) {
+      return res.status(403).json({
+        success: false,
+        message: 'You do not have access to this message'
+      });
     }
-
-    // Mark as read if user is a receiver and message is unread
-    if (isReceiver) {
-      const receiverIndex = message.receivers.findIndex(
-        r => r.user._id.toString() === req.user.id && !r.readAt
-      );
-      
-      if (receiverIndex !== -1) {
-        message.receivers[receiverIndex].readAt = new Date();
-        await message.save();
-      }
-    }
-
-    res.json(message);
-  } catch (err) {
-    console.error('Error fetching message:', err.message);
-    res.status(500).json({ msg: 'Server error' });
-  }
-});
-
-// @route   POST api/messages/:id/acknowledge
-// @desc    Acknowledge a message
-// @access  Private
-router.post('/:id/acknowledge', auth, async (req, res) => {
-  try {
-    const { notes } = req.body;
-    const message = await Message.findById(req.params.id);
-
-    if (!message) {
-      return res.status(404).json({ msg: 'Message not found' });
-    }
-
-    // Check if user has access to this message
-    const isReceiver = message.receivers.some(r => r.user.toString() === req.user.id);
-    const isTargetRole = message.targetRoles && message.targetRoles.includes(req.user.role);
-
-    if (!isReceiver && !isTargetRole && req.user.role !== 'admin') {
-      return res.status(403).json({ msg: 'Not authorized to acknowledge this message' });
-    }
-
-    // Check if message requires acknowledgment
-    if (!message.requiresAcknowledgment) {
-      return res.status(400).json({ msg: 'This message does not require acknowledgment' });
-    }
-
-    // Check if user has already acknowledged
-    const alreadyAcknowledged = message.acknowledgments.some(
-      a => a.user.toString() === req.user.id
-    );
-
-    if (alreadyAcknowledged) {
-      return res.status(400).json({ msg: 'You have already acknowledged this message' });
-    }
-
-    // Add acknowledgment
-    message.acknowledgments.push({
-      user: req.user.id,
-      acknowledgedAt: new Date(),
-      notes: notes || ''
-    });
-
-    await message.save();
 
     res.json({
-      msg: 'Message acknowledged successfully',
-      message
+      success: true,
+      data: message
     });
-  } catch (err) {
-    console.error('Error acknowledging message:', err.message);
-    res.status(500).json({ msg: 'Server error' });
+  } catch (error) {
+    console.error('Error fetching message:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error fetching message',
+      error: error.message
+    });
   }
 });
 
-// @route   DELETE api/messages/:id
-// @desc    Delete a message
+// @route   DELETE /api/messages/:id
+// @desc    Delete a message (admin can delete any, users can delete their own)
 // @access  Private
 router.delete('/:id', auth, async (req, res) => {
   try {
+    const Message = require('../models/Message');
     const message = await Message.findById(req.params.id);
 
     if (!message) {
-      return res.status(404).json({ msg: 'Message not found' });
+      return res.status(404).json({
+        success: false,
+        message: 'Message not found'
+      });
     }
 
-    // Only sender or admin can delete a message
-    if (message.sender.toString() !== req.user.id && req.user.role !== 'admin') {
-      return res.status(403).json({ msg: 'Not authorized to delete this message' });
+    const userRole = req.userModel?.role;
+    const isAdmin = userRole === 'admin';
+    const isMessageSender = message.sender && message.sender.toString() === req.user.id;
+
+    // Admin can delete any message, regular users can only delete their own
+    if (!isAdmin && !isMessageSender) {
+      return res.status(403).json({
+        success: false,
+        message: isMessageSender ? 
+          'You can only delete your own messages' : 
+          'Only administrators can delete messages'
+      });
     }
 
-    await message.remove();
+    // Log the deletion for audit purposes
+    console.log(`Message ${message._id} deleted by user ${req.user.id} (${userRole})`);
 
-    res.json({ msg: 'Message deleted successfully' });
-  } catch (err) {
-    console.error('Error deleting message:', err.message);
-    res.status(500).json({ msg: 'Server error' });
+    await Message.findByIdAndDelete(req.params.id);
+
+    res.json({
+      success: true,
+      message: 'Message deleted successfully',
+      deletedBy: {
+        userId: req.user.id,
+        role: userRole,
+        isAdmin
+      }
+    });
+  } catch (error) {
+    console.error('Error deleting message:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error deleting message',
+      error: error.message
+    });
   }
 });
+
+// @route   GET /api/messages/statistics/dashboard
+// @desc    Get messaging statistics for dashboard
+// @access  Private
+router.get('/statistics/dashboard', auth, async (req, res) => {
+  try {
+    const Message = require('../models/Message');
+    const User = require('../models/User');
+    const mongoose = require('mongoose');
+    const userId = req.user.id;
+
+    // Get various message counts
+    const [
+      totalReceived,
+      totalSent,
+      unreadCount,
+      urgentCount,
+      todayReceived,
+      todaySent,
+      pendingAcknowledgments
+    ] = await Promise.all([
+      Message.countDocuments({ 'recipients.user': userId }),
+      Message.countDocuments({ sender: userId }),
+      Message.countDocuments({ 
+        'recipients.user': userId, 
+        'recipients.readAt': { $exists: false } 
+      }),
+      Message.countDocuments({ 
+        'recipients.user': userId, 
+        isUrgent: true,
+        'recipients.readAt': { $exists: false }
+      }),
+      Message.countDocuments({ 
+        'recipients.user': userId,
+        sentAt: { 
+          $gte: new Date(new Date().setHours(0, 0, 0, 0)) 
+        }
+      }),
+      Message.countDocuments({ 
+        sender: userId,
+        sentAt: { 
+          $gte: new Date(new Date().setHours(0, 0, 0, 0)) 
+        }
+      }),
+      Message.countDocuments({ 
+        'recipients.user': userId,
+        requiresAcknowledgment: true,
+        'recipients.acknowledgedAt': { $exists: false }
+      })
+    ]);
+
+    // Get message type breakdown
+    const messageTypeBreakdown = await Message.aggregate([
+      { $match: { 'recipients.user': new mongoose.Types.ObjectId(userId) } },
+      { $group: { _id: '$messageType', count: { $sum: 1 } } }
+    ]);
+
+    res.json({
+      success: true,
+      data: {
+        summary: {
+          totalReceived,
+          totalSent,
+          unreadCount,
+          urgentCount,
+          todayReceived,
+          todaySent,
+          pendingAcknowledgments
+        },
+        messageTypeBreakdown: messageTypeBreakdown.reduce((acc, item) => {
+          acc[item._id] = item.count;
+          return acc;
+        }, {})
+      }
+    });
+  } catch (error) {
+    console.error('Error fetching message statistics:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error fetching message statistics',
+      error: error.message
+    });
+  }
+});
+
+// @route   POST /api/messages/system/anomaly
+// @desc    Send system message for anomaly detection
+// @access  Internal (used by anomaly detection system)
+router.post('/system/anomaly', auth, async (req, res) => {
+  try {
+    const {
+      anomalyId,
+      cameraId,
+      content,
+      priority = 'high',
+      location
+    } = req.body;
+
+    const Message = require('../models/Message');
+    const User = require('../models/User');
+
+    // Find users who should receive anomaly alerts
+    const recipients = await User.find({
+      role: { $in: ['admin', 'security_officer'] },
+      status: 'active'
+    });
+
+    if (recipients.length === 0) {
+      return res.status(200).json({
+        success: true,
+        message: 'No recipients found for anomaly alert'
+      });
+    }
+
+    const systemMessage = Message.createSystemMessage({
+      subject: 'ANOMALY DETECTED',
+      content,
+      messageType: 'alert',
+      priority,
+      systemEventType: 'anomaly_detected',
+      anomalyId,
+      cameraId,
+      location,
+      requiresAcknowledgment: true,
+      isUrgent: priority === 'critical',
+      recipients: recipients.map(user => ({
+        user: user._id,
+        userRole: user.role
+      }))
+    });
+
+    await systemMessage.save();
+
+    // Emit real-time alert
+    const io = req.app.get('io');
+    if (io) {
+      recipients.forEach(recipient => {
+        io.to(`user_${recipient._id}`).emit('anomaly_alert', {
+          message: systemMessage,
+          type: 'anomaly_detected'
+        });
+      });
+    }
+
+    res.status(201).json({
+      success: true,
+      data: systemMessage,
+      message: `Anomaly alert sent to ${recipients.length} users`
+    });
+  } catch (error) {
+    console.error('Error sending anomaly alert:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error sending anomaly alert',
+      error: error.message
+    });
+  }
+});
+
+// @route   POST /api/messages/system/camera-status
+// @desc    Send system message for camera status changes
+// @access  Internal
+router.post('/system/camera-status', auth, async (req, res) => {
+  try {
+    const {
+      cameraId,
+      status, // 'online' or 'offline'
+      cameraName,
+      location
+    } = req.body;
+
+    const Message = require('../models/Message');
+    const User = require('../models/User');
+
+    // Find admins and security officers
+    const recipients = await User.find({
+      role: { $in: ['admin', 'security_officer'] },
+      status: 'active'
+    });
+
+    const systemMessage = Message.createSystemMessage({
+      subject: `CAMERA ${status.toUpperCase()}`,
+      content: `Camera "${cameraName}" at ${location} is now ${status}`,
+      messageType: 'alert',
+      priority: status === 'offline' ? 'high' : 'normal',
+      systemEventType: status === 'offline' ? 'camera_offline' : 'camera_online',
+      cameraId,
+      location,
+      requiresAcknowledgment: status === 'offline',
+      recipients: recipients.map(user => ({
+        user: user._id,
+        userRole: user.role
+      }))
+    });
+
+    await systemMessage.save();
+
+    // Emit real-time notification
+    const io = req.app.get('io');
+    if (io) {
+      recipients.forEach(recipient => {
+        io.to(`user_${recipient._id}`).emit('camera_status_alert', {
+          message: systemMessage,
+          type: `camera_${status}`
+        });
+      });
+    }
+
+    res.status(201).json({
+      success: true,
+      data: systemMessage
+    });
+  } catch (error) {
+    console.error('Error sending camera status alert:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error sending camera status alert',
+      error: error.message
+    });
+  }
+});
+
+// @route   GET /api/messages/attachment/:fileId
+// @desc    Serve attachment file from GridFS
+// @access  Private
+router.get('/attachment/:fileId', auth, messageController.getAttachment);
 
 module.exports = router; 

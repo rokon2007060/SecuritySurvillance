@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import axios from 'axios';
+import messagingService from '../services/messagingService';
 
 const UserContext = createContext();
 
@@ -7,6 +8,26 @@ export const UserProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+
+  // Initialize messaging service when user changes
+  useEffect(() => {
+    const token = localStorage.getItem('token');
+    
+    if (user && token) {
+      // Connect messaging service when user is authenticated
+      console.log('🔗 Initializing messaging service for user:', user.username);
+      messagingService.connect(token);
+    } else {
+      // Disconnect messaging service when user logs out
+      console.log('🔌 Disconnecting messaging service');
+      messagingService.disconnect();
+    }
+
+    // Cleanup on unmount
+    return () => {
+      messagingService.disconnect();
+    };
+  }, [user]);
 
   useEffect(() => {
     const fetchUser = async () => {
@@ -77,6 +98,10 @@ export const UserProvider = ({ children }) => {
       localStorage.setItem('token', token);
       setUser(user);
       setError(null);
+      
+      // Initialize messaging service after successful login
+      console.log('✅ Login successful, initializing messaging...');
+      
       return { success: true };
     } catch (err) {
       console.error('Login error:', err);
@@ -91,8 +116,14 @@ export const UserProvider = ({ children }) => {
   };
 
   const logout = () => {
+    console.log('🚪 User logging out, disconnecting services...');
+    
+    // Disconnect messaging service before clearing user data
+    messagingService.disconnect();
+    
     localStorage.removeItem('token');
     setUser(null);
+    setError(null);
   };
 
   const register = async (userData) => {
@@ -157,6 +188,46 @@ export const UserProvider = ({ children }) => {
     return user && user.role === 'viewer';
   };
 
+  // Messaging helper functions
+  const getMessagingPermissions = () => {
+    if (!user) return null;
+    
+    const permissions = {
+      admin: {
+        canSendTo: ['admin', 'security_officer', 'gatekeeper', 'operator', 'viewer'],
+        canBroadcast: true,
+        canSendEmergency: true,
+        canSendCommands: true
+      },
+      security_officer: {
+        canSendTo: ['admin', 'security_officer', 'operator'],
+        canBroadcast: true,
+        canSendEmergency: true,
+        canSendCommands: true
+      },
+      gatekeeper: {
+        canSendTo: ['admin', 'security_officer', 'gatekeeper'],
+        canBroadcast: false,
+        canSendEmergency: true,
+        canSendCommands: false
+      },
+      operator: {
+        canSendTo: ['admin', 'security_officer', 'operator'],
+        canBroadcast: false,
+        canSendEmergency: false,
+        canSendCommands: false
+      },
+      viewer: {
+        canSendTo: [],
+        canBroadcast: false,
+        canSendEmergency: false,
+        canSendCommands: false
+      }
+    };
+    
+    return permissions[user.role] || permissions.viewer;
+  };
+
   const value = {
     user,
     loading,
@@ -169,7 +240,10 @@ export const UserProvider = ({ children }) => {
     isSecurityOfficer,
     isGatekeeper,
     isOperator,
-    isViewer
+    isViewer,
+    getMessagingPermissions,
+    // Expose messaging service for direct access if needed
+    messagingService
   };
 
   return <UserContext.Provider value={value}>{children}</UserContext.Provider>;
@@ -183,4 +257,5 @@ export const useUser = () => {
   return context;
 };
 
+export { UserContext };
 export default UserContext; 

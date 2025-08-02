@@ -5,6 +5,7 @@ const mongoose = require('mongoose');
 const cors = require('cors');
 const expressWs = require('express-ws');
 const http = require('http');
+const socketIo = require('socket.io');
 const dotenv = require('dotenv');
 const mlService = require('./services/ml_service');
 const Anomaly = require('./models/Anomaly');
@@ -14,6 +15,11 @@ const Camera = require('./models/Camera');
 const AnomalyLog = require('./models/AnomalyLog');
 const path = require('path');
 const fs = require('fs');
+const jwt = require('jsonwebtoken');
+const recordingsRoutes = require('./routes/recordings');
+const recordingSchedulerService = require('./services/recordingSchedulerService');
+const realTimeRecordingRoutes = require('./routes/realTimeRecording');
+const realTimeRecordingService = require('./services/realTimeRecordingService');
 
 // Load environment variables
 dotenv.config();
@@ -22,6 +28,197 @@ dotenv.config();
 const app = express();
 const server = http.createServer(app);
 expressWs(app, server);
+
+// Initialize Socket.IO for real-time messaging
+const io = socketIo(server, {
+  cors: {
+    origin: ['http://localhost:3000', 'http://127.0.0.1:3000'],
+    credentials: true,
+    methods: ['GET', 'POST']
+  }
+});
+
+// Store active socket connections
+const activeConnections = new Map();
+
+// Socket.IO authentication middleware
+io.use(async (socket, next) => {
+  try {
+    const token = socket.handshake.auth.token || socket.handshake.headers.authorization?.replace('Bearer ', '');
+    
+    if (!token) {
+      return next(new Error('Authentication token required'));
+    }
+
+    // Verify JWT token
+    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'your-secret-key');
+    
+    // Get user from database
+    const user = await User.findById(decoded.user.id).select('-password');
+    if (!user || user.status !== 'active') {
+      return next(new Error('Invalid or inactive user'));
+    }
+
+    socket.userId = user._id.toString();
+    socket.userRole = user.role;
+    socket.username = user.username;
+    
+    next();
+  } catch (error) {
+    console.error('Socket authentication error:', error);
+    next(new Error('Authentication failed'));
+  }
+});
+
+// Socket.IO connection handling
+io.on('connection', (socket) => {
+  console.log(`User ${socket.username} (${socket.userRole}) connected via Socket.IO`);
+  
+  // Store connection in active connections map
+  activeConnections.set(socket.userId, socket);
+  
+  // Join user to their personal room for direct messaging
+  socket.join(`user_${socket.userId}`);
+  
+  // Join role-based rooms for broadcast messages
+  socket.join(`role_${socket.userRole}`);
+  
+  // Handle typing indicators for messaging
+  socket.on('typing_start', (data) => {
+    socket.to(`user_${data.recipientId}`).emit('user_typing', {
+      userId: socket.userId,
+      username: socket.username,
+      conversationId: data.conversationId
+    });
+  });
+  
+  socket.on('typing_stop', (data) => {
+    socket.to(`user_${data.recipientId}`).emit('user_stopped_typing', {
+      userId: socket.userId,
+      conversationId: data.conversationId
+    });
+  });
+  
+  // Handle real-time message status updates
+  socket.on('message_delivered', (data) => {
+    socket.to(`user_${data.senderId}`).emit('message_status_update', {
+      messageId: data.messageId,
+      status: 'delivered',
+      userId: socket.userId,
+      timestamp: new Date()
+    });
+  });
+  
+  // Handle user status updates
+  socket.on('user_status', (status) => {
+    socket.broadcast.emit('user_status_change', {
+      userId: socket.userId,
+      username: socket.username,
+      status: status, // 'online', 'away', 'busy'
+      timestamp: new Date()
+    });
+  });
+  
+  // Handle emergency alerts
+  socket.on('emergency_alert', async (data) => {
+    try {
+      // Only certain roles can send emergency alerts
+      if (!['admin', 'security_officer', 'gatekeeper'].includes(socket.userRole)) {
+        socket.emit('error', { message: 'Unauthorized to send emergency alerts' });
+        return;
+      }
+      
+      // Broadcast emergency alert to all users
+      io.emit('emergency_broadcast', {
+        senderId: socket.userId,
+        senderName: socket.username,
+        senderRole: socket.userRole,
+        message: data.message,
+        location: data.location,
+        priority: 'critical',
+        timestamp: new Date()
+      });
+      
+      console.log(`Emergency alert broadcasted by ${socket.username}: ${data.message}`);
+    } catch (error) {
+      console.error('Error broadcasting emergency alert:', error);
+      socket.emit('error', { message: 'Failed to send emergency alert' });
+    }
+  });
+  
+  // Handle anomaly acknowledgments
+  socket.on('acknowledge_anomaly', async (data) => {
+    try {
+      const anomaly = await Anomaly.findById(data.anomalyId);
+      if (anomaly) {
+        // Notify relevant users about the acknowledgment
+        io.to('role_admin').to('role_security_officer').emit('anomaly_acknowledged', {
+          anomalyId: data.anomalyId,
+          acknowledgedBy: {
+            id: socket.userId,
+            username: socket.username,
+            role: socket.userRole
+          },
+          note: data.note,
+          timestamp: new Date()
+        });
+      }
+    } catch (error) {
+      console.error('Error handling anomaly acknowledgment:', error);
+    }
+  });
+  
+  // Handle camera control requests
+  socket.on('camera_control_request', (data) => {
+    // Broadcast camera control notifications to other users monitoring the same camera
+    socket.broadcast.emit('camera_control_notification', {
+      cameraId: data.cameraId,
+      controlledBy: {
+        id: socket.userId,
+        username: socket.username,
+        role: socket.userRole
+      },
+      action: data.action, // 'ptz_start', 'ptz_stop', 'record_start', etc.
+      timestamp: new Date()
+    });
+  });
+  
+  // Handle disconnection
+  socket.on('disconnect', (reason) => {
+    console.log(`User ${socket.username} disconnected: ${reason}`);
+    
+    // Remove from active connections
+    activeConnections.delete(socket.userId);
+    
+    // Notify other users about disconnection
+    socket.broadcast.emit('user_status_change', {
+      userId: socket.userId,
+      username: socket.username,
+      status: 'offline',
+      timestamp: new Date()
+    });
+  });
+  
+  // Error handling
+  socket.on('error', (error) => {
+    console.error(`Socket error for user ${socket.username}:`, error);
+  });
+});
+
+// Make io available to routes
+app.set('io', io);
+
+// Helper function to emit to specific users
+app.set('emitToUser', (userId, event, data) => {
+  io.to(`user_${userId}`).emit(event, data);
+});
+
+// Helper function to broadcast to roles
+app.set('broadcastToRoles', (roles, event, data) => {
+  roles.forEach(role => {
+    io.to(`role_${role}`).emit(event, data);
+  });
+});
 
 // Setup request logging
 const logDirectory = path.join(__dirname, 'logs');
@@ -46,6 +243,10 @@ app.use(cors({
 }));
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
+
+// Serve uploaded files (message attachments, etc.)
+// Files now stored in MongoDB GridFS - served via /api/messages/attachment/:fileId
+// app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // MongoDB Connection
 mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/anomaly-detection')
@@ -299,8 +500,7 @@ app.ws('/ws/video-feed', (ws, req) => {
               try {
                 if (result.bounding_box) {
                   const camera = await Camera.findById(anomaly.cameraId);
-                  if (camera && camera.type === 'ptz_camera' && 
-                      camera.settings.ptz && camera.settings.ptz.enabled && 
+                  if (camera && camera.ptz && camera.ptz.enabled && 
                       camera.settings.ptz.autoTrack) {
                     
                     // Get frame dimensions from settings if available
@@ -411,6 +611,7 @@ const gatekeeperRoutes = require('./routes/gatekeeper');
 const notificationRoutes = require('./routes/notifications');
 const messageRoutes = require('./routes/messages');
 const ptzRoutes = require('./routes/ptz');
+const alertRoutes = require('./routes/alerts');
 
 // Import new enhanced routes
 const userManagementRoutes = require('./routes/user-management');
@@ -446,6 +647,9 @@ app.use('/api/gatekeeper', gatekeeperRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/messages', messageRoutes);
 app.use('/api/ptz', ptzRoutes);
+app.use('/api/alerts', alertRoutes);
+app.use('/api/recordings', recordingsRoutes);
+app.use('/api/real-time-recordings', realTimeRecordingRoutes);
 
 // Use new enhanced routes
 app.use('/api/user-management', userManagementRoutes);
@@ -485,4 +689,48 @@ app.use((err, req, res, next) => {
 // Start Server
 server.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
+}); 
+
+// Initialize recording scheduler when the server starts
+mongoose.connection.once('open', async () => {
+  console.log('✅ MongoDB connected successfully');
+  
+  // Initialize other services
+  // ...
+  
+  // Initialize recording scheduler
+  try {
+    const scheduleResult = await recordingSchedulerService.initializeRecordingSchedules();
+    console.log(`📹 Recording scheduler initialized: ${scheduleResult.camerasScheduled} cameras scheduled`);
+  } catch (error) {
+    console.error('❌ Error initializing recording scheduler:', error);
+  }
+
+  // Initialize real-time recording service
+  try {
+    await realTimeRecordingService.initializeRealTimeRecordings();
+    console.log('🎥 Real-time recording service initialized');
+  } catch (error) {
+    console.error('❌ Error initializing real-time recording service:', error);
+  }
+});
+
+// Graceful shutdown
+process.on('SIGINT', async () => {
+  console.log('🛑 Server shutting down...');
+  
+  // Clean up recording scheduler
+  recordingSchedulerService.shutdown();
+  
+  // Clean up real-time recording service
+  realTimeRecordingService.shutdown();
+  
+  // Other cleanup
+  // ...
+  
+  // Close database connection
+  await mongoose.connection.close();
+  console.log('✅ MongoDB connection closed');
+  
+  process.exit(0);
 }); 

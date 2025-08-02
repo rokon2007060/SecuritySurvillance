@@ -17,6 +17,7 @@ import Login from './pages/Login';
 import Register from './pages/Register';
 import VerifyEmail from './pages/VerifyEmail';
 import CameraManagement from './components/admin/CameraManagement';
+import MessagingDashboard from './components/messaging/MessagingDashboard';
 import { UserProvider, useUser } from './contexts/UserContext';
 import axios from 'axios';
 import { CircularProgress, Box } from '@mui/material';
@@ -214,6 +215,17 @@ function AppRoutes() {
             </Layout>
           }
           requiredRoles={['viewer']}
+        />
+      } />
+
+      <Route path="/messages" element={
+        <ProtectedRoute 
+          element={
+            <Layout>
+              <MessagingDashboard />
+            </Layout>
+          }
+          requiredRoles={['admin', 'security_officer', 'operator', 'gatekeeper', 'viewer']}
         />
       } />
       

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Video Streaming Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        video {
+            width: 100%;
+            max-width: 640px;
+            border: 1px solid #ccc;
+        }
+        .info {
+            background: #f0f0f0;
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Video Streaming Test</h1>
+    
+    <div class="info">
+        <h3>Test Video</h3>
+        <p>This tests the video streaming endpoint directly.</p>
+    </div>
+    
+    <video controls>
+        <source src="http://localhost:5000/api/recordings/test/stream/688da6a45f50b52e878f85dd" type="video/mp4">
+        Your browser does not support the video tag.
+    </video>
+    
+    <div class="info">
+        <h3>Video Information</h3>
+        <p>Recording ID: 688da6a45f50b52e878f85dd</p>
+        <p>Expected: 10-second test video (640x480, MP4)</p>
+        <p>File Size: ~63KB</p>
+    </div>
+    
+    <script>
+        const video = document.querySelector('video');
+        
+        video.addEventListener('loadstart', () => {
+            console.log('Video loading started');
+        });
+        
+        video.addEventListener('loadedmetadata', () => {
+            console.log('Video metadata loaded');
+            console.log('Duration:', video.duration);
+            console.log('Video width:', video.videoWidth);
+            console.log('Video height:', video.videoHeight);
+        });
+        
+        video.addEventListener('canplay', () => {
+            console.log('Video can start playing');
+        });
+        
+        video.addEventListener('error', (e) => {
+            console.error('Video error:', e);
+            console.error('Error details:', video.error);
+        });
+        
+        video.addEventListener('load', () => {
+            console.log('Video loaded successfully');
+        });
+    </script>
+</body>
+</html> 
