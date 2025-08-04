@@ -8,6 +8,8 @@ const auth = require('../middleware/auth');
 const roleAuth = require('../middleware/roleAuth');
 const { cameraAccess } = require('../middleware/roleAuth');
 const Camera = require('../models/Camera');
+const fs = require('fs');
+const path = require('path');
 
 // @route   GET api/cameras
 // @desc    Get all cameras (admin or all assigned cameras for user)
@@ -432,6 +434,197 @@ router.get('/:id/stream', [auth, cameraAccess('view')], async (req, res) => {
     });
   } catch (err) {
     console.error('Error getting stream URL:', err.message);
+    res.status(500).json({
+      success: false,
+      msg: 'Server error',
+      error: err.message
+    });
+  }
+});
+
+// @route   GET api/cameras/:id/webcam
+// @desc    Get webcam stream for a camera
+// @access  Private
+router.get('/:id/webcam', auth, async (req, res) => {
+  try {
+    const camera = await Camera.findById(req.params.id);
+    
+    if (!camera) {
+      return res.status(404).json({ 
+        success: false,
+        msg: 'Camera not found' 
+      });
+    }
+
+    // Check if user has access to this camera
+    // For now, allow all authenticated users to access webcam streams
+    // In production, you would implement proper camera access control
+    console.log(`Webcam access requested for camera ${req.params.id} by user ${req.user?.id || 'unknown'}`);
+
+    // For webcam type cameras, return a demo video stream
+    if (camera.type === 'webcam') {
+      // Set headers for video stream
+      res.setHeader('Content-Type', 'video/mp4');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Connection', 'keep-alive');
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      
+      // Create a continuous test video stream using FFmpeg
+      const ffmpeg = require('fluent-ffmpeg');
+      const command = ffmpeg()
+        .input('testsrc=size=1280x720:rate=30') // Continuous test pattern
+        .inputOptions(['-f', 'lavfi'])
+        .videoCodec('libx264')
+        .outputOptions([
+          '-preset', 'ultrafast',
+          '-tune', 'zerolatency',
+          '-f', 'mp4',
+          '-movflags', 'frag_keyframe+empty_moov',
+          '-g', '30', // Keyframe every second
+          '-crf', '23' // Constant rate factor for quality
+        ])
+        .output('pipe:1')
+        .on('error', (err) => {
+          console.error('FFmpeg error in webcam stream:', err);
+          res.status(500).end();
+        })
+        .on('end', () => {
+          console.log('Webcam stream ended');
+        })
+        .on('progress', (progress) => {
+          // Log progress for debugging
+          if (progress.frames % 300 === 0) { // Log every 300 frames
+            console.log(`Webcam stream progress: ${progress.frames} frames`);
+          }
+        });
+
+      // Pipe FFmpeg output to response
+      command.pipe(res);
+      
+    } else {
+      // For IP cameras, redirect to the IP address
+      if (camera.ipAddress) {
+        res.redirect(camera.ipAddress);
+      } else {
+        res.status(404).json({
+          success: false,
+          msg: 'No IP address configured for this camera'
+        });
+      }
+    }
+  } catch (err) {
+    console.error('Error getting webcam stream:', err.message);
+    res.status(500).json({
+      success: false,
+      msg: 'Server error',
+      error: err.message
+    });
+  }
+});
+
+// @route   GET api/cameras/:id/webcam/public
+// @desc    Get webcam stream for internal use (no auth required)
+// @access  Public (for internal recording service)
+router.get('/:id/webcam/public', async (req, res) => {
+  try {
+    const camera = await Camera.findById(req.params.id);
+    
+    if (!camera) {
+      return res.status(404).json({ 
+        success: false,
+        msg: 'Camera not found' 
+      });
+    }
+
+    console.log(`Public webcam access for camera ${req.params.id}`);
+
+    // For webcam type cameras, return an actual video stream
+    if (camera.type === 'webcam') {
+      // Set headers for video stream
+      res.setHeader('Content-Type', 'video/mp4');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Connection', 'keep-alive');
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      
+      // Create a test video file if it doesn't exist
+      const testVideoPath = path.join(__dirname, '../uploads/test_video.mp4');
+      
+      if (!fs.existsSync(testVideoPath)) {
+        console.log('Creating test video file...');
+        const ffmpeg = require('fluent-ffmpeg');
+        
+        await new Promise((resolve, reject) => {
+          ffmpeg()
+            .input('testsrc=size=1280x720:rate=30') // 1 minute test video
+            .inputOptions(['-f', 'lavfi'])
+            .videoCodec('libx264')
+            .outputOptions([
+              '-preset', 'ultrafast',
+              '-crf', '23'
+            ])
+            .output(testVideoPath)
+            .on('end', () => {
+              console.log('Test video file created successfully');
+              resolve();
+            })
+            .on('error', (err) => {
+              console.error('Error creating test video:', err);
+              reject(err);
+            })
+            .run();
+        });
+      }
+      
+      // Serve the test video file in a loop to simulate continuous stream
+      if (fs.existsSync(testVideoPath)) {
+        const stat = fs.statSync(testVideoPath);
+        res.setHeader('Content-Length', stat.size);
+        res.setHeader('Accept-Ranges', 'bytes');
+        
+        // For recording purposes, we need to serve the video in a loop
+        // This simulates a continuous camera stream
+        const stream = fs.createReadStream(testVideoPath);
+        
+        // When the stream ends, restart it to create a continuous loop
+        stream.on('end', () => {
+          console.log('Test video stream ended, restarting...');
+          // Create a new stream to continue the loop
+          const newStream = fs.createReadStream(testVideoPath);
+          newStream.pipe(res, { end: false });
+          
+          newStream.on('end', () => {
+            // Continue the loop
+            const loopStream = fs.createReadStream(testVideoPath);
+            loopStream.pipe(res, { end: false });
+          });
+        });
+        
+        stream.pipe(res, { end: false });
+        
+        stream.on('error', (err) => {
+          console.error('Error streaming test video:', err);
+          res.status(500).end();
+        });
+      } else {
+        res.status(500).json({
+          success: false,
+          msg: 'Test video file not found'
+        });
+      }
+      
+    } else {
+      // For IP cameras, redirect to the IP address
+      if (camera.ipAddress) {
+        res.redirect(camera.ipAddress);
+      } else {
+        res.status(404).json({
+          success: false,
+          msg: 'No IP address configured for this camera'
+        });
+      }
+    }
+  } catch (err) {
+    console.error('Error getting public webcam stream:', err.message);
     res.status(500).json({
       success: false,
       msg: 'Server error',

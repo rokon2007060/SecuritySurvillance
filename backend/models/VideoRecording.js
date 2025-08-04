@@ -7,21 +7,6 @@ const videoRecordingSchema = new mongoose.Schema({
     required: true,
     index: true
   },
-  recordingId: {
-    type: String,
-    unique: true,
-    sparse: true, // Allow null values
-    index: true
-  },
-  filename: {
-    type: String,
-    required: true
-  },
-  fileId: {
-    type: mongoose.Schema.Types.ObjectId,
-    required: true,
-    index: true
-  },
   startTime: {
     type: Date,
     required: true,
@@ -29,49 +14,61 @@ const videoRecordingSchema = new mongoose.Schema({
   },
   endTime: {
     type: Date,
-    required: true,
-    index: true
+    required: false // Make it optional during creation
   },
   duration: {
     type: Number, // Duration in seconds
-    required: true
+    required: false // Make it optional during creation
   },
-  fileSize: {
-    type: Number, // Size in bytes
-    required: true
+  size: {
+    type: Number, // File size in bytes
+    required: false // Make it optional during creation
+  },
+  format: {
+    type: String,
+    enum: ['mp4', 'webm', 'avi', 'mov'],
+    default: 'mp4'
   },
   resolution: {
-    width: {
-      type: Number,
-      default: 1280
-    },
-    height: {
-      type: Number,
-      default: 720
-    }
+    width: Number,
+    height: Number
   },
   fps: {
     type: Number,
     default: 30
   },
   bitrate: {
-    type: Number, // kbps
+    type: Number, // Video bitrate in kbps
     default: 1000
   },
-  format: {
-    type: String,
-    default: 'mp4'
+  fileId: {
+    type: mongoose.Schema.Types.ObjectId, // GridFS file ID
+    required: false // Make it optional
+  },
+  filePath: {
+    type: String, // Local file path for backup
+    required: true
   },
   status: {
     type: String,
-    enum: ['recording', 'completed', 'error', 'deleted'],
-    default: 'recording',
-    index: true
+    enum: ['processing', 'recording', 'available', 'error', 'deleted'], // Added 'recording'
+    default: 'processing'
   },
-  isActive: {
-    type: Boolean,
-    default: true,
-    index: true
+  segmentNumber: {
+    type: Number,
+    default: 0
+  },
+  metadata: {
+    motionDetected: {
+      type: Boolean,
+      default: false
+    },
+    anomalyDetected: {
+      type: Boolean,
+      default: false
+    },
+    tags: [String],
+    notes: String
   },
   createdAt: {
     type: Date,
@@ -92,8 +89,9 @@ videoRecordingSchema.pre('save', function(next) {
 
 // Create indexes for faster queries
 videoRecordingSchema.index({ cameraId: 1, startTime: -1 });
-videoRecordingSchema.index({ cameraId: 1, status: 1 });
-videoRecordingSchema.index({ startTime: 1, endTime: 1 });
+videoRecordingSchema.index({ status: 1 });
+videoRecordingSchema.index({ 'metadata.motionDetected': 1 });
+videoRecordingSchema.index({ 'metadata.anomalyDetected': 1 });
 
 // Method to get recording duration in human readable format
 videoRecordingSchema.methods.getDurationString = function() {
@@ -108,59 +106,38 @@ videoRecordingSchema.methods.getDurationString = function() {
 };
 
 // Method to get file size in human readable format
-videoRecordingSchema.methods.getFileSizeString = function() {
+videoRecordingSchema.methods.getSizeString = function() {
   const sizes = ['Bytes', 'KB', 'MB', 'GB'];
-  if (this.fileSize === 0) return '0 Bytes';
-  const i = Math.floor(Math.log(this.fileSize) / Math.log(1024));
-  return Math.round(this.fileSize / Math.pow(1024, i) * 100) / 100 + ' ' + sizes[i];
+  const i = Math.floor(Math.log(this.size) / Math.log(1024));
+  return Math.round(this.size / Math.pow(1024, i) * 100) / 100 + ' ' + sizes[i];
 };
 
 // Static method to get recordings for a camera within a time range
-videoRecordingSchema.statics.getRecordingsForCamera = async function(cameraId, startTime, endTime) {
-  return await this.find({
+videoRecordingSchema.statics.getRecordingsByTimeRange = function(cameraId, startTime, endTime) {
+  return this.find({
     cameraId,
-    startTime: { $gte: startTime },
-    endTime: { $lte: endTime },
-    status: 'completed',
-    isActive: true
+    startTime: { $gte: startTime, $lte: endTime },
+    status: 'available'
   }).sort({ startTime: 1 });
 };
 
-// Static method to get the latest recording for a camera
-videoRecordingSchema.statics.getLatestRecording = async function(cameraId) {
-  return await this.findOne({
+// Static method to get recent recordings for a camera
+videoRecordingSchema.statics.getRecentRecordings = function(cameraId, limit = 10) {
+  return this.find({
     cameraId,
-    status: 'completed',
-    isActive: true
-  }).sort({ endTime: -1 });
+    status: 'available'
+  })
+  .sort({ startTime: -1 })
+  .limit(limit);
 };
 
-// Static method to get active recording for a camera
-videoRecordingSchema.statics.getActiveRecording = async function(cameraId) {
-  return await this.findOne({
-    cameraId,
-    status: 'recording',
-    isActive: true
+// Static method to clean up old recordings
+videoRecordingSchema.statics.cleanupOldRecordings = function(retentionHours = 2) {
+  const cutoffTime = new Date(Date.now() - (retentionHours * 60 * 60 * 1000));
+  return this.deleteMany({
+    startTime: { $lt: cutoffTime },
+    status: 'available'
   });
-};
-
-// Static method to clean up old recordings (keep only 2 hours)
-videoRecordingSchema.statics.cleanupOldRecordings = async function(cameraId) {
-  const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
-  
-  const oldRecordings = await this.find({
-    cameraId,
-    endTime: { $lt: twoHoursAgo },
-    isActive: true
-  });
-  
-  for (const recording of oldRecordings) {
-    recording.isActive = false;
-    recording.status = 'deleted';
-    await recording.save();
-  }
-  
-  return oldRecordings.length;
 };
 
 module.exports = mongoose.model('VideoRecording', videoRecordingSchema); 

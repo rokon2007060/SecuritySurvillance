@@ -461,12 +461,6 @@ const WebcamProcessor = ({
     }
     
     try {
-      // Get authentication token
-      const token = localStorage.getItem('token');
-      if (!token) {
-        throw new Error('Authentication token not found - please log in again');
-      }
-      
       // Extended health check with better error handling
       const testSocket = new WebSocket('ws://localhost:5000/api/health-check');
       
@@ -491,24 +485,11 @@ const WebcamProcessor = ({
       
       await connectionPromise;
       
-      // Connect to the actual camera stream with authentication
+      // Connect to the actual camera stream with improved error handling
       const wsUrl = `ws://localhost:5000/api/cameras/${cameraId}/stream`;
       console.log(`Connecting to WebSocket: ${wsUrl}`);
       
-      // Create WebSocket with authentication headers
       ws.current = new WebSocket(wsUrl);
-      
-      // Send authentication token after connection opens
-      ws.current.onopen = () => {
-        console.log(`WebSocket connection opened for camera ${cameraId}`);
-        dispatch({ type: 'SET_WS_CONNECTED', payload: true });
-        
-        // Send authentication token
-        ws.current.send(JSON.stringify({
-          type: 'auth',
-          token: token
-        }));
-      };
       
       const streamPromise = new Promise((resolve, reject) => {
         const streamTimeout = setTimeout(() => {
@@ -519,21 +500,16 @@ const WebcamProcessor = ({
           reject(new Error(`${type} camera connection timeout - will fallback to webcam`));
         }, 20000); // Increased timeout for IP cameras
         
+        ws.current.onopen = () => {
+          console.log(`WebSocket connection opened for camera ${cameraId}`);
+          dispatch({ type: 'SET_WS_CONNECTED', payload: true });
+        };
+        
         ws.current.onmessage = (event) => {
           try {
             const message = JSON.parse(event.data);
             
-            if (message.type === 'auth_success') {
-              console.log('Authentication successful for camera stream');
-            } else if (message.type === 'auth_error') {
-              clearTimeout(streamTimeout);
-              console.log('Authentication failed for camera stream:', message.error);
-              if (ws.current) {
-                ws.current.close();
-                ws.current = null;
-              }
-              reject(new Error(`Authentication failed: ${message.error} - will fallback to webcam`));
-            } else if (message.type === 'stream_started') {
+            if (message.type === 'stream_started') {
               clearTimeout(streamTimeout);
               console.log(`${type} camera stream started successfully for camera ${cameraId}`);
               dispatch({ type: 'CAMERA_ON', isWebcam: false });

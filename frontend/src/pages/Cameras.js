@@ -39,13 +39,14 @@ import {
   Circle as CircleIcon,
   Fullscreen as FullscreenIcon,
   Warning as WarningIcon,
-  PlayArrow as PlayIcon
+  PlayArrow as PlayArrowIcon,
+  History as HistoryIcon
 } from '@mui/icons-material';
 import axios from 'axios';
 import WebcamProcessor from '../components/WebcamProcessor';
 import PTZControls from '../components/PTZControls';
 import CameraZoneEditor from '../components/CameraZoneEditor';
-import VideoPlayback from '../components/VideoPlayback';
+import CameraPlayback from '../components/CameraPlayback';
 import { useUser } from '../contexts/UserContext';
 
 // TabPanel component for tab content
@@ -305,7 +306,7 @@ const Cameras = () => {
         username: '',
         password: '',
         port: '',
-        path: '',
+        path: '', 
         protocol: 'http',
         format: 'mjpeg'
       },
@@ -602,15 +603,8 @@ const Cameras = () => {
   const handleBackToList = () => {
     setSelectedCamera(null);
     setViewMode('grid');
-    setTabValue(0);
   };
-
-  const handlePlayback = (camera) => {
-    setSelectedCamera(camera);
-    setViewMode('detail');
-    setTabValue(camera.type === 'ptz' ? 3 : 2); // Set to Playback tab
-  };
-
+  
   const handleTabChange = (event, newValue) => {
     setTabValue(newValue);
   };
@@ -858,13 +852,6 @@ const Cameras = () => {
                     >
                       View
                     </Button>
-                    <Button
-                      startIcon={<PlayIcon />}
-                      onClick={() => handlePlayback(camera)}
-                      size="small"
-                    >
-                      Playback
-                    </Button>
                     <IconButton
                       size="small"
                       color="primary"
@@ -993,8 +980,8 @@ const Cameras = () => {
             <Tabs value={tabValue} onChange={handleTabChange} centered>
               <Tab label="Live View" />
               {selectedCamera.type === 'ptz' && <Tab label="PTZ Controls" />}
-              <Tab label="Zone Editor" />
               <Tab label="Playback" />
+              <Tab label="Zone Editor" />
             </Tabs>
           </Paper>
           
@@ -1026,20 +1013,17 @@ const Cameras = () => {
           )}
           
           <TabPanel value={tabValue} index={selectedCamera.type === 'ptz' ? 2 : 1}>
-            <CameraZoneEditor 
+            <CameraPlayback 
               cameraId={selectedCamera._id}
-              onZonesUpdated={handleZonesUpdated}
+              cameraName={selectedCamera.name}
+              onClose={() => {}}
             />
           </TabPanel>
           
           <TabPanel value={tabValue} index={selectedCamera.type === 'ptz' ? 3 : 2}>
-            <VideoPlayback 
+            <CameraZoneEditor 
               cameraId={selectedCamera._id}
-              onError={(message) => setSnackbar({
-                open: true,
-                message,
-                severity: 'error'
-              })}
+              onZonesUpdated={handleZonesUpdated}
             />
           </TabPanel>
         </>

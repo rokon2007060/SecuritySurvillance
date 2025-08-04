@@ -17,9 +17,8 @@ const path = require('path');
 const fs = require('fs');
 const jwt = require('jsonwebtoken');
 const recordingsRoutes = require('./routes/recordings');
-const recordingSchedulerService = require('./services/recordingSchedulerService');
 const realTimeRecordingRoutes = require('./routes/realTimeRecording');
-const realTimeRecordingService = require('./services/realTimeRecordingService');
+const automatedRecordingService = require('./services/automatedRecordingService');
 
 // Load environment variables
 dotenv.config();
@@ -698,20 +697,12 @@ mongoose.connection.once('open', async () => {
   // Initialize other services
   // ...
   
-  // Initialize recording scheduler
+  // Initialize automated recording service
   try {
-    const scheduleResult = await recordingSchedulerService.initializeRecordingSchedules();
-    console.log(`📹 Recording scheduler initialized: ${scheduleResult.camerasScheduled} cameras scheduled`);
+    await automatedRecordingService.initialize();
+    console.log('🎥 Automated recording service initialized');
   } catch (error) {
-    console.error('❌ Error initializing recording scheduler:', error);
-  }
-
-  // Initialize real-time recording service
-  try {
-    await realTimeRecordingService.initializeRealTimeRecordings();
-    console.log('🎥 Real-time recording service initialized');
-  } catch (error) {
-    console.error('❌ Error initializing real-time recording service:', error);
+    console.error('❌ Error initializing automated recording service:', error);
   }
 });
 
@@ -719,11 +710,8 @@ mongoose.connection.once('open', async () => {
 process.on('SIGINT', async () => {
   console.log('🛑 Server shutting down...');
   
-  // Clean up recording scheduler
-  recordingSchedulerService.shutdown();
-  
   // Clean up real-time recording service
-  realTimeRecordingService.shutdown();
+  automatedRecordingService.shutdown();
   
   // Other cleanup
   // ...

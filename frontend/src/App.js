@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { ThemeProvider, createTheme } from '@mui/material/styles';
+import { ThemeProvider } from '@mui/material/styles';
 import CssBaseline from '@mui/material/CssBaseline';
 import Layout from './components/Layout';
 import Dashboard from './pages/Dashboard';
@@ -19,20 +19,11 @@ import VerifyEmail from './pages/VerifyEmail';
 import CameraManagement from './components/admin/CameraManagement';
 import MessagingDashboard from './components/messaging/MessagingDashboard';
 import { UserProvider, useUser } from './contexts/UserContext';
+import professionalTheme from './theme/professionalTheme';
 import axios from 'axios';
 import { CircularProgress, Box } from '@mui/material';
 
-const theme = createTheme({
-  palette: {
-    mode: 'dark',
-    primary: {
-      main: '#1976d2',
-    },
-    secondary: {
-      main: '#dc004e',
-    },
-  },
-});
+const theme = professionalTheme;
 
 // Protected route component that checks user role
 const ProtectedRoute = ({ element, requiredRoles = null }) => {
