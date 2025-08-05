@@ -5,6 +5,7 @@ const fs = require('fs');
 const Camera = require('../models/Camera');
 const VideoRecording = require('../models/VideoRecording');
 const config = require('../config/config');
+const webcamManagerService = require('./webcamManagerService');
 
 /**
  * Professional Automated Recording Service
@@ -18,6 +19,7 @@ const config = require('../config/config');
  * - Background monitoring and health checks
  * - Seamless continuous recording with proper concatenation
  * - Professional playback API with offline period detection
+ * - Enhanced webcam fallback using webcamManager methodology
  */
 
 // NEW: FFmpeg dependency validation
@@ -953,11 +955,17 @@ class AutomatedRecordingService {
 
       console.log(`⏹️ Stopping recording for camera: ${session.cameraName}`);
 
-      // Stop the FFmpeg command
-      const command = this.recordingThreads.get(cameraId.toString());
-      if (command) {
-        command.kill('SIGTERM');
-        this.recordingThreads.delete(cameraId.toString());
+      // Handle webcamManagerService recordings
+      if (session.webcamManager) {
+        console.log(`📹 Stopping webcam recording using webcamManagerService for camera ${session.cameraName}`);
+        await webcamManagerService.stopWebcamRecording(cameraId);
+      } else {
+        // Stop the FFmpeg command for standard recordings
+        const command = this.recordingThreads.get(cameraId.toString());
+        if (command) {
+          command.kill('SIGTERM');
+          this.recordingThreads.delete(cameraId.toString());
+        }
       }
 
       // Mark session as stopped
@@ -1201,6 +1209,14 @@ class AutomatedRecordingService {
       }
     }
     
+    // Reset webcamManagerService
+    try {
+      webcamManagerService.reset();
+      console.log('✅ WebcamManagerService reset complete');
+    } catch (error) {
+      console.error('❌ Error resetting WebcamManagerService:', error);
+    }
+    
     this.isInitialized = false;
     console.log('✅ Automated recording service shut down');
   }
@@ -1391,137 +1407,71 @@ class AutomatedRecordingService {
   }
 
   /**
-   * Enhanced webcam fallback with multiple options
+   * Enhanced webcam fallback with multiple options using webcamManager methodology
    */
   async getEnhancedWebcamFallbacks(camera) {
-    const fallbackOptions = [];
-    
-    // Priority 1: Direct device access
-    if (camera.type === 'webcam') {
-      const devices = ['/dev/video0', '/dev/video1', '/dev/video2'];
-      for (const device of devices) {
-        if (fs.existsSync(device)) {
-          fallbackOptions.push({
-            type: 'direct_device',
-            url: device,
-            priority: 1,
-            description: `Direct device access: ${device}`
-          });
-          break; // Use first available device
+    try {
+      console.log(`🔍 Getting enhanced webcam fallbacks for camera ${camera.name}`);
+      
+      // Use webcamManagerService to get available options
+      const webcamOptions = await webcamManagerService.getWebcamOptions(camera._id);
+      
+      console.log(`✅ Found ${webcamOptions.length} webcam fallback options for camera ${camera.name}`);
+      
+      return webcamOptions;
+    } catch (error) {
+      console.error(`❌ Error getting enhanced webcam fallbacks for camera ${camera.name}:`, error);
+      
+      // Return basic fallback options if webcamManagerService fails
+      return [
+        {
+          type: 'test_pattern',
+          url: 'testsrc=size=1280x720:rate=30',
+          priority: 1,
+          description: 'Test pattern fallback'
         }
-      }
+      ];
     }
-    
-    // Priority 2: Public webcam endpoint (no auth)
-    fallbackOptions.push({
-      type: 'public_webcam',
-      url: `http://localhost:5000/api/camera-management/${camera._id}/webcam/public`,
-      priority: 2,
-      description: 'Public webcam endpoint'
-    });
-    
-    // Priority 3: Authenticated webcam endpoint
-    fallbackOptions.push({
-      type: 'auth_webcam',
-      url: `http://localhost:5000/api/camera-management/${camera._id}/webcam`,
-      priority: 3,
-      description: 'Authenticated webcam endpoint'
-    });
-    
-    // Priority 4: WebSocket stream
-    fallbackOptions.push({
-      type: 'websocket_stream',
-      url: `ws://localhost:5000/api/camera-management/${camera._id}/stream`,
-      priority: 4,
-      description: 'WebSocket stream endpoint'
-    });
-    
-    // Priority 5: Test pattern (last resort)
-    fallbackOptions.push({
-      type: 'test_pattern',
-      url: 'testsrc=size=1280x720:rate=30',
-      priority: 5,
-      description: 'Test pattern fallback'
-    });
-    
-    return fallbackOptions;
   }
 
   /**
-   * Enhanced stream testing with better validation
+   * Enhanced stream testing with webcamManager methodology
    */
   async testCameraStreamWithEnhancedFallback(camera) {
-    const fallbackOptions = await this.getEnhancedWebcamFallbacks(camera);
-    
-    console.log(`🔍 Testing ${fallbackOptions.length} fallback options for camera ${camera.name}`);
-    
-    // Test each option in priority order
-    for (const option of fallbackOptions) {
-      try {
-        console.log(`🔍 Testing ${option.type}: ${option.description}`);
+    try {
+      console.log(`🔍 Testing enhanced webcam fallback for camera ${camera.name}`);
+      
+      // Use webcamManagerService to get and test stream
+      const streamInfo = await webcamManagerService.getWebcamStreamUrl(camera._id);
+      
+      if (streamInfo && streamInfo.isActive) {
+        console.log(`✅ Webcam stream established for camera ${camera.name}: ${streamInfo.type}`);
         
-        const isAccessible = await this.testStreamAccessibility(option.url, option.type);
-        
-        if (isAccessible) {
-          console.log(`✅ ${option.type} is accessible for camera ${camera.name}`);
-          
-          // For test patterns, skip content validation
-          if (option.type === 'test_pattern') {
-            return {
-              success: true,
-              url: option.url,
-              type: option.type,
-              hasVideoContent: true,
-              fallback: true,
-              description: option.description
-            };
-          }
-          
-          // For HTTP streams, assume they have content
-          if (option.url.startsWith('http')) {
-            return {
-              success: true,
-              url: option.url,
-              type: option.type,
-              hasVideoContent: true,
-              fallback: option.priority > 1,
-              description: option.description
-            };
-          }
-          
-          // For local devices, validate content
-          if (option.type === 'direct_device') {
-            const hasVideoContent = await this.validateVideoContent(option.url, option.type);
-            if (hasVideoContent) {
-              return {
-                success: true,
-                url: option.url,
-                type: option.type,
-                hasVideoContent: true,
-                fallback: false,
-                description: option.description
-              };
-            }
-          }
-        } else {
-          console.log(`❌ ${option.type} is not accessible for camera ${camera.name}`);
-        }
-      } catch (error) {
-        console.log(`⚠️ Error testing ${option.type} for camera ${camera.name}: ${error.message}`);
+        return {
+          success: true,
+          url: streamInfo.url,
+          type: streamInfo.type,
+          hasVideoContent: true,
+          fallback: streamInfo.fallbackUsed,
+          description: streamInfo.description
+        };
+      } else {
+        throw new Error('No active webcam stream found');
       }
+      
+    } catch (error) {
+      console.error(`❌ Enhanced webcam fallback failed for camera ${camera.name}:`, error);
+      
+      // Return fallback with test pattern as last resort
+      return {
+        success: false,
+        url: 'testsrc=size=1280x720:rate=30',
+        type: 'test_pattern',
+        fallback: true,
+        hasVideoContent: true,
+        description: 'Test pattern fallback (last resort)'
+      };
     }
-    
-    // If all options fail, return the highest priority option as fallback
-    const fallbackOption = fallbackOptions[0];
-    console.log(`⚠️ All stream options failed for camera ${camera.name}, using fallback: ${fallbackOption.description}`);
-    return {
-      success: false,
-      url: fallbackOption.url,
-      type: fallbackOption.type,
-      fallback: true,
-      hasVideoContent: false,
-      description: fallbackOption.description
-    };
   }
 
   /**
@@ -1574,8 +1524,15 @@ class AutomatedRecordingService {
 
       console.log(`🎥 Starting enhanced continuous recording for camera: ${camera.name}`);
 
-      // Test stream with enhanced fallback
-      const streamTest = await this.testCameraStreamWithEnhancedFallback(camera);
+      // Use webcamManagerService for webcam cameras
+      let streamTest;
+      if (camera.type === 'webcam') {
+        console.log(`📹 Using webcamManagerService for webcam camera ${camera.name}`);
+        streamTest = await this.testCameraStreamWithEnhancedFallback(camera);
+      } else {
+        // Use existing logic for non-webcam cameras
+        streamTest = await this.testCameraStreamWithFallback(camera);
+      }
       
       if (!streamTest.success) {
         throw new Error(`No accessible stream found for camera ${camera.name}`);
@@ -1634,7 +1591,69 @@ class AutomatedRecordingService {
         streamDescription: streamTest.description
       });
 
-      // Enhanced FFmpeg configuration
+      // Use webcamManagerService for webcam cameras
+      if (camera.type === 'webcam') {
+        console.log(`📹 Starting webcam recording using webcamManagerService for camera ${camera.name}`);
+        
+        try {
+          const webcamResult = await webcamManagerService.startWebcamRecording(cameraId, continuousFilePath, {
+            streamType: streamTest.type,
+            fallbackUsed: streamTest.fallback || false
+          });
+          
+          if (webcamResult.success) {
+            console.log(`✅ Webcam recording started successfully for camera ${camera.name}`);
+            
+            // Store enhanced recording session
+            const session = {
+              cameraId: cameraId.toString(),
+              cameraName: camera.name,
+              cameraType: camera.type,
+              recordingId: recording._id,
+              filePath: continuousFilePath,
+              command: webcamResult.streamInfo.process,
+              startTime: new Date(),
+              lastHealthCheck: Date.now(),
+              lastFrameCount: 0,
+              lastTimemark: '00:00:00',
+              streamType: streamTest.type,
+              fallbackUsed: streamTest.fallback || false,
+              streamDescription: streamTest.description,
+              isRecording: true,
+              isContinuous: true,
+              threadId: `webcam_enhanced_${cameraId}_${Date.now()}`,
+              rotationCount,
+              previousFilePath,
+              segmentsDir,
+              archiveDir,
+              webcamManager: true
+            };
+
+            this.activeRecordings.set(cameraId.toString(), session);
+            this.recordingThreads.set(cameraId.toString(), webcamResult.streamInfo.process);
+
+            return {
+              success: true,
+              recordingId: recording._id,
+              filePath: continuousFilePath,
+              streamType: streamTest.type,
+              fallbackUsed: streamTest.fallback || false,
+              streamDescription: streamTest.description,
+              threadId: session.threadId,
+              isContinuous: true,
+              rotationCount,
+              webcamManager: true
+            };
+          } else {
+            throw new Error('Webcam recording failed');
+          }
+        } catch (webcamError) {
+          console.error(`❌ Webcam recording failed for camera ${camera.name}:`, webcamError);
+          throw webcamError;
+        }
+      }
+
+      // Enhanced FFmpeg configuration for non-webcam cameras
       const recordingConfig = {
         videoCodec: 'libx264',
         audioCodec: 'aac',

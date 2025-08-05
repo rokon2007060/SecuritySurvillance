@@ -1,0 +1,1 @@
+console.log("Testing webcamManagerService..."); const webcamManagerService = require("../services/webcamManagerService"); console.log("✅ WebcamManagerService loaded successfully"); const status = webcamManagerService.getStatus(); console.log("Status:", status);
