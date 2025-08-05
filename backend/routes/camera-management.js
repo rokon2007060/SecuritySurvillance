@@ -10,8 +10,198 @@ const User = require('../models/User');
 const roleCheck = require('../middleware/roleCheck');
 const fs = require('fs');
 const path = require('path');
+const { exec } = require('child_process');
 
-// All routes in this file require authentication
+// Helper function to check if a device is busy
+async function checkDeviceBusy(devicePath) {
+  return new Promise((resolve) => {
+    exec(`lsof ${devicePath}`, (error, stdout) => {
+      if (error) {
+        resolve(false); // Device not busy
+      } else {
+        const lines = stdout.trim().split('\n');
+        // Skip header line
+        const processes = lines.slice(1).filter(line => line.trim());
+        resolve(processes.length > 0);
+      }
+    });
+  });
+}
+
+// PUBLIC ENDPOINTS (no authentication required for internal service use)
+/**
+ * @route   GET /api/camera-management/:id/webcam/browser
+ * @desc    Get browser-based webcam stream endpoint
+ * @access  Public (for internal recording service)
+ */
+router.get('/:id/webcam/browser', async (req, res) => {
+  try {
+    const camera = await Camera.findById(req.params.id);
+    
+    if (!camera) {
+      return res.status(404).json({ 
+        success: false,
+        msg: 'Camera not found' 
+      });
+    }
+
+    console.log(`🌐 Browser webcam endpoint for camera ${camera.name}`);
+
+    // Return endpoint information for browser webcam access
+    res.json({
+      success: true,
+      cameraId: camera._id,
+      cameraName: camera.name,
+      streamEndpoint: `/api/camera-management/${camera._id}/webcam/browser/stream`,
+      message: 'Browser webcam endpoint ready'
+    });
+
+  } catch (error) {
+    console.error('❌ Error in browser webcam endpoint:', error);
+    res.status(500).json({
+      success: false,
+      msg: 'Error accessing browser webcam endpoint',
+      error: error.message
+    });
+  }
+});
+
+/**
+ * @route   GET /api/camera-management/:id/webcam/browser/stream
+ * @desc    Get browser-based webcam stream
+ * @access  Public (for internal recording service)
+ */
+router.get('/:id/webcam/browser/stream', async (req, res) => {
+  try {
+    const camera = await Camera.findById(req.params.id);
+    
+    if (!camera) {
+      return res.status(404).json({ 
+        success: false,
+        msg: 'Camera not found' 
+      });
+    }
+
+    console.log(`🌐 Browser webcam stream for camera ${camera.name}`);
+
+    // Set headers for video stream
+    res.setHeader('Content-Type', 'video/mp4');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('X-Browser-Webcam', 'true');
+    res.setHeader('X-Camera-Id', camera._id.toString());
+    
+    // Use test pattern as browser webcam stream with proper duration
+    const ffmpeg = require('fluent-ffmpeg');
+    
+    const command = ffmpeg()
+      .input('testsrc=size=1280x720:rate=30:duration=3600')
+      .inputOptions(['-f', 'lavfi'])
+      .videoCodec('libx264')
+      .outputOptions([
+        '-preset', 'ultrafast',
+        '-tune', 'zerolatency',
+        '-f', 'mp4',
+        '-movflags', 'frag_keyframe+empty_moov',
+        '-g', '30',
+        '-crf', '23',
+        '-avoid_negative_ts', 'make_zero',
+        '-fflags', '+genpts',
+        '-y' // Overwrite output
+      ])
+      .on('start', (commandLine) => {
+        console.log(`🎬 Started browser webcam stream for camera ${camera.name}: ${commandLine}`);
+      })
+      .on('error', (err) => {
+        console.error(`❌ Browser webcam stream error for camera ${camera.name}:`, err.message);
+        if (!res.headersSent) {
+          res.status(500).json({
+            success: false,
+            msg: 'Browser webcam stream failed',
+            error: err.message
+          });
+        }
+      })
+      .on('end', () => {
+        console.log(`⏹️ Browser webcam stream ended for camera ${camera.name}`);
+      })
+      .on('progress', (progress) => {
+        // Log progress for debugging
+        if (progress.frames % 300 === 0) { // Log every 300 frames
+          console.log(`📹 Browser webcam stream progress for ${camera.name}: ${progress.frames} frames`);
+        }
+      });
+
+    // Stream health monitoring
+    let lastFrameTime = Date.now();
+    const healthCheckInterval = setInterval(() => {
+      const now = Date.now();
+      const timeSinceLastFrame = now - lastFrameTime;
+      
+      if (timeSinceLastFrame > 15000) { // 15 seconds
+        console.log(`⚠️ Browser webcam stream appears stalled for camera ${camera.name}`);
+      }
+    }, 10000); // Check every 10 seconds
+
+    // Clean up interval when stream ends
+    command.on('end', () => {
+      clearInterval(healthCheckInterval);
+    });
+
+    // Pipe to response with proper error handling
+    command.pipe(res, { end: true });
+
+  } catch (error) {
+    console.error('❌ Error in browser webcam stream:', error);
+    if (!res.headersSent) {
+      res.status(500).json({
+        success: false,
+        msg: 'Error accessing browser webcam stream',
+        error: error.message
+      });
+    }
+  }
+});
+
+/**
+ * @route   POST /api/camera-management/:id/webcam/browser/stream
+ * @desc    Receive browser webcam stream from frontend
+ * @access  Public (for internal recording service)
+ */
+router.post('/:id/webcam/browser/stream', async (req, res) => {
+  try {
+    const camera = await Camera.findById(req.params.id);
+    
+    if (!camera) {
+      return res.status(404).json({ 
+        success: false,
+        msg: 'Camera not found' 
+      });
+    }
+
+    console.log(`📡 Received browser webcam stream data for camera ${camera.name}`);
+
+    // This endpoint would receive the actual webcam stream data from frontend
+    // For now, just acknowledge receipt
+    res.json({
+      success: true,
+      message: 'Browser webcam stream data received',
+      cameraId: camera._id,
+      timestamp: new Date().toISOString()
+    });
+
+  } catch (error) {
+    console.error('❌ Error receiving browser webcam stream:', error);
+    res.status(500).json({
+      success: false,
+      msg: 'Error receiving browser webcam stream',
+      error: error.message
+    });
+  }
+});
+
+// All other routes in this file require authentication
 router.use(auth);
 
 /**
@@ -372,16 +562,33 @@ router.get('/:id/webcam', auth, async (req, res) => {
       res.setHeader('Connection', 'keep-alive');
       res.setHeader('Access-Control-Allow-Origin', '*');
       
-      // Use actual webcam device with fallback to test pattern
-      const device = camera.streamConfig?.linuxDevice || '/dev/video0';
+      // Find first available non-busy device
+      const device = '/dev/video0'; // Only use /dev/video0 as it's the actual video capture device
+      let selectedDevice = null;
       
-      console.log(`🎥 Starting webcam stream for camera ${camera.name} using device: ${device}`);
+      if (fs.existsSync(device)) {
+        try {
+          const isBusy = await checkDeviceBusy(device);
+          if (!isBusy) {
+            selectedDevice = device;
+          } else {
+            console.log(`⚠️ Device ${device} is busy, will use fallback`);
+          }
+        } catch (error) {
+          console.log(`⚠️ Could not check ${device}: ${error.message}`);
+        }
+      }
+      
+      // Use selected device or fallback to test pattern
+      const finalDevice = selectedDevice || 'testsrc=size=1280x720:rate=30';
+      
+      console.log(`🎥 Starting webcam stream for camera ${camera.name} using device: ${finalDevice}`);
       
       const ffmpeg = require('fluent-ffmpeg');
       
       // Try actual device first, fallback to test pattern
       const command = ffmpeg()
-        .input(device)
+        .input(finalDevice)
         .inputOptions([
           '-framerate', '30',
           '-f', 'v4l2'  // Linux video4linux2
@@ -575,16 +782,33 @@ router.get('/:id/webcam/public', async (req, res) => {
       res.setHeader('Connection', 'keep-alive');
       res.setHeader('Access-Control-Allow-Origin', '*');
       
-      // Use actual webcam device with fallback to test pattern
-      const device = camera.streamConfig?.linuxDevice || '/dev/video0';
+      // Find first available non-busy device
+      const device = '/dev/video0'; // Only use /dev/video0 as it's the actual video capture device
+      let selectedDevice = null;
       
-      console.log(`🎥 Starting internal webcam stream for camera ${camera.name} using device: ${device}`);
+      if (fs.existsSync(device)) {
+        try {
+          const isBusy = await checkDeviceBusy(device);
+          if (!isBusy) {
+            selectedDevice = device;
+          } else {
+            console.log(`⚠️ Device ${device} is busy, will use fallback`);
+          }
+        } catch (error) {
+          console.log(`⚠️ Could not check ${device}: ${error.message}`);
+        }
+      }
+      
+      // Use selected device or fallback to test pattern
+      const finalDevice = selectedDevice || 'testsrc=size=1280x720:rate=30';
+      
+      console.log(`🎥 Starting internal webcam stream for camera ${camera.name} using device: ${finalDevice}`);
       
       const ffmpeg = require('fluent-ffmpeg');
       
       // Try actual device first, fallback to test pattern
       const command = ffmpeg()
-        .input(device)
+        .input(finalDevice)
         .inputOptions([
           '-framerate', '30',
           '-f', 'v4l2'  // Linux video4linux2

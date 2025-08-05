@@ -73,7 +73,7 @@ const videoRecordingSchema = new mongoose.Schema({
   // NEW: Stream information for enhanced fallback tracking
   streamType: {
     type: String,
-    enum: ['direct_device', 'public_webcam', 'auth_webcam', 'websocket_stream', 'test_pattern', 'rtsp', 'http'],
+    enum: ['direct_device', 'browser_webcam', 'public_webcam', 'auth_webcam', 'websocket_stream', 'test_pattern', 'rtsp', 'http'],
     required: false
   },
   fallbackUsed: {
@@ -160,14 +160,14 @@ videoRecordingSchema.statics.createOrUpdateContinuous = function(cameraId, fileP
     {
       $setOnInsert: {
         startTime: new Date(),
-        isContinuous: true,
-        filePath,
-        ...options
+        isContinuous: true
+        // Don't set streamType, fallbackUsed, etc. here to avoid conflicts
       },
       $set: {
         filePath,
         status: 'recording',
         updatedAt: new Date(),
+        // Set all options in $set only
         ...options
       }
     },

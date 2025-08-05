@@ -237,10 +237,10 @@ const EnhancedPlaybackPlayer = ({
     if (isContinuous) {
       // Add integrity check headers for continuous recordings
       const headers = {
-        'x-auth-token': localStorage.getItem('token'),
         'X-Integrity-Check': 'true'
       };
       
+      // For continuous recordings, use the public endpoint
       video.src = `/api/recordings/camera/${cameraId}/continuous`;
       
       // Add custom headers for fetch if needed

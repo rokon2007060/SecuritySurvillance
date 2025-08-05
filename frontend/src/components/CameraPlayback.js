@@ -109,9 +109,12 @@ const CameraPlayback = ({ cameraId, cameraName, onClose }) => {
         headers: { 'x-auth-token': localStorage.getItem('token') }
       });
       
-      if (sessionResponse.data.success) {
+      if (sessionResponse.data.success && sessionResponse.data.data) {
         setRecordingSession(sessionResponse.data.data);
-        setIsRecording(sessionResponse.data.data.isRecording);
+        setIsRecording(sessionResponse.data.data.isRecording || false);
+      } else {
+        setRecordingSession(null);
+        setIsRecording(false);
       }
 
       // Get recordings history
@@ -120,7 +123,11 @@ const CameraPlayback = ({ cameraId, cameraName, onClose }) => {
       });
 
       if (recordingsResponse.data.success) {
-        setRecordings(recordingsResponse.data.data);
+        // Ensure recordings is always an array
+        const recordingsData = recordingsResponse.data.data;
+        setRecordings(Array.isArray(recordingsData) ? recordingsData : []);
+      } else {
+        setRecordings([]);
       }
 
       // Get offline periods
@@ -353,7 +360,7 @@ const CameraPlayback = ({ cameraId, cameraName, onClose }) => {
                   Session Started
                   </Typography>
                   <Typography variant="body2">
-                    {formatDate(recordingSession.startTime)}
+                    {recordingSession.startTime ? formatDate(recordingSession.startTime) : 'Not started'}
                   </Typography>
                 </Grid>
                 <Grid item xs={6} sm={3}>
@@ -749,10 +756,10 @@ const CameraPlayback = ({ cameraId, cameraName, onClose }) => {
                       {recordingSession && (
                         <Box>
                           <Typography variant="body2">
-                            <strong>Session Start:</strong> {formatDate(recordingSession.startTime)}
+                            <strong>Session Start:</strong> {recordingSession.startTime ? formatDate(recordingSession.startTime) : 'Not started'}
                           </Typography>
                           <Typography variant="body2">
-                            <strong>Duration:</strong> {formatDuration((Date.now() - new Date(recordingSession.startTime).getTime()) / 1000)}
+                            <strong>Duration:</strong> {recordingSession.startTime ? formatDuration((Date.now() - new Date(recordingSession.startTime).getTime()) / 1000) : '00:00'}
                           </Typography>
                           <Typography variant="body2">
                             <strong>Thread ID:</strong> {recordingSession.threadId || 'N/A'}

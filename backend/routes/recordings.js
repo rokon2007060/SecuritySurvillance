@@ -512,9 +512,9 @@ router.get('/camera/:cameraId/stream/:recordingId', auth, async (req, res) => {
 /**
  * @route   GET /api/recordings/camera/:cameraId/continuous
  * @desc    Stream continuous recording for a camera (no recording ID required)
- * @access  Private
+ * @access  Public (for video streaming)
  */
-router.get('/camera/:cameraId/continuous', auth, async (req, res) => {
+router.get('/camera/:cameraId/continuous', async (req, res) => {
   try {
     const { cameraId } = req.params;
 
