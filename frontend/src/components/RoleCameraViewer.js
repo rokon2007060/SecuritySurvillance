@@ -188,7 +188,7 @@ const RoleCameraViewer = () => {
       // Use different endpoints based on role
       const endpoint = permissions.canViewAll 
         ? `/api/camera-management?${queryParams}`
-        : `/api/cameras/assigned?${queryParams}`;
+        : `/api/camera-management/assigned?${queryParams}`;
       
       const response = await axios.get(endpoint, {
         headers: {
@@ -768,7 +768,7 @@ const RoleCameraViewer = () => {
       <DialogActions>
         <Button onClick={resetFilters}>Reset</Button>
         <Button onClick={() => setShowFilters(false)}>Cancel</Button>
-        <Button onClick={() => setShowFilters(false)} variant="contained">Apply</Button>
+        <Button onClick={() => setShowFilters(false)} variant="contained" sx={{ color: '#FFFFFF' }}>Apply</Button>
       </DialogActions>
     </Dialog>
   );

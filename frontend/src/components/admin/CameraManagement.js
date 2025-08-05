@@ -34,7 +34,26 @@ import {
   Card,
   CardContent,
   CardActions,
-  CardMedia
+  CardMedia,
+  Tabs,
+  Tab,
+  Badge,
+  List,
+  ListItem,
+  ListItemIcon,
+  ListItemText,
+  ListItemSecondaryAction,
+  Divider,
+  Accordion,
+  AccordionSummary,
+  AccordionDetails,
+  Slider,
+  Checkbox,
+  CircularProgress,
+  Fade,
+  Zoom,
+  Grow,
+  Slide
 } from '@mui/material';
 import {
   Add as AddIcon,
@@ -48,14 +67,43 @@ import {
   GridView as GridViewIcon,
   Fullscreen as FullscreenIcon,
   Circle as CircleIcon,
-  Warning as WarningIcon
+  Warning as WarningIcon,
+  PlayArrow as PlayArrowIcon,
+  History as HistoryIcon,
+  ControlCamera as ControlCameraIcon,
+  Crop as CropIcon,
+  Close as CloseIcon,
+  ExpandMore as ExpandMoreIcon,
+  Visibility as VisibilityIcon,
+  VisibilityOff as VisibilityOffIcon,
+  LiveTv as LiveTvIcon,
+  PlayCircleOutline as PlayCircleOutlineIcon,
+  Settings as SettingsIcon2,
+  Security as SecurityIcon,
+  LocationOn as LocationOnIcon,
+  Info as InfoIcon,
+  CheckCircle as CheckCircleIcon,
+  Error as ErrorIcon,
+  Pause as PauseIcon,
+  Stop as StopIcon,
+  ZoomIn as ZoomInIcon,
+  ZoomOut as ZoomOutIcon,
+  RotateLeft as RotateLeftIcon,
+  RotateRight as RotateRightIcon,
+  PanTool as PanToolIcon,
+  AutoMode as AutoModeIcon,
+  Sensors as SensorsIcon,
+  Analytics as AnalyticsIcon
 } from '@mui/icons-material';
 import axios from 'axios';
 import WebcamProcessor from '../WebcamProcessor';
+import PTZControls from '../PTZControls';
+import CameraZoneEditor from '../CameraZoneEditor';
+import CameraPlayback from '../CameraPlayback';
 import './CameraManagement.css';
 
-// Add CSS animation keyframes
-const pulseAnimation = `
+// Enhanced CSS animations
+const enhancedAnimations = `
   @keyframes pulse {
     0% {
       transform: scale(1);
@@ -70,13 +118,106 @@ const pulseAnimation = `
       opacity: 1;
     }
   }
+
+  @keyframes glow {
+    0% {
+      box-shadow: 0 0 5px rgba(59, 130, 246, 0.5);
+    }
+    50% {
+      box-shadow: 0 0 20px rgba(59, 130, 246, 0.8);
+    }
+    100% {
+      box-shadow: 0 0 5px rgba(59, 130, 246, 0.5);
+    }
+  }
+
+  @keyframes slideIn {
+    from {
+      opacity: 0;
+      transform: translateY(20px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes fadeIn {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  .camera-card {
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    animation: slideIn 0.6s ease-out;
+  }
+
+  .camera-card:hover {
+    transform: translateY(-4px) scale(1.02);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
+  }
+
+  .status-indicator {
+    animation: glow 2s ease-in-out infinite;
+  }
+
+  .motion-detected {
+    animation: pulse 1s infinite;
+  }
+
+  .professional-gradient {
+    background: linear-gradient(135deg, #1E40AF 0%, #1E3A8A 100%);
+  }
+
+  .secondary-gradient {
+    background: linear-gradient(135deg, #B91C1C 0%, #991B1B 100%);
+  }
+
+  .success-gradient {
+    background: linear-gradient(135deg, #047857 0%, #065F46 100%);
+  }
+
+  .warning-gradient {
+    background: linear-gradient(135deg, #B45309 0%, #92400E 100%);
+  }
+
+  .error-gradient {
+    background: linear-gradient(135deg, #B91C1C 0%, #991B1B 100%);
+  }
 `;
 
-// Inject CSS animation
+// Inject enhanced CSS animations
 if (typeof document !== 'undefined') {
   const style = document.createElement('style');
-  style.textContent = pulseAnimation;
+  style.textContent = enhancedAnimations;
   document.head.appendChild(style);
+}
+
+// TabPanel component for tab content
+function TabPanel(props) {
+  const { children, value, index, ...other } = props;
+
+  return (
+    <div
+      role="tabpanel"
+      hidden={value !== index}
+      id={`camera-tabpanel-${index}`}
+      aria-labelledby={`camera-tab-${index}`}
+      {...other}
+    >
+      {value === index && (
+        <Fade in={true} timeout={300}>
+          <Box sx={{ p: 3 }}>
+            {children}
+          </Box>
+        </Fade>
+      )}
+    </div>
+  );
 }
 
 const CameraManagement = () => {
@@ -93,38 +234,59 @@ const CameraManagement = () => {
   
   // View states
   const [viewMode, setViewMode] = useState('grid'); // 'grid' or 'table'
-  const [showLivePreview, setShowLivePreview] = useState(true); // Enable live previews by default
+  const [showLivePreview, setShowLivePreview] = useState(true);
   const [selectedCamera, setSelectedCamera] = useState(null);
   const [fullscreenCamera, setFullscreenCamera] = useState(null);
   const [motionDetected, setMotionDetected] = useState({});
   
-  // Form state
+  // Enhanced states for operational features
+  const [tabValue, setTabValue] = useState(0);
+  const [selectedCameraForView, setSelectedCameraForView] = useState(null);
+  const [showCameraView, setShowCameraView] = useState(false);
+  const [showPlaybackDialog, setShowPlaybackDialog] = useState(false);
+  const [showZoneEditor, setShowZoneEditor] = useState(false);
+  const [showPTZControls, setShowPTZControls] = useState(false);
+  
+  // Form data for camera management
   const [formData, setFormData] = useState({
     name: '',
     location: '',
-    description: '',
-    type: 'webcam',
     ipAddress: '',
+    status: 'active',
+    type: 'fixed',
+    cameraType: 'webcam',
+    description: '',
     streamConfig: {
-      protocol: 'rtsp',
+      url: '',
       username: '',
       password: '',
-      port: '554',
-      path: '/stream'
+      port: '',
+      path: '',
+      protocol: 'http',
+      format: 'mjpeg'
     },
     recordingSettings: {
-      enabled: true,
-      retentionDays: 30,
+      enabled: false,
+      schedule: '24/7',
+      retention: 30,
       motionOnly: false
     },
     motionDetection: {
       enabled: true,
-      sensitivity: 50
+      sensitivity: 50,
+      zones: []
     },
-    status: 'active'
+    ptzSettings: {
+      enabled: false,
+      panRange: [-180, 180],
+      tiltRange: [-90, 90],
+      zoomRange: [1, 10]
+    },
+    assignedUsers: [],
+    assignedRoles: []
   });
   
-  // Filter state
+  // Filter states
   const [filters, setFilters] = useState({
     location: '',
     type: '',
@@ -133,84 +295,116 @@ const CameraManagement = () => {
     sortOrder: 'asc'
   });
   
-  // Pagination
+  // Pagination states
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
   
-  // Notification state
+  // Notification states
   const [notification, setNotification] = useState({
     open: false,
     message: '',
     severity: 'success'
   });
 
-  // Fetch cameras on initial load and when filters change
+  // Users for assignment
+  const [users, setUsers] = useState([]);
+  const [roles] = useState([
+    'admin',
+    'security_officer', 
+    'operator',
+    'gatekeeper',
+    'viewer'
+  ]);
+
   useEffect(() => {
     fetchCameras();
-  }, [filters]);
+    fetchUsers();
+  }, []);
 
-  // Fetch cameras from the API
   const fetchCameras = async () => {
     try {
       setLoading(true);
-      setError(null);
+      const queryParams = new URLSearchParams({
+        ...filters,
+        page: page + 1,
+        limit: rowsPerPage
+      }).toString();
       
-      // Build query parameters
-      let queryParams = new URLSearchParams();
-      if (filters.location) queryParams.append('location', filters.location);
-      if (filters.type) queryParams.append('type', filters.type);
-      if (filters.status) queryParams.append('status', filters.status);
-      if (filters.sortBy) {
-        queryParams.append('sortBy', filters.sortBy);
-        queryParams.append('order', filters.sortOrder);
-      }
-      
-      const response = await axios.get(`/api/camera-management?${queryParams}`, {
-        headers: {
-          'x-auth-token': localStorage.getItem('token')
-        }
+      const response = await axios.get(`http://localhost:5000/api/camera-management?${queryParams}`, {
+        headers: { 'x-auth-token': localStorage.getItem('token') }
       });
       
+      if (response.data.success) {
       setCameras(response.data.data);
-    } catch (err) {
-      console.error('Error fetching cameras:', err);
-      setError('Error fetching cameras. Please try again later.');
-      showNotification('Error fetching cameras: ' + (err.response?.data?.message || err.message), 'error');
+      } else {
+        setError('Failed to fetch cameras');
+      }
+    } catch (error) {
+      console.error('Error fetching cameras:', error);
+      setError('Error fetching cameras');
     } finally {
       setLoading(false);
     }
   };
 
-  // Handle form input changes
+  const fetchUsers = async () => {
+    try {
+      const response = await axios.get('http://localhost:5000/api/users', {
+        headers: { 'x-auth-token': localStorage.getItem('token') }
+      });
+      
+      // Handle different response structures
+      let usersData = [];
+      if (response.data && response.data.success && response.data.data) {
+        // New API structure with success/data wrapper
+        usersData = response.data.data;
+      } else if (Array.isArray(response.data)) {
+        // Direct array response
+        usersData = response.data;
+      } else if (response.data && Array.isArray(response.data.users)) {
+        // Nested users array
+        usersData = response.data.users;
+      } else {
+        // Fallback to empty array
+        usersData = [];
+        console.warn('Unexpected users API response structure:', response.data);
+      }
+      
+      // Ensure users is always an array
+      setUsers(Array.isArray(usersData) ? usersData : []);
+    } catch (error) {
+      console.error('Error fetching users:', error);
+      // Set empty array on error to prevent crashes
+      setUsers([]);
+    }
+  };
+
   const handleInputChange = (e) => {
     const { name, value } = e.target;
-    setFormData({
-      ...formData,
+    setFormData(prev => ({
+      ...prev,
       [name]: value
-    });
+    }));
   };
 
-  // Handle nested form input changes (streamConfig, recordingSettings, etc.)
   const handleNestedInputChange = (category, name, value) => {
-    setFormData({
-      ...formData,
+    setFormData(prev => ({
+      ...prev,
       [category]: {
-        ...formData[category],
+        ...prev[category],
         [name]: value
       }
-    });
+    }));
   };
 
-  // Handle filter changes
   const handleFilterChange = (e) => {
     const { name, value } = e.target;
-    setFilters({
-      ...filters,
+    setFilters(prev => ({
+      ...prev,
       [name]: value
-    });
+    }));
   };
   
-  // Reset filters
   const resetFilters = () => {
     setFilters({
       location: '',
@@ -219,10 +413,8 @@ const CameraManagement = () => {
       sortBy: 'name',
       sortOrder: 'asc'
     });
-    setOpenFilterDialog(false);
   };
 
-  // Handle pagination changes
   const handleChangePage = (event, newPage) => {
     setPage(newPage);
   };
@@ -232,147 +424,152 @@ const CameraManagement = () => {
     setPage(0);
   };
 
-  // Create a new camera
   const createCamera = async () => {
     try {
-      // Validate form
-      if (!formData.name || !formData.location || !formData.type) {
-        showNotification('Name, location, and type are required', 'error');
-        return;
-      }
-      
-      setLoading(true);
-      const response = await axios.post('/api/camera-management', formData, {
-        headers: {
-          'x-auth-token': localStorage.getItem('token')
-        }
+      const response = await axios.post('http://localhost:5000/api/camera-management', formData, {
+        headers: { 'x-auth-token': localStorage.getItem('token') }
       });
       
+      if (response.data.success) {
       showNotification('Camera created successfully', 'success');
-      fetchCameras();
       setOpenAddDialog(false);
       resetFormData();
-    } catch (err) {
-      console.error('Error creating camera:', err);
-      showNotification('Error creating camera: ' + (err.response?.data?.message || err.message), 'error');
-    } finally {
-      setLoading(false);
+        fetchCameras();
+      } else {
+        showNotification('Failed to create camera', 'error');
+      }
+    } catch (error) {
+      console.error('Error creating camera:', error);
+      showNotification('Error creating camera', 'error');
     }
   };
 
-  // Update an existing camera
   const updateCamera = async () => {
     try {
-      if (!selectedCamera) return;
-      
-      setLoading(true);
-      
-      const response = await axios.put(`/api/camera-management/${selectedCamera._id}`, formData, {
-        headers: {
-          'x-auth-token': localStorage.getItem('token')
-        }
+      const response = await axios.put(`http://localhost:5000/api/camera-management/${selectedCamera._id}`, formData, {
+        headers: { 'x-auth-token': localStorage.getItem('token') }
       });
       
+      if (response.data.success) {
       showNotification('Camera updated successfully', 'success');
-      fetchCameras();
       setOpenEditDialog(false);
-    } catch (err) {
-      console.error('Error updating camera:', err);
-      showNotification('Error updating camera: ' + (err.response?.data?.message || err.message), 'error');
-    } finally {
-      setLoading(false);
+        resetFormData();
+        fetchCameras();
+      } else {
+        showNotification('Failed to update camera', 'error');
+      }
+    } catch (error) {
+      console.error('Error updating camera:', error);
+      showNotification('Error updating camera', 'error');
     }
   };
 
-  // Delete a camera
   const deleteCamera = async () => {
     try {
-      if (!selectedCamera) return;
-      
-      setLoading(true);
-      const response = await axios.delete(`/api/camera-management/${selectedCamera._id}`, {
-        headers: {
-          'x-auth-token': localStorage.getItem('token')
-        }
+      const response = await axios.delete(`http://localhost:5000/api/camera-management/${selectedCamera._id}`, {
+        headers: { 'x-auth-token': localStorage.getItem('token') }
       });
       
+      if (response.data.success) {
       showNotification('Camera deleted successfully', 'success');
-      fetchCameras();
       setOpenDeleteDialog(false);
-      setSelectedCamera(null);
-    } catch (err) {
-      console.error('Error deleting camera:', err);
-      showNotification('Error deleting camera: ' + (err.response?.data?.message || err.message), 'error');
-    } finally {
-      setLoading(false);
+        fetchCameras();
+      } else {
+        showNotification('Failed to delete camera', 'error');
+      }
+    } catch (error) {
+      console.error('Error deleting camera:', error);
+      showNotification('Error deleting camera', 'error');
     }
   };
 
-  // Reset form data
   const resetFormData = () => {
     setFormData({
       name: '',
       location: '',
-      description: '',
-      type: 'webcam',
       ipAddress: '',
+      status: 'active',
+      type: 'fixed',
+      cameraType: 'webcam',
+      description: '',
       streamConfig: {
-        protocol: 'rtsp',
+        url: '',
         username: '',
         password: '',
-        port: '554',
-        path: '/stream'
+        port: '',
+        path: '',
+        protocol: 'http',
+        format: 'mjpeg'
       },
       recordingSettings: {
-        enabled: true,
-        retentionDays: 30,
+        enabled: false,
+        schedule: '24/7',
+        retention: 30,
         motionOnly: false
       },
       motionDetection: {
         enabled: true,
-        sensitivity: 50
+        sensitivity: 50,
+        zones: []
       },
-      status: 'active'
+      ptzSettings: {
+        enabled: false,
+        panRange: [-180, 180],
+        tiltRange: [-90, 90],
+        zoomRange: [1, 10]
+      },
+      assignedUsers: [],
+      assignedRoles: []
     });
   };
 
-  // Open the edit dialog and populate form data
   const handleEditCamera = (camera) => {
     setSelectedCamera(camera);
     setFormData({
-      name: camera.name,
-      location: camera.location,
-      description: camera.description || '',
-      type: camera.type,
+      name: camera.name || '',
+      location: camera.location || '',
       ipAddress: camera.ipAddress || '',
+      status: camera.status || 'active',
+      type: camera.type || 'fixed',
+      cameraType: camera.cameraType || 'webcam',
+      description: camera.description || '',
       streamConfig: camera.streamConfig || {
-        protocol: 'rtsp',
+        url: '',
         username: '',
         password: '',
-        port: '554',
-        path: '/stream'
+        port: '',
+        path: '',
+        protocol: 'http',
+        format: 'mjpeg'
       },
       recordingSettings: camera.recordingSettings || {
-        enabled: true,
-        retentionDays: 30,
+        enabled: false,
+        schedule: '24/7',
+        retention: 30,
         motionOnly: false
       },
       motionDetection: camera.motionDetection || {
         enabled: true,
-        sensitivity: 50
+        sensitivity: 50,
+        zones: []
       },
-      status: camera.status || 'active'
+      ptzSettings: camera.ptzSettings || {
+        enabled: false,
+        panRange: [-180, 180],
+        tiltRange: [-90, 90],
+        zoomRange: [1, 10]
+      },
+      assignedUsers: camera.assignedUsers || [],
+      assignedRoles: camera.assignedRoles || []
     });
     setOpenEditDialog(true);
   };
 
-  // Open the delete dialog
   const handleDeleteCamera = (camera) => {
     setSelectedCamera(camera);
     setOpenDeleteDialog(true);
   };
 
-  // Show notification
   const showNotification = (message, severity = 'success') => {
     setNotification({
       open: true,
@@ -381,43 +578,47 @@ const CameraManagement = () => {
     });
   };
 
-  // Close notification
   const handleCloseNotification = () => {
-    setNotification({
-      ...notification,
-      open: false
-    });
+    setNotification(prev => ({ ...prev, open: false }));
   };
 
-  // Get status chip color
   const getStatusColor = (status) => {
     switch (status) {
-      case 'active': return 'success';
-      case 'inactive': return 'default';
-      case 'maintenance': return 'warning';
-      case 'error': return 'error';
-      default: return 'default';
+      case 'active':
+        return 'success';
+      case 'inactive':
+        return 'default';
+      case 'maintenance':
+        return 'warning';
+      case 'error':
+        return 'error';
+      default:
+        return 'default';
     }
   };
 
-  // Get camera type display name
   const getCameraTypeDisplayName = (type) => {
     switch (type) {
-      case 'webcam': return 'Web Camera';
-      case 'ipcam': return 'IP Camera';
-      case 'rtsp': return 'RTSP Stream';
-      case 'ptz_camera': return 'PTZ Camera';
-      default: return type;
+      case 'webcam':
+        return 'Web Camera';
+      case 'ipcam':
+        return 'IP Camera';
+      case 'rtsp':
+        return 'RTSP Stream';
+      case 'ptz_camera':
+        return 'PTZ Camera';
+      default:
+        return type;
     }
   };
 
-  // Handle camera view selection
+  // Enhanced operational functions
   const handleCameraView = (camera) => {
-    setSelectedCamera(camera);
-    setFullscreenCamera(camera);
+    setSelectedCameraForView(camera);
+    setShowCameraView(true);
+    setTabValue(0); // Start with live view
   };
 
-  // Handle fullscreen toggle
   const handleFullscreenToggle = (camera) => {
     if (fullscreenCamera && fullscreenCamera._id === camera._id) {
       setFullscreenCamera(null);
@@ -426,328 +627,307 @@ const CameraManagement = () => {
     }
   };
 
-  // Handle motion detection
   const handleMotionDetected = (cameraId, data) => {
     setMotionDetected(prev => ({
       ...prev,
-      [cameraId]: {
-        detected: true,
-        timestamp: new Date(),
-        data
-      }
+      [cameraId]: data
     }));
-
-    // Clear motion detection after 5 seconds
-    setTimeout(() => {
-      setMotionDetected(prev => ({
-        ...prev,
-        [cameraId]: {
-          ...prev[cameraId],
-          detected: false
-        }
-      }));
-    }, 5000);
   };
 
-  // Render grid view
+  const handleTabChange = (event, newValue) => {
+    setTabValue(newValue);
+  };
+
+  const handlePlayback = (camera) => {
+    setSelectedCameraForView(camera);
+    setShowPlaybackDialog(true);
+  };
+
+  const handleZoneEditor = (camera) => {
+    setSelectedCameraForView(camera);
+    setShowZoneEditor(true);
+  };
+
+  const handlePTZControls = (camera) => {
+    setSelectedCameraForView(camera);
+    setShowPTZControls(true);
+  };
+
+  const handleBackToList = () => {
+    setShowCameraView(false);
+    setShowPlaybackDialog(false);
+    setShowZoneEditor(false);
+    setShowPTZControls(false);
+    setSelectedCameraForView(null);
+  };
+
+  // Render functions
   const renderGridView = () => (
-    <>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-        <Typography variant="h4">Camera Management</Typography>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-          <FormControlLabel
-            control={
-              <Switch
-                checked={showLivePreview}
-                onChange={(e) => setShowLivePreview(e.target.checked)}
-                color="primary"
-              />
-            }
-            label="Enable Live Previews"
-          />
-          <Tooltip title="Table View">
-            <IconButton color="primary" onClick={() => setViewMode('table')}>
-              <ViewListIcon />
-            </IconButton>
-          </Tooltip>
-          <Tooltip title="Filter cameras">
-            <IconButton color="primary" onClick={() => setOpenFilterDialog(true)}>
-              <FilterListIcon />
-            </IconButton>
-          </Tooltip>
-          <Tooltip title="Refresh cameras">
-            <IconButton color="primary" onClick={fetchCameras}>
-              <RefreshIcon />
-            </IconButton>
-          </Tooltip>
-          <Button
-            variant="contained"
-            color="primary"
-            startIcon={<AddIcon />}
-            onClick={() => setOpenAddDialog(true)}
-          >
-            Add Camera
-          </Button>
-        </Box>
-      </Box>
-
-      {!showLivePreview && (
-        <Alert severity="info" sx={{ mb: 3 }}>
-          Live previews are disabled to prevent webcam conflicts. Enable them above to see camera feeds in the grid, 
-          or click "View" on any camera for full controls.
-        </Alert>
-      )}
-
-      <Grid container spacing={3}>
-        {cameras.map((camera) => (
-          <Grid item xs={12} sm={6} md={4} lg={3} key={camera._id}>
+    <Grid container spacing={3}>
+      {cameras.map((camera, index) => (
+        <Grid item xs={12} sm={6} md={4} lg={3} key={camera._id}>
+          <Grow in={true} timeout={600 + index * 100}>
             <Card 
+              className="camera-card"
               sx={{ 
                 height: '100%', 
                 display: 'flex', 
                 flexDirection: 'column',
                 position: 'relative',
-                border: motionDetected[camera._id]?.detected ? '2px solid red' : 'none',
-                transition: 'all 0.3s ease',
+                background: '#FFFFFF',
+                border: '1px solid #E2E8F0',
+                borderRadius: '16px',
+                overflow: 'hidden',
                 '&:hover': {
-                  transform: 'scale(1.02)',
-                  boxShadow: 3
+                  transform: 'translateY(-4px) scale(1.02)',
+                  boxShadow: '0 12px 40px rgba(0, 0, 0, 0.15)',
                 }
               }}
             >
-              {motionDetected[camera._id]?.detected && (
-                <Chip
-                  icon={<WarningIcon />}
-                  label="Motion Detected"
-                  color="error"
-                  size="small"
-                  sx={{ 
-                    position: 'absolute', 
-                    top: 10, 
-                    left: 10, 
-                    zIndex: 2,
-                    animation: 'pulse 1s infinite'
-                  }}
-                />
-              )}
-              
-              {/* Camera Status Indicator */}
-              <Box 
+              <CardMedia
+                component="div"
                 sx={{ 
-                  position: 'absolute', 
-                  top: 10, 
-                  right: 10, 
-                  zIndex: 2, 
+                  height: 200,
+                  position: 'relative',
+                  backgroundColor: '#0F172A',
                   display: 'flex', 
                   alignItems: 'center',
-                  backgroundColor: 'rgba(0, 0, 0, 0.7)',
-                  borderRadius: 2,
-                  px: 1,
-                  py: 0.5
-                }}
-              >
-                <CircleIcon 
-                  sx={{ 
-                    fontSize: 12, 
-                    mr: 0.5, 
-                    color: camera.status === 'active' ? '#4caf50' : '#f44336'
-                  }} 
-                />
-                <Typography variant="caption" sx={{ color: 'white', fontWeight: 'bold' }}>
-                  {camera.status === 'active' ? 'Online' : 'Offline'}
-                </Typography>
-              </Box>
-              
-              {/* Camera Preview */}
-              <Box 
-                sx={{ 
-                  position: 'relative', 
-                  height: 200, 
-                  backgroundColor: '#000',
-                  cursor: 'pointer',
+                  justifyContent: 'center',
                   overflow: 'hidden'
                 }}
-                onClick={() => handleCameraView(camera)}
               >
-                {showLivePreview && camera.status === 'active' ? (
-                  <Box sx={{ height: '100%', width: '100%' }}>
-                    <WebcamProcessor 
-                      cameraId={camera._id}
-                      type={camera.cameraType || camera.type || 'webcam'}
-                      ipAddress={camera.ipAddress}
-                      streamConfig={camera.streamConfig || {}}
-                      cameraLocation={camera.location}
-                      isPreview={true}
-                      onMotionDetected={(data) => handleMotionDetected(camera._id, data)}
-                      onError={(error) => console.log(`Camera ${camera.name} error:`, error)}
-                    />
-                  </Box>
+                {showLivePreview ? (
+                  <WebcamProcessor 
+                    cameraId={camera._id}
+                    cameraName={camera.name}
+                    onMotionDetected={(data) => handleMotionDetected(camera._id, data)}
+                    style={{ width: '100%', height: '100%' }}
+                  />
                 ) : (
-                  <Box 
-                    sx={{ 
-                      display: 'flex', 
-                      alignItems: 'center', 
-                      justifyContent: 'center', 
-                      height: '100%',
-                      flexDirection: 'column',
-                      color: '#666'
-                    }}
-                  >
-                    <VideocamIcon sx={{ fontSize: 48, mb: 1, opacity: 0.5 }} />
-                    <Typography variant="body2" sx={{ opacity: 0.7 }}>
-                      {camera.status === 'active' ? 'Click to view' : 'Camera offline'}
-                    </Typography>
+                  <Box sx={{ 
+                    display: 'flex', 
+                    flexDirection: 'column', 
+                    alignItems: 'center',
+                    color: '#64748B'
+                  }}>
+                    <VideocamIcon sx={{ fontSize: 60, mb: 1 }} />
+                    <Typography variant="body2">Live Preview Disabled</Typography>
                   </Box>
                 )}
                 
-                <IconButton 
+                {/* Enhanced Status indicator */}
+                <Chip
+                  label={camera.status}
+                  color={getStatusColor(camera.status)}
+                  size="small"
+                  className={camera.status === 'active' ? 'status-indicator' : ''}
                   sx={{ 
-                    position: 'absolute', 
-                    bottom: 8, 
-                    right: 8, 
-                    backgroundColor: 'rgba(0,0,0,0.7)',
-                    color: 'white',
-                    '&:hover': {
-                      backgroundColor: 'rgba(0,0,0,0.9)'
-                    }
+                    position: 'absolute',
+                    top: 12,
+                    right: 12,
+                    fontWeight: 600,
+                    fontSize: '0.7rem',
+                    letterSpacing: '0.5px'
                   }}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleCameraView(camera);
+                />
+                
+                {/* Enhanced Motion detection indicator */}
+                {motionDetected[camera._id] && (
+                  <Chip
+                    icon={<WarningIcon />}
+                    label="MOTION"
+                    color="warning"
+                    size="small"
+                    className="motion-detected"
+                    sx={{ 
+                      position: 'absolute', 
+                      top: 12,
+                      left: 12,
+                      fontWeight: 700,
+                      fontSize: '0.7rem',
+                      letterSpacing: '0.5px'
+                    }}
+                  />
+                )}
+
+                {/* Camera Type Badge */}
+                <Chip
+                  label={getCameraTypeDisplayName(camera.type)}
+                  size="small"
+                  sx={{ 
+                    position: 'absolute',
+                    bottom: 12,
+                    left: 12,
+                    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+                    color: '#CBD5E1',
+                    fontWeight: 500,
+                    fontSize: '0.65rem',
+                    letterSpacing: '0.3px'
+                  }}
+                />
+              </CardMedia>
+              
+              <CardContent sx={{ flexGrow: 1, p: 2 }}>
+                <Typography 
+                  variant="h6" 
+                  component="h2" 
+                  gutterBottom
+                  sx={{ 
+                    fontWeight: 600,
+                    color: '#1E293B',
+                    fontSize: '1.1rem',
+                    mb: 1
                   }}
                 >
-                  <FullscreenIcon />
-                </IconButton>
-              </Box>
-              
-              <CardContent sx={{ flexGrow: 1, pb: 1 }}>
-                <Typography variant="h6" gutterBottom sx={{ fontWeight: 'bold' }}>
                   {camera.name}
                 </Typography>
-                <Typography color="textSecondary" gutterBottom variant="body2">
-                  📍 {camera.location}
+                
+                <Typography 
+                  variant="body2" 
+                  color="text.secondary" 
+                  gutterBottom
+                  sx={{ 
+                    display: 'flex', 
+                    alignItems: 'center',
+                    mb: 1,
+                    fontSize: '0.875rem'
+                  }}
+                >
+                  <LocationOnIcon sx={{ fontSize: 16, mr: 0.5, color: '#3B82F6' }} />
+                  {camera.location}
                 </Typography>
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 1 }}>
-                  <Chip 
-                    size="small" 
-                    label={getCameraTypeDisplayName(camera.type)}
-                    color={camera.type === 'webcam' ? 'primary' : 'secondary'}
-                    variant="outlined"
-                  />
-                  <Chip 
-                    size="small"
-                    label={camera.status.charAt(0).toUpperCase() + camera.status.slice(1)} 
-                    color={getStatusColor(camera.status)}
-                  />
-                </Box>
-                {camera.ipAddress && (
-                  <Typography color="textSecondary" variant="caption" display="block" sx={{ mt: 1 }}>
-                    🌐 {camera.ipAddress}
+                
+                {camera.description && (
+                  <Typography 
+                    variant="body2" 
+                    sx={{ 
+                      mt: 1,
+                      color: '#475569',
+                      fontSize: '0.8rem',
+                      lineHeight: 1.4
+                    }}
+                  >
+                    {camera.description}
                   </Typography>
                 )}
               </CardContent>
               
-              <CardActions sx={{ pt: 0, justifyContent: 'space-between' }}>
-                <Button
-                  startIcon={<VideocamIcon />}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleCameraView(camera);
-                  }}
-                  size="small"
-                  variant="contained"
-                  color="primary"
-                >
-                  VIEW
-                </Button>
-                <Box>
+              <CardActions sx={{ 
+                justifyContent: 'space-between', 
+                p: 2,
+                pt: 0,
+                borderTop: '1px solid #E2E8F0'
+              }}>
+                <Box sx={{ display: 'flex', gap: 0.5 }}>
+                  <Tooltip title="View Camera">
+                    <IconButton
+                      size="small"
+                      onClick={() => handleCameraView(camera)}
+                      sx={{
+                        color: '#3B82F6',
+                        '&:hover': {
+                          backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                          transform: 'scale(1.1)',
+                        }
+                      }}
+                    >
+                      <VisibilityIcon />
+                    </IconButton>
+                  </Tooltip>
+                  
+                  <Tooltip title="Playback">
+                    <IconButton
+                    size="small" 
+                      onClick={() => handlePlayback(camera)}
+                      sx={{
+                        color: '#B91C1C',
+                        '&:hover': {
+                          backgroundColor: 'rgba(185, 28, 28, 0.1)',
+                          transform: 'scale(1.1)',
+                        }
+                      }}
+                    >
+                      <PlayCircleOutlineIcon />
+                    </IconButton>
+                  </Tooltip>
+                  
+                  <Tooltip title="Zone Editor">
+                    <IconButton
+                      size="small"
+                      onClick={() => handleZoneEditor(camera)}
+                      sx={{
+                        color: '#047857',
+                        '&:hover': {
+                          backgroundColor: 'rgba(4, 120, 87, 0.1)',
+                          transform: 'scale(1.1)',
+                        }
+                      }}
+                    >
+                      <CropIcon />
+                    </IconButton>
+                  </Tooltip>
+                  
+                  {camera.ptzSettings?.enabled && (
+                    <Tooltip title="PTZ Controls">
+                      <IconButton
+                        size="small"
+                        onClick={() => handlePTZControls(camera)}
+                        sx={{
+                          color: '#B45309',
+                          '&:hover': {
+                            backgroundColor: 'rgba(180, 83, 9, 0.1)',
+                            transform: 'scale(1.1)',
+                          }
+                        }}
+                      >
+                        <ControlCameraIcon />
+                      </IconButton>
+                    </Tooltip>
+                  )}
+                </Box>
+                
+                <Box sx={{ display: 'flex', gap: 0.5 }}>
                   <Tooltip title="Edit Camera">
                     <IconButton
                       size="small"
-                      color="primary"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleEditCamera(camera);
+                      onClick={() => handleEditCamera(camera)}
+                      sx={{
+                        color: '#0891B2',
+                        '&:hover': {
+                          backgroundColor: 'rgba(8, 145, 178, 0.1)',
+                          transform: 'scale(1.1)',
+                        }
                       }}
                     >
-                      <EditIcon fontSize="small" />
+                      <EditIcon />
                     </IconButton>
                   </Tooltip>
+                  
                   <Tooltip title="Delete Camera">
                     <IconButton 
                       size="small" 
-                      color="error" 
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleDeleteCamera(camera);
+                      onClick={() => handleDeleteCamera(camera)}
+                      sx={{
+                        color: '#DC2626',
+                        '&:hover': {
+                          backgroundColor: 'rgba(220, 38, 38, 0.1)',
+                          transform: 'scale(1.1)',
+                        }
                       }}
                     >
-                      <DeleteIcon fontSize="small" />
+                      <DeleteIcon />
                     </IconButton>
                   </Tooltip>
                 </Box>
               </CardActions>
             </Card>
-          </Grid>
-        ))}
-      </Grid>
-
-      {cameras.length === 0 && !loading && (
-        <Box sx={{ textAlign: 'center', py: 8 }}>
-          <VideocamIcon sx={{ fontSize: 64, color: 'text.secondary', mb: 2 }} />
-          <Typography variant="h5" color="text.secondary" gutterBottom>
-            No cameras found
-          </Typography>
-          <Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>
-            Add your first camera to start monitoring
-          </Typography>
-          <Button
-            variant="contained"
-            color="primary"
-            startIcon={<AddIcon />}
-            onClick={() => setOpenAddDialog(true)}
-          >
-            Add Camera
-          </Button>
-        </Box>
-      )}
-    </>
+          </Grow>
+        </Grid>
+      ))}
+    </Grid>
   );
 
-  // Render table view (existing table implementation)
   const renderTableView = () => (
-    <>
-      <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
-        <Typography variant="h5" component="h1">
-          Camera Management
-        </Typography>
-        <Box>
-          <Tooltip title="Grid View">
-            <IconButton color="primary" onClick={() => setViewMode('grid')}>
-              <GridViewIcon />
-            </IconButton>
-          </Tooltip>
-          <Tooltip title="Filter cameras">
-            <IconButton color="primary" onClick={() => setOpenFilterDialog(true)}>
-              <FilterListIcon />
-            </IconButton>
-          </Tooltip>
-          <Tooltip title="Refresh cameras">
-            <IconButton color="primary" onClick={fetchCameras}>
-              <RefreshIcon />
-            </IconButton>
-          </Tooltip>
-          <Button
-            variant="contained"
-            color="primary"
-            startIcon={<AddIcon />}
-            onClick={() => setOpenAddDialog(true)}
-          >
-            Add Camera
-          </Button>
-        </Box>
-      </Box>
-
       <TableContainer component={Paper}>
         <Table>
           <TableHead>
@@ -755,65 +935,80 @@ const CameraManagement = () => {
               <TableCell>Name</TableCell>
               <TableCell>Location</TableCell>
               <TableCell>Type</TableCell>
-              <TableCell>IP Address</TableCell>
               <TableCell>Status</TableCell>
-              <TableCell align="right">Actions</TableCell>
+            <TableCell>Actions</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
-            {loading && cameras.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={6} align="center">Loading cameras...</TableCell>
-              </TableRow>
-            ) : cameras.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={6} align="center">No cameras found</TableCell>
-              </TableRow>
-            ) :
-              (rowsPerPage > 0
-                ? cameras.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
-                : cameras
-              ).map((camera) => (
+          {cameras
+            .slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
+            .map((camera) => (
                 <TableRow key={camera._id}>
                   <TableCell>{camera.name}</TableCell>
                   <TableCell>{camera.location}</TableCell>
                   <TableCell>{getCameraTypeDisplayName(camera.type)}</TableCell>
-                  <TableCell>{camera.ipAddress || '-'}</TableCell>
                   <TableCell>
                     <Chip 
-                      size="small"
-                      label={camera.status.charAt(0).toUpperCase() + camera.status.slice(1)} 
+                    label={camera.status}
                       color={getStatusColor(camera.status)}
+                    size="small"
                     />
                   </TableCell>
-                  <TableCell align="right">
-                    <Tooltip title="View Camera">
-                      <IconButton size="small" onClick={() => handleCameraView(camera)}>
-                        <VideocamIcon fontSize="small" />
+                <TableCell>
+                  <Box display="flex" gap={1}>
+                    <IconButton
+                      size="small"
+                      onClick={() => handleCameraView(camera)}
+                      title="View Camera"
+                    >
+                      <VisibilityIcon />
                       </IconButton>
-                    </Tooltip>
-                    <Tooltip title="Edit Camera">
-                      <IconButton size="small" onClick={() => handleEditCamera(camera)}>
-                        <EditIcon fontSize="small" />
+                    <IconButton
+                      size="small"
+                      onClick={() => handlePlayback(camera)}
+                      title="Playback"
+                    >
+                      <PlayCircleOutlineIcon />
                       </IconButton>
-                    </Tooltip>
-                    <Tooltip title="Delete Camera">
                       <IconButton 
                         size="small" 
-                        color="error" 
-                        onClick={() => handleDeleteCamera(camera)}
+                      onClick={() => handleZoneEditor(camera)}
+                      title="Zone Editor"
+                    >
+                      <CropIcon />
+                    </IconButton>
+                    {camera.ptzSettings?.enabled && (
+                      <IconButton
+                        size="small"
+                        onClick={() => handlePTZControls(camera)}
+                        title="PTZ Controls"
                       >
-                        <DeleteIcon fontSize="small" />
+                        <ControlCameraIcon />
                       </IconButton>
-                    </Tooltip>
+                    )}
+                    <IconButton
+                      size="small"
+                      onClick={() => handleEditCamera(camera)}
+                      title="Edit Camera"
+                    >
+                      <EditIcon />
+                    </IconButton>
+                    <IconButton
+                      size="small"
+                        onClick={() => handleDeleteCamera(camera)}
+                      title="Delete Camera"
+                      color="error"
+                      >
+                      <DeleteIcon />
+                      </IconButton>
+                  </Box>
                   </TableCell>
                 </TableRow>
-              ))
-            }
+            ))}
           </TableBody>
         </Table>
         <TablePagination
-          rowsPerPageOptions={[5, 10, 25, { label: 'All', value: -1 }]}
+        rowsPerPageOptions={[5, 10, 25]}
           component="div"
           count={cameras.length}
           rowsPerPage={rowsPerPage}
@@ -822,85 +1017,418 @@ const CameraManagement = () => {
           onRowsPerPageChange={handleChangeRowsPerPage}
         />
       </TableContainer>
-    </>
   );
 
-  // Render fullscreen camera view
-  const renderFullscreenView = () => (
+  const renderFullscreenView = () => {
+    if (!fullscreenCamera) return null;
+
+    return (
     <Dialog
       open={!!fullscreenCamera}
       onClose={() => setFullscreenCamera(null)}
       maxWidth="lg"
       fullWidth
-      PaperProps={{
-        sx: {
-          height: '90vh',
-          maxHeight: '90vh'
-        }
-      }}
     >
-      <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Box>
+        <DialogTitle>
+          <Box display="flex" justifyContent="space-between" alignItems="center">
           <Typography variant="h6">
-            {fullscreenCamera?.name} - {fullscreenCamera?.location}
+              {fullscreenCamera.name} - {fullscreenCamera.location}
           </Typography>
-          <Typography variant="body2" color="text.secondary">
-            {getCameraTypeDisplayName(fullscreenCamera?.type)} • {fullscreenCamera?.ipAddress || 'Local'}
-          </Typography>
-        </Box>
-        <Box>
-          <Chip 
-            size="small"
-            label={fullscreenCamera?.status === 'active' ? 'Online' : 'Offline'}
-            color={fullscreenCamera?.status === 'active' ? 'success' : 'error'}
-            icon={<CircleIcon />}
-          />
+            <IconButton onClick={() => setFullscreenCamera(null)}>
+              <CloseIcon />
+            </IconButton>
         </Box>
       </DialogTitle>
-      <DialogContent sx={{ p: 0, height: '100%' }}>
-        <Box sx={{ height: '100%', backgroundColor: '#000' }}>
-          {fullscreenCamera && (
+        <DialogContent>
+          <Box sx={{ height: '70vh', position: 'relative' }}>
             <WebcamProcessor 
               cameraId={fullscreenCamera._id}
-              type={fullscreenCamera.type || 'webcam'}
-              ipAddress={fullscreenCamera.ipAddress}
-              streamConfig={fullscreenCamera.streamConfig || {}}
-              cameraLocation={fullscreenCamera.location}
-              isFullscreen={true}
+              cameraName={fullscreenCamera.name}
               onMotionDetected={(data) => handleMotionDetected(fullscreenCamera._id, data)}
-              onError={(error) => console.log(`Camera ${fullscreenCamera.name} error:`, error)}
+              style={{ width: '100%', height: '100%' }}
             />
-          )}
+          </Box>
+        </DialogContent>
+      </Dialog>
+    );
+  };
+
+  const renderCameraView = () => {
+    if (!selectedCameraForView) return null;
+
+    return (
+      <Dialog
+        open={showCameraView}
+        onClose={handleBackToList}
+        maxWidth="lg"
+        fullWidth
+      >
+        <DialogTitle>
+          <Box display="flex" justifyContent="space-between" alignItems="center">
+            <Typography variant="h6">
+              {selectedCameraForView.name} - {selectedCameraForView.location}
+            </Typography>
+            <IconButton onClick={handleBackToList}>
+              <CloseIcon />
+            </IconButton>
+          </Box>
+        </DialogTitle>
+        <DialogContent>
+          <Tabs value={tabValue} onChange={handleTabChange} sx={{ mb: 2 }}>
+            <Tab label="Live View" />
+            <Tab label="Playback" />
+            <Tab label="Zone Editor" />
+            {selectedCameraForView.ptzSettings?.enabled && (
+              <Tab label="PTZ Controls" />
+            )}
+            <Tab label="Settings" />
+          </Tabs>
+
+          <TabPanel value={tabValue} index={0}>
+            <Box sx={{ height: '60vh', position: 'relative' }}>
+              <WebcamProcessor
+                cameraId={selectedCameraForView._id}
+                cameraName={selectedCameraForView.name}
+                onMotionDetected={(data) => handleMotionDetected(selectedCameraForView._id, data)}
+                style={{ width: '100%', height: '100%' }}
+              />
         </Box>
+          </TabPanel>
+
+          <TabPanel value={tabValue} index={1}>
+            <CameraPlayback
+              cameraId={selectedCameraForView._id}
+              cameraName={selectedCameraForView.name}
+              onClose={handleBackToList}
+            />
+          </TabPanel>
+
+          <TabPanel value={tabValue} index={2}>
+            <CameraZoneEditor
+              cameraId={selectedCameraForView._id}
+              cameraName={selectedCameraForView.name}
+              onClose={handleBackToList}
+            />
+          </TabPanel>
+
+          {selectedCameraForView.ptzSettings?.enabled && (
+            <TabPanel value={tabValue} index={3}>
+              <PTZControls
+                cameraId={selectedCameraForView._id}
+                cameraName={selectedCameraForView.name}
+                onClose={handleBackToList}
+              />
+            </TabPanel>
+          )}
+
+          <TabPanel value={tabValue} index={selectedCameraForView.ptzSettings?.enabled ? 4 : 3}>
+            <Box>
+              <Typography variant="h6" gutterBottom>
+                Camera Settings
+              </Typography>
+              <Grid container spacing={2}>
+                <Grid item xs={12} md={6}>
+                  <Card>
+                    <CardContent>
+                      <Typography variant="h6" gutterBottom>
+                        Basic Information
+                      </Typography>
+                      <Typography variant="body2">
+                        <strong>Name:</strong> {selectedCameraForView.name}
+                      </Typography>
+                      <Typography variant="body2">
+                        <strong>Location:</strong> {selectedCameraForView.location}
+                      </Typography>
+                      <Typography variant="body2">
+                        <strong>Type:</strong> {getCameraTypeDisplayName(selectedCameraForView.type)}
+                      </Typography>
+                      <Typography variant="body2">
+                        <strong>Status:</strong> {selectedCameraForView.status}
+                      </Typography>
+                    </CardContent>
+                  </Card>
+                </Grid>
+                <Grid item xs={12} md={6}>
+                  <Card>
+                    <CardContent>
+                      <Typography variant="h6" gutterBottom>
+                        Recording Settings
+                      </Typography>
+                      <Typography variant="body2">
+                        <strong>Enabled:</strong> {selectedCameraForView.recordingSettings?.enabled ? 'Yes' : 'No'}
+                      </Typography>
+                      <Typography variant="body2">
+                        <strong>Schedule:</strong> {selectedCameraForView.recordingSettings?.schedule || '24/7'}
+                      </Typography>
+                      <Typography variant="body2">
+                        <strong>Retention:</strong> {selectedCameraForView.recordingSettings?.retention || 30} days
+                      </Typography>
+                    </CardContent>
+                  </Card>
+                </Grid>
+              </Grid>
+            </Box>
+          </TabPanel>
       </DialogContent>
-      <DialogActions>
-        <Button onClick={() => handleEditCamera(fullscreenCamera)} startIcon={<EditIcon />}>
-          Edit Camera
-        </Button>
-        <Button onClick={() => setFullscreenCamera(null)}>
-          Close
-        </Button>
-      </DialogActions>
     </Dialog>
   );
+  };
 
   return (
-    <Container maxWidth="xl">
-      <Box mb={4}>
-        {error && (
-          <Alert severity="error" sx={{ mb: 2 }}>
-            {error}
-          </Alert>
-        )}
+    <Container maxWidth={false}>
+      <Fade in={true} timeout={500}>
+        <Paper sx={{ 
+          p: 3, 
+          background: '#FFFFFF',
+          border: '1px solid #E2E8F0',
+          borderRadius: '16px',
+          boxShadow: '0 8px 32px rgba(0, 0, 0, 0.1)'
+        }}>
+          {/* Enhanced Header */}
+          <Box display="flex" justifyContent="space-between" alignItems="center" mb={4}>
+            <Box>
+              <Typography 
+                variant="h3" 
+                component="h1"
+                sx={{
+                  fontWeight: 700,
+                  background: 'linear-gradient(135deg, #1E40AF 0%, #1E3A8A 100%)',
+                  backgroundClip: 'text',
+                  WebkitBackgroundClip: 'text',
+                  WebkitTextFillColor: 'transparent',
+                  mb: 1
+                }}
+              >
+                Camera Management
+              </Typography>
+              <Typography 
+                variant="subtitle1" 
+                color="text.secondary"
+                sx={{ 
+                  fontWeight: 500,
+                  opacity: 0.8
+                }}
+              >
+                Enterprise surveillance system control center
+              </Typography>
+            </Box>
+            
+            <Box display="flex" gap={2}>
+              <Tooltip title="Filter Cameras">
+                <Button
+                  variant="outlined"
+                  startIcon={<FilterListIcon />}
+                  onClick={() => setOpenFilterDialog(true)}
+                  sx={{
+                    borderColor: '#2563EB',
+                    color: '#2563EB',
+                    '&:hover': {
+                      borderColor: '#3B82F6',
+                      backgroundColor: 'rgba(37, 99, 235, 0.08)',
+                    }
+                  }}
+                >
+                  Filters
+                </Button>
+              </Tooltip>
+              
+              <Tooltip title="Refresh Data">
+                <Button
+                  variant="outlined"
+                  startIcon={<RefreshIcon />}
+                  onClick={fetchCameras}
+                  sx={{
+                    borderColor: '#EF4444',
+                    color: '#EF4444',
+                    '&:hover': {
+                      borderColor: '#F87171',
+                      backgroundColor: 'rgba(239, 68, 68, 0.08)',
+                    }
+                  }}
+                >
+                  Refresh
+                </Button>
+              </Tooltip>
+              
+              <Button
+                variant="contained"
+                startIcon={<AddIcon />}
+                onClick={() => setOpenAddDialog(true)}
+                sx={{
+                  background: 'linear-gradient(135deg, #1E40AF 0%, #1E3A8A 100%)',
+                  color: '#FFFFFF',
+                  '&:hover': {
+                    background: 'linear-gradient(135deg, #3B82F6 0%, #1E40AF 100%)',
+                    color: '#FFFFFF',
+                    transform: 'translateY(-1px)',
+                    boxShadow: '0 4px 12px rgba(30, 64, 175, 0.3)',
+                  }
+                }}
+              >
+                Add Camera
+              </Button>
+            </Box>
+          </Box>
 
-        {viewMode === 'grid' ? renderGridView() : renderTableView()}
-      </Box>
+          {/* Enhanced View Mode Toggle */}
+          <Box display="flex" justifyContent="space-between" alignItems="center" mb={3}>
+            <Box display="flex" gap={1}>
+              <Button
+                variant={viewMode === 'grid' ? 'contained' : 'outlined'}
+                startIcon={<GridViewIcon />}
+                onClick={() => setViewMode('grid')}
+                sx={{
+                  ...(viewMode === 'grid' && {
+                    background: 'linear-gradient(135deg, #1E40AF 0%, #1E3A8A 100%)',
+                    color: '#FFFFFF',
+                    '&:hover': {
+                      background: 'linear-gradient(135deg, #3B82F6 0%, #1E40AF 100%)',
+                      color: '#FFFFFF',
+                    }
+                  }),
+                  ...(viewMode !== 'grid' && {
+                    borderColor: '#64748B',
+                    color: '#E2E8F0',
+                    '&:hover': {
+                      borderColor: '#2563EB',
+                      color: '#2563EB',
+                    }
+                  })
+                }}
+              >
+                Grid View
+              </Button>
+              <Button
+                variant={viewMode === 'table' ? 'contained' : 'outlined'}
+                startIcon={<ViewListIcon />}
+                onClick={() => setViewMode('table')}
+                sx={{
+                  ...(viewMode === 'table' && {
+                    background: 'linear-gradient(135deg, #1E40AF 0%, #1E3A8A 100%)',
+                    color: '#FFFFFF',
+                    '&:hover': {
+                      background: 'linear-gradient(135deg, #3B82F6 0%, #1E40AF 100%)',
+                      color: '#FFFFFF',
+                    }
+                  }),
+                  ...(viewMode !== 'table' && {
+                    borderColor: '#64748B',
+                    color: '#E2E8F0',
+                    '&:hover': {
+                      borderColor: '#2563EB',
+                      color: '#2563EB',
+                    }
+                  })
+                }}
+              >
+                Table View
+              </Button>
+            </Box>
+            
+            <FormControlLabel
+              control={
+                <Switch
+                  checked={showLivePreview}
+                  onChange={(e) => setShowLivePreview(e.target.checked)}
+                  sx={{
+                    '& .MuiSwitch-switchBase.Mui-checked': {
+                      color: '#3B82F6',
+                      '&:hover': {
+                        backgroundColor: 'rgba(59, 130, 246, 0.08)',
+                      },
+                    },
+                    '& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': {
+                      backgroundColor: '#3B82F6',
+                    },
+                  }}
+                />
+              }
+              label={
+                <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                  Live Preview
+                </Typography>
+              }
+            />
+          </Box>
 
-      {renderFullscreenView()}
+          {/* Enhanced Error Display */}
+          {error && (
+            <Alert 
+              severity="error" 
+              sx={{ 
+                mb: 3,
+                borderRadius: '8px',
+                '& .MuiAlert-icon': {
+                  color: '#DC2626',
+                }
+              }}
+            >
+              {error}
+            </Alert>
+          )}
 
-      {/* Add Camera Dialog */}
-      <Dialog open={openAddDialog} onClose={() => setOpenAddDialog(false)} maxWidth="md" fullWidth>
-        <DialogTitle>Add New Camera</DialogTitle>
+          {/* Enhanced Loading State */}
+          {loading && (
+            <Box display="flex" justifyContent="center" alignItems="center" p={6}>
+              <Box textAlign="center">
+                <CircularProgress 
+                  size={60}
+                  sx={{ 
+                    color: '#3B82F6',
+                    mb: 2
+                  }}
+                />
+                <Typography variant="h6" color="text.secondary">
+                  Loading cameras...
+                </Typography>
+              </Box>
+            </Box>
+          )}
+
+          {/* Enhanced Camera Grid/Table */}
+          {!loading && viewMode === 'grid' && (
+            <Zoom in={true} timeout={600}>
+              <Box>
+                {renderGridView()}
+              </Box>
+            </Zoom>
+          )}
+          
+          {!loading && viewMode === 'table' && (
+            <Slide direction="up" in={true} timeout={600}>
+              <Box>
+                {renderTableView()}
+              </Box>
+            </Slide>
+          )}
+
+          {/* Enhanced Fullscreen View */}
+          {renderFullscreenView()}
+
+          {/* Enhanced Camera View Dialog */}
+          {renderCameraView()}
+
+          {/* Enhanced Add Camera Dialog */}
+          <Dialog 
+            open={openAddDialog} 
+            onClose={() => setOpenAddDialog(false)} 
+            maxWidth="md" 
+            fullWidth
+            PaperProps={{
+              sx: {
+                background: 'linear-gradient(145deg, #1E293B 0%, #334155 100%)',
+                border: '1px solid #475569',
+                borderRadius: '16px',
+              }
+            }}
+          >
+            <DialogTitle sx={{ 
+              background: 'linear-gradient(135deg, #3B82F6 0%, #1E40AF 100%)',
+              color: 'white',
+              fontWeight: 600
+            }}>
+              Add New Camera
+            </DialogTitle>
         <DialogContent>
           <Grid container spacing={2} sx={{ mt: 1 }}>
             <Grid item xs={12} sm={6}>
@@ -923,23 +1451,21 @@ const CameraManagement = () => {
                 required
               />
             </Grid>
-            <Grid item xs={12}>
+                <Grid item xs={12} sm={6}>
               <TextField
                 fullWidth
-                label="Description"
-                name="description"
-                value={formData.description}
+                    label="IP Address"
+                    name="ipAddress"
+                    value={formData.ipAddress}
                 onChange={handleInputChange}
-                multiline
-                rows={2}
               />
             </Grid>
             <Grid item xs={12} sm={6}>
               <FormControl fullWidth>
                 <InputLabel>Camera Type</InputLabel>
                 <Select
-                  name="type"
-                  value={formData.type}
+                      name="cameraType"
+                      value={formData.cameraType}
                   label="Camera Type"
                   onChange={handleInputChange}
                 >
@@ -950,115 +1476,64 @@ const CameraManagement = () => {
                 </Select>
               </FormControl>
             </Grid>
-            <Grid item xs={12} sm={6}>
-              <FormControl fullWidth>
-                <InputLabel>Status</InputLabel>
-                <Select
-                  name="status"
-                  value={formData.status}
-                  label="Status"
-                  onChange={handleInputChange}
-                >
-                  <MenuItem value="active">Active</MenuItem>
-                  <MenuItem value="inactive">Inactive</MenuItem>
-                  <MenuItem value="maintenance">Maintenance</MenuItem>
-                </Select>
-              </FormControl>
-            </Grid>
-            {formData.type !== 'webcam' && (
-              <Grid item xs={12} sm={6}>
+                <Grid item xs={12}>
                 <TextField
                   fullWidth
-                  label="IP Address"
-                  name="ipAddress"
-                  value={formData.ipAddress}
+                    label="Description"
+                    name="description"
+                    value={formData.description}
                   onChange={handleInputChange}
-                />
-              </Grid>
-            )}
-            {formData.type === 'rtsp' && (
-              <>
-                <Grid item xs={12}>
-                  <Typography variant="subtitle2" gutterBottom>
-                    Stream Configuration
-                  </Typography>
-                </Grid>
-                <Grid item xs={12} sm={6}>
-                  <TextField
-                    fullWidth
-                    label="Username"
-                    name="username"
-                    value={formData.streamConfig.username}
-                    onChange={(e) => handleNestedInputChange('streamConfig', 'username', e.target.value)}
+                    multiline
+                    rows={3}
                   />
-                </Grid>
-                <Grid item xs={12} sm={6}>
-                  <TextField
-                    fullWidth
-                    label="Password"
-                    name="password"
-                    type="password"
-                    value={formData.streamConfig.password}
-                    onChange={(e) => handleNestedInputChange('streamConfig', 'password', e.target.value)}
-                  />
-                </Grid>
-                <Grid item xs={12} sm={6}>
-                  <TextField
-                    fullWidth
-                    label="Port"
-                    name="port"
-                    value={formData.streamConfig.port}
-                    onChange={(e) => handleNestedInputChange('streamConfig', 'port', e.target.value)}
-                  />
-                </Grid>
-                <Grid item xs={12} sm={6}>
-                  <TextField
-                    fullWidth
-                    label="Path"
-                    name="path"
-                    value={formData.streamConfig.path}
-                    onChange={(e) => handleNestedInputChange('streamConfig', 'path', e.target.value)}
-                  />
-                </Grid>
-              </>
-            )}
-            <Grid item xs={12}>
-              <Typography variant="subtitle2" gutterBottom>
-                Motion Detection
-              </Typography>
-              <FormGroup row>
-                <FormControlLabel
-                  control={
-                    <Switch
-                      checked={formData.motionDetection.enabled}
-                      onChange={(e) => handleNestedInputChange(
-                        'motionDetection', 'enabled', e.target.checked
-                      )}
-                      name="enabled"
-                    />
-                  }
-                  label="Enable Motion Detection"
-                />
-              </FormGroup>
             </Grid>
           </Grid>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setOpenAddDialog(false)}>Cancel</Button>
+              <Button 
+                onClick={() => setOpenAddDialog(false)}
+                sx={{ color: '#64748B' }}
+              >
+                Cancel
+              </Button>
           <Button
             onClick={createCamera}
             variant="contained"
-            color="primary"
-            disabled={loading}
-          >
-            {loading ? 'Creating...' : 'Create Camera'}
+                sx={{
+                  background: 'linear-gradient(135deg, #1E40AF 0%, #1E3A8A 100%)',
+                  color: '#FFFFFF',
+                  '&:hover': {
+                    background: 'linear-gradient(135deg, #3B82F6 0%, #1E40AF 100%)',
+                    color: '#FFFFFF',
+                  }
+                }}
+              >
+                Add Camera
           </Button>
         </DialogActions>
       </Dialog>
 
-      {/* Edit Camera Dialog */}
-      <Dialog open={openEditDialog} onClose={() => setOpenEditDialog(false)} maxWidth="md" fullWidth>
-        <DialogTitle>Edit Camera</DialogTitle>
+          {/* Enhanced Edit Camera Dialog */}
+          <Dialog 
+            open={openEditDialog} 
+            onClose={() => setOpenEditDialog(false)} 
+            maxWidth="md" 
+            fullWidth
+            PaperProps={{
+              sx: {
+                background: '#FFFFFF',
+                border: '1px solid #E2E8F0',
+                borderRadius: '16px',
+              }
+            }}
+          >
+            <DialogTitle sx={{ 
+              background: 'linear-gradient(135deg, #FF6B35 0%, #E64A19 100%)',
+              color: 'white',
+              fontWeight: 600
+            }}>
+              Edit Camera
+            </DialogTitle>
         <DialogContent>
           <Grid container spacing={2} sx={{ mt: 1 }}>
             <Grid item xs={12} sm={6}>
@@ -1081,23 +1556,21 @@ const CameraManagement = () => {
                 required
               />
             </Grid>
-            <Grid item xs={12}>
+                <Grid item xs={12} sm={6}>
               <TextField
                 fullWidth
-                label="Description"
-                name="description"
-                value={formData.description}
+                    label="IP Address"
+                    name="ipAddress"
+                    value={formData.ipAddress}
                 onChange={handleInputChange}
-                multiline
-                rows={2}
               />
             </Grid>
             <Grid item xs={12} sm={6}>
               <FormControl fullWidth>
                 <InputLabel>Camera Type</InputLabel>
                 <Select
-                  name="type"
-                  value={formData.type}
+                      name="cameraType"
+                      value={formData.cameraType}
                   label="Camera Type"
                   onChange={handleInputChange}
                 >
@@ -1108,73 +1581,113 @@ const CameraManagement = () => {
                 </Select>
               </FormControl>
             </Grid>
-            <Grid item xs={12} sm={6}>
-              <FormControl fullWidth>
-                <InputLabel>Status</InputLabel>
-                <Select
-                  name="status"
-                  value={formData.status}
-                  label="Status"
-                  onChange={handleInputChange}
-                >
-                  <MenuItem value="active">Active</MenuItem>
-                  <MenuItem value="inactive">Inactive</MenuItem>
-                  <MenuItem value="maintenance">Maintenance</MenuItem>
-                  <MenuItem value="error">Error</MenuItem>
-                </Select>
-              </FormControl>
-            </Grid>
-            {formData.type !== 'webcam' && (
-              <Grid item xs={12} sm={6}>
+                <Grid item xs={12}>
                 <TextField
                   fullWidth
-                  label="IP Address"
-                  name="ipAddress"
-                  value={formData.ipAddress}
+                    label="Description"
+                    name="description"
+                    value={formData.description}
                   onChange={handleInputChange}
+                    multiline
+                    rows={3}
                 />
               </Grid>
-            )}
           </Grid>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setOpenEditDialog(false)}>Cancel</Button>
+              <Button 
+                onClick={() => setOpenEditDialog(false)}
+                sx={{ color: '#64748B' }}
+              >
+                Cancel
+              </Button>
           <Button
             onClick={updateCamera}
             variant="contained"
-            color="primary"
-            disabled={loading}
+                sx={{
+                  background: 'linear-gradient(135deg, #D97706 0%, #B45309 100%)',
+                  color: '#FFFFFF',
+                  '&:hover': {
+                    background: 'linear-gradient(135deg, #F59E0B 0%, #D97706 100%)',
+                    color: '#FFFFFF',
+                  }
+                }}
           >
-            {loading ? 'Saving...' : 'Save Changes'}
+                Update Camera
           </Button>
         </DialogActions>
       </Dialog>
 
-      {/* Delete Camera Dialog */}
-      <Dialog open={openDeleteDialog} onClose={() => setOpenDeleteDialog(false)}>
-        <DialogTitle>Delete Camera</DialogTitle>
+          {/* Enhanced Delete Camera Dialog */}
+          <Dialog 
+            open={openDeleteDialog} 
+            onClose={() => setOpenDeleteDialog(false)}
+            PaperProps={{
+              sx: {
+                background: '#FFFFFF',
+                border: '1px solid #E2E8F0',
+                borderRadius: '16px',
+              }
+            }}
+          >
+            <DialogTitle sx={{ 
+              background: 'linear-gradient(135deg, #F44336 0%, #D32F2F 100%)',
+              color: 'white',
+              fontWeight: 600
+            }}>
+              Delete Camera
+            </DialogTitle>
         <DialogContent>
-          <DialogContentText>
-            Are you sure you want to delete camera <strong>{selectedCamera?.name}</strong>?
-            This action cannot be undone.
-          </DialogContentText>
+              <DialogContentText sx={{ color: '#334155', mt: 2 }}>
+                Are you sure you want to delete "{selectedCamera?.name}"? This action cannot be undone.
+              </DialogContentText>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setOpenDeleteDialog(false)}>Cancel</Button>
+              <Button 
+                onClick={() => setOpenDeleteDialog(false)}
+                sx={{ color: '#64748B' }}
+              >
+                Cancel
+              </Button>
           <Button
             onClick={deleteCamera}
-            variant="contained"
             color="error"
-            disabled={loading}
-          >
-            {loading ? 'Deleting...' : 'Delete'}
+                variant="contained"
+                sx={{
+                  background: 'linear-gradient(135deg, #DC2626 0%, #B91C1C 100%)',
+                  color: '#FFFFFF',
+                  '&:hover': {
+                    background: 'linear-gradient(135deg, #EF4444 0%, #DC2626 100%)',
+                    color: '#FFFFFF',
+                  }
+                }}
+              >
+                Delete
           </Button>
         </DialogActions>
       </Dialog>
 
-      {/* Filter Dialog */}
-      <Dialog open={openFilterDialog} onClose={() => setOpenFilterDialog(false)}>
-        <DialogTitle>Filter Cameras</DialogTitle>
+          {/* Enhanced Filter Dialog */}
+          <Dialog 
+            open={openFilterDialog} 
+            onClose={() => setOpenFilterDialog(false)} 
+            maxWidth="sm" 
+            fullWidth
+            PaperProps={{
+              sx: {
+                background: '#FFFFFF',
+                border: '1px solid #E2E8F0',
+                borderRadius: '16px',
+              }
+            }}
+          >
+            <DialogTitle sx={{ 
+              background: 'linear-gradient(135deg, #4CAF50 0%, #388E3C 100%)',
+              color: 'white',
+              fontWeight: 600
+            }}>
+              Filter Cameras
+            </DialogTitle>
         <DialogContent>
           <Grid container spacing={2} sx={{ mt: 1 }}>
             <Grid item xs={12}>
@@ -1253,32 +1766,49 @@ const CameraManagement = () => {
           </Grid>
         </DialogContent>
         <DialogActions>
-          <Button onClick={resetFilters}>Reset Filters</Button>
+              <Button 
+                onClick={resetFilters}
+                sx={{ color: '#64748B' }}
+              >
+                Reset Filters
+              </Button>
           <Button 
             onClick={() => setOpenFilterDialog(false)}
             variant="contained"
-            color="primary"
+                sx={{
+                  background: 'linear-gradient(135deg, #4CAF50 0%, #388E3C 100%)',
+                  '&:hover': {
+                    background: 'linear-gradient(135deg, #81C784 0%, #4CAF50 100%)',
+                  }
+                }}
           >
             Apply Filters
           </Button>
         </DialogActions>
       </Dialog>
 
-      {/* Notification Snackbar */}
+          {/* Enhanced Notification Snackbar */}
       <Snackbar
         open={notification.open}
         autoHideDuration={6000}
         onClose={handleCloseNotification}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+            TransitionComponent={Slide}
       >
         <Alert 
           onClose={handleCloseNotification} 
           severity={notification.severity} 
-          sx={{ width: '100%' }}
+              sx={{ 
+                width: '100%',
+                borderRadius: '8px',
+                fontWeight: 600
+              }}
         >
           {notification.message}
         </Alert>
       </Snackbar>
+        </Paper>
+      </Fade>
     </Container>
   );
 };

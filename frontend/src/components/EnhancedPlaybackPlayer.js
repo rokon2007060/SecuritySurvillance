@@ -14,7 +14,8 @@ import {
   Dialog,
   DialogTitle,
   DialogContent,
-  DialogActions
+  DialogActions,
+  Grid
 } from '@mui/material';
 import {
   PlayArrow,
@@ -32,7 +33,10 @@ import {
   Timeline,
   AccessTime,
   Download,
-  Info
+  Info,
+  Refresh,
+  HealthAndSafety,
+  Close
 } from '@mui/icons-material';
 import axios from 'axios';
 
@@ -48,6 +52,8 @@ import axios from 'axios';
  * - Fullscreen support
  * - Volume control
  * - Download functionality
+ * - Enhanced continuous recording support
+ * - Integrity checks and health monitoring
  */
 const EnhancedPlaybackPlayer = ({ 
   recordingId, 
@@ -56,7 +62,9 @@ const EnhancedPlaybackPlayer = ({
   height = '70vh',
   autoPlay = false,
   showControls = true,
-  enableKeyboardShortcuts = true
+  enableKeyboardShortcuts = true,
+  isContinuous = false, // Enhanced continuous playback support
+  enableHealthMonitoring = true // NEW: Health monitoring for continuous recordings
 }) => {
   const videoRef = useRef(null);
   const containerRef = useRef(null);
@@ -75,20 +83,28 @@ const EnhancedPlaybackPlayer = ({
   const [recordingInfo, setRecordingInfo] = useState(null);
   const [buffering, setBuffering] = useState(false);
   const [showTimeline, setShowTimeline] = useState(false);
+  const [healthStatus, setHealthStatus] = useState(null); // NEW: Health status for continuous recordings
+  const [integrityStatus, setIntegrityStatus] = useState('unknown'); // NEW: File integrity status
+  const [showHealthDialog, setShowHealthDialog] = useState(false); // NEW: Health dialog
+  const [healthCheckInterval, setHealthCheckInterval] = useState(null); // NEW: Health check interval
 
-  // Load recording info
+  // Load recording information
   useEffect(() => {
-    if (recordingId) {
-      loadRecordingInfo();
-    }
-  }, [recordingId]);
+    loadRecordingInfo();
+    setupVideo();
+
+    // Cleanup function
+    return () => {
+      stopHealthMonitoring();
+    };
+  }, [cameraId, recordingId, isContinuous]);
 
   // Set up video element
   useEffect(() => {
-    if (videoRef.current && recordingId) {
+    if (videoRef.current && (recordingId || (isContinuous && cameraId))) {
       setupVideo();
     }
-  }, [recordingId]);
+  }, [recordingId, cameraId, isContinuous]);
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -142,16 +158,74 @@ const EnhancedPlaybackPlayer = ({
 
   const loadRecordingInfo = async () => {
     try {
-      const response = await axios.get(`/api/recordings/${recordingId}`, {
+      if (isContinuous) {
+        await loadContinuousRecordingInfo();
+      } else {
+        const response = await axios.get(`/api/recordings/${recordingId}`, {
+          headers: { 'x-auth-token': localStorage.getItem('token') }
+        });
+
+        if (response.data.success) {
+          setRecordingInfo(response.data.data);
+        }
+      }
+    } catch (error) {
+      console.error('Error loading recording information:', error);
+      setError('Failed to load recording information');
+    }
+  };
+
+  // NEW: Enhanced continuous recording info loading
+  const loadContinuousRecordingInfo = async () => {
+    try {
+      const response = await axios.get(`/api/recordings/camera/${cameraId}/continuous/info`, {
         headers: { 'x-auth-token': localStorage.getItem('token') }
       });
 
       if (response.data.success) {
         setRecordingInfo(response.data.data);
+        setIntegrityStatus(response.data.data.recording.integrityStatus);
       }
     } catch (error) {
-      console.error('Error loading recording info:', error);
-      setError('Failed to load recording information');
+      console.error('Error loading continuous recording info:', error);
+      setError('Failed to load continuous recording information');
+    }
+  };
+
+  // NEW: Load health status for continuous recordings
+  const loadHealthStatus = async () => {
+    if (!isContinuous || !enableHealthMonitoring) return;
+    
+    try {
+      const response = await axios.get(`/api/recordings/camera/${cameraId}/continuous/health`, {
+        headers: { 'x-auth-token': localStorage.getItem('token') }
+      });
+
+      if (response.data.success) {
+        setHealthStatus(response.data.data);
+      }
+    } catch (error) {
+      console.error('Error loading health status:', error);
+    }
+  };
+
+  // NEW: Start health monitoring for continuous recordings
+  const startHealthMonitoring = () => {
+    if (!isContinuous || !enableHealthMonitoring) return;
+    
+    // Load initial health status
+    loadHealthStatus();
+    
+    // Set up periodic health checks
+    const interval = setInterval(loadHealthStatus, 30000); // Check every 30 seconds
+    setHealthCheckInterval(interval);
+  };
+
+  // NEW: Stop health monitoring
+  const stopHealthMonitoring = () => {
+    if (healthCheckInterval) {
+      clearInterval(healthCheckInterval);
+      setHealthCheckInterval(null);
     }
   };
 
@@ -159,17 +233,36 @@ const EnhancedPlaybackPlayer = ({
     const video = videoRef.current;
     if (!video) return;
 
-    // Set video source for continuous recording
-    video.src = `/api/recordings/camera/${cameraId}/stream/${recordingId}`;
+    // NEW: Enhanced video source selection with integrity checks
+    if (isContinuous) {
+      // Add integrity check headers for continuous recordings
+      const headers = {
+        'x-auth-token': localStorage.getItem('token'),
+        'X-Integrity-Check': 'true'
+      };
+      
+      video.src = `/api/recordings/camera/${cameraId}/continuous`;
+      
+      // Add custom headers for fetch if needed
+      if (video.src.startsWith('http')) {
+        // For external URLs, we might need to handle headers differently
+        console.log('Using external continuous recording URL');
+      }
+    } else {
+      video.src = `/api/recordings/camera/${cameraId}/stream/${recordingId}`;
+    }
+    
     video.preload = 'metadata';
 
-    // Event listeners
+    // Enhanced event listeners with better error handling
     video.addEventListener('loadedmetadata', handleLoadedMetadata);
     video.addEventListener('timeupdate', handleTimeUpdate);
     video.addEventListener('ended', handleEnded);
     video.addEventListener('waiting', () => setBuffering(true));
     video.addEventListener('playing', () => setBuffering(false));
     video.addEventListener('error', handleError);
+    video.addEventListener('stalled', handleStalled); // NEW: Handle stalled video
+    video.addEventListener('suspend', handleSuspend); // NEW: Handle suspended video
 
     if (autoPlay) {
       video.play().catch(console.error);
@@ -178,11 +271,39 @@ const EnhancedPlaybackPlayer = ({
     setLoading(false);
   };
 
+  // NEW: Handle stalled video
+  const handleStalled = () => {
+    console.log('Video playback stalled');
+    setBuffering(true);
+    
+    // For continuous recordings, try to reload
+    if (isContinuous) {
+      setTimeout(() => {
+        const video = videoRef.current;
+        if (video && video.readyState === 0) {
+          console.log('Attempting to reload continuous recording');
+          setupVideo();
+        }
+      }, 2000);
+    }
+  };
+
+  // NEW: Handle suspended video
+  const handleSuspend = () => {
+    console.log('Video playback suspended');
+    setBuffering(true);
+  };
+
   const handleLoadedMetadata = () => {
     const video = videoRef.current;
     if (video) {
       setDuration(video.duration);
       setLoading(false);
+      
+      // NEW: For continuous recordings, start health monitoring
+      if (isContinuous && enableHealthMonitoring) {
+        startHealthMonitoring();
+      }
     }
   };
 
@@ -196,12 +317,92 @@ const EnhancedPlaybackPlayer = ({
   const handleEnded = () => {
     setPlaying(false);
     setCurrentTime(0);
+    
+    // NEW: For continuous recordings, don't end - restart
+    if (isContinuous) {
+      console.log('Continuous recording ended, restarting...');
+      setTimeout(() => {
+        setupVideo();
+      }, 1000);
+    }
   };
 
   const handleError = (e) => {
     console.error('Video error:', e);
+    const video = videoRef.current;
+    
+    if (video) {
+      console.error('Video error details:', {
+        error: video.error,
+        networkState: video.networkState,
+        readyState: video.readyState
+      });
+    }
+    
     setError('Failed to load video');
     setLoading(false);
+    
+    // NEW: For continuous recordings, try to recover
+    if (isContinuous) {
+      console.log('Attempting to recover continuous recording...');
+      setTimeout(() => {
+        setupVideo();
+      }, 3000);
+    }
+  };
+
+  // NEW: Restart continuous recording
+  const restartContinuousRecording = async () => {
+    if (!isContinuous) return;
+    
+    try {
+      const response = await axios.post(`/api/recordings/camera/${cameraId}/continuous/restart`, {}, {
+        headers: { 'x-auth-token': localStorage.getItem('token') }
+      });
+
+      if (response.data.success) {
+        console.log('Continuous recording restarted successfully');
+        // Reload the video
+        setupVideo();
+      } else {
+        setError('Failed to restart continuous recording');
+      }
+    } catch (error) {
+      console.error('Error restarting continuous recording:', error);
+      setError('Failed to restart continuous recording');
+    }
+  };
+
+  // NEW: Get health status color
+  const getHealthStatusColor = () => {
+    if (!healthStatus) return 'default';
+    
+    switch (healthStatus.health.status) {
+      case 'excellent':
+        return 'success';
+      case 'good':
+        return 'info';
+      case 'fair':
+        return 'warning';
+      case 'poor':
+        return 'error';
+      default:
+        return 'default';
+    }
+  };
+
+  // NEW: Get integrity status color
+  const getIntegrityStatusColor = () => {
+    switch (integrityStatus) {
+      case 'valid':
+        return 'success';
+      case 'corrupted':
+        return 'error';
+      case 'missing':
+        return 'warning';
+      default:
+        return 'default';
+    }
   };
 
   const togglePlay = () => {
@@ -272,15 +473,26 @@ const EnhancedPlaybackPlayer = ({
 
   const downloadRecording = async () => {
     try {
-      const response = await axios.get(`/api/recordings/camera/${cameraId}/stream/${recordingId}`, {
-        headers: { 'x-auth-token': localStorage.getItem('token') },
-        responseType: 'blob'
-      });
+      let response;
+      if (isContinuous) {
+        response = await axios.get(`/api/recordings/camera/${cameraId}/continuous`, {
+          headers: { 'x-auth-token': localStorage.getItem('token') },
+          responseType: 'blob'
+        });
+      } else {
+        response = await axios.get(`/api/recordings/camera/${cameraId}/stream/${recordingId}`, {
+          headers: { 'x-auth-token': localStorage.getItem('token') },
+          responseType: 'blob'
+        });
+      }
 
       const url = window.URL.createObjectURL(new Blob([response.data]));
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', `continuous_recording_${recordingId}.mp4`);
+      link.setAttribute('download', isContinuous ? 
+        `continuous_recording_${cameraId}.mp4` : 
+        `recording_${recordingId}.mp4`
+      );
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -359,6 +571,30 @@ const EnhancedPlaybackPlayer = ({
         overflow: 'hidden'
       }}
     >
+      {/* NEW: Health status indicator for continuous recordings */}
+      {isContinuous && healthStatus && (
+        <Box sx={{ position: 'absolute', top: 8, right: 8, zIndex: 1000 }}>
+          <Chip
+            label={`Health: ${healthStatus.health.status} (${healthStatus.health.score}%)`}
+            color={getHealthStatusColor()}
+            size="small"
+            onClick={() => setShowHealthDialog(true)}
+            sx={{ cursor: 'pointer' }}
+          />
+        </Box>
+      )}
+
+      {/* NEW: Integrity status indicator */}
+      {isContinuous && integrityStatus !== 'unknown' && (
+        <Box sx={{ position: 'absolute', top: 8, left: 8, zIndex: 1000 }}>
+          <Chip
+            label={`Integrity: ${integrityStatus}`}
+            color={getIntegrityStatusColor()}
+            size="small"
+          />
+        </Box>
+      )}
+
       {/* Video element */}
       <video
         ref={videoRef}
@@ -545,6 +781,30 @@ const EnhancedPlaybackPlayer = ({
         </Box>
       )}
 
+      {/* NEW: Continuous recording controls */}
+      {isContinuous && (
+        <Box sx={{ position: 'absolute', bottom: 60, right: 8, zIndex: 1000 }}>
+          <ButtonGroup size="small" orientation="vertical">
+            <Tooltip title="Restart Continuous Recording">
+              <IconButton
+                onClick={restartContinuousRecording}
+                sx={{ bgcolor: 'rgba(0,0,0,0.7)', color: 'white' }}
+              >
+                <Refresh />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Health Status">
+              <IconButton
+                onClick={() => setShowHealthDialog(true)}
+                sx={{ bgcolor: 'rgba(0,0,0,0.7)', color: 'white' }}
+              >
+                <HealthAndSafety />
+              </IconButton>
+            </Tooltip>
+          </ButtonGroup>
+        </Box>
+      )}
+
       {/* Settings Dialog */}
       <Dialog open={showSettings} onClose={() => setShowSettings(false)} maxWidth="sm" fullWidth>
         <DialogTitle>Playback Settings</DialogTitle>
@@ -585,6 +845,118 @@ const EnhancedPlaybackPlayer = ({
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setShowSettings(false)}>Close</Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* NEW: Health Dialog */}
+      <Dialog
+        open={showHealthDialog}
+        onClose={() => setShowHealthDialog(false)}
+        maxWidth="md"
+        fullWidth
+      >
+        <DialogTitle>
+          <Box display="flex" justifyContent="space-between" alignItems="center">
+            <Typography variant="h6">
+              Continuous Recording Health Status
+            </Typography>
+            <IconButton onClick={() => setShowHealthDialog(false)}>
+              <Close />
+            </IconButton>
+          </Box>
+        </DialogTitle>
+        <DialogContent>
+          {healthStatus && (
+            <Box>
+              <Typography variant="h6" gutterBottom>
+                Camera: {healthStatus.camera.name}
+              </Typography>
+              
+              <Box sx={{ mb: 2 }}>
+                <Typography variant="subtitle1" gutterBottom>
+                  Health Score: {healthStatus.health.score}% ({healthStatus.health.status})
+                </Typography>
+                
+                {healthStatus.health.issues.length > 0 && (
+                  <Alert severity="warning" sx={{ mb: 2 }}>
+                    <Typography variant="subtitle2" gutterBottom>
+                      Issues Detected:
+                    </Typography>
+                    <ul>
+                      {healthStatus.health.issues.map((issue, index) => (
+                        <li key={index}>{issue}</li>
+                      ))}
+                    </ul>
+                  </Alert>
+                )}
+              </Box>
+              
+              <Grid container spacing={2}>
+                <Grid item xs={6}>
+                  <Typography variant="subtitle2">Recording Status</Typography>
+                  <Chip
+                    label={healthStatus.recording.isCurrentlyRecording ? 'Recording' : 'Not Recording'}
+                    color={healthStatus.recording.isCurrentlyRecording ? 'success' : 'error'}
+                    size="small"
+                  />
+                </Grid>
+                
+                <Grid item xs={6}>
+                  <Typography variant="subtitle2">File Status</Typography>
+                  <Chip
+                    label={healthStatus.file.exists ? 'Exists' : 'Missing'}
+                    color={healthStatus.file.exists ? 'success' : 'error'}
+                    size="small"
+                  />
+                </Grid>
+                
+                <Grid item xs={6}>
+                  <Typography variant="subtitle2">Offline Status</Typography>
+                  <Chip
+                    label={healthStatus.offline.isCurrentlyOffline ? 'Offline' : 'Online'}
+                    color={healthStatus.offline.isCurrentlyOffline ? 'error' : 'success'}
+                    size="small"
+                  />
+                </Grid>
+                
+                <Grid item xs={6}>
+                  <Typography variant="subtitle2">Offline Periods</Typography>
+                  <Chip
+                    label={`${healthStatus.offline.periodCount} periods`}
+                    color={healthStatus.offline.periodCount > 0 ? 'warning' : 'success'}
+                    size="small"
+                  />
+                </Grid>
+              </Grid>
+              
+              {healthStatus.recording.session && (
+                <Box sx={{ mt: 2 }}>
+                  <Typography variant="subtitle2" gutterBottom>
+                    Session Details:
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    Stream Type: {healthStatus.recording.session.streamType}
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    Fallback Used: {healthStatus.recording.session.fallbackUsed ? 'Yes' : 'No'}
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    Last Health Check: {new Date(healthStatus.recording.session.lastHealthCheck).toLocaleString()}
+                  </Typography>
+                </Box>
+              )}
+            </Box>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setShowHealthDialog(false)}>
+            Close
+          </Button>
+          {isContinuous && (
+            <Button onClick={restartContinuousRecording} color="primary">
+              Restart Recording
+            </Button>
+          )}
         </DialogActions>
       </Dialog>
     </Box>

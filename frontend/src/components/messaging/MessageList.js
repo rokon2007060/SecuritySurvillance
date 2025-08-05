@@ -478,7 +478,7 @@ const MessageList = ({
           <Button onClick={() => setAcknowledgeDialog({ open: false, messageId: null })}>
             Cancel
           </Button>
-          <Button onClick={handleAcknowledge} variant="contained" color="primary">
+          <Button onClick={handleAcknowledge} variant="contained" color="primary" sx={{ color: '#FFFFFF' }}>
             Acknowledge
           </Button>
         </DialogActions>
@@ -511,7 +511,7 @@ const MessageList = ({
           <Button onClick={() => setDeleteDialog({ open: false, messageId: null, messageSubject: '' })}>
             Cancel
           </Button>
-          <Button onClick={confirmDeleteMessage} variant="contained" color="error">
+          <Button onClick={confirmDeleteMessage} variant="contained" color="error" sx={{ color: '#FFFFFF' }}>
             Delete Message
           </Button>
         </DialogActions>

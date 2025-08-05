@@ -15,9 +15,11 @@ import {
   MenuItem,
   Button,
   Avatar,
-  Chip,
   Badge,
-  ListItemButton
+  Chip,
+  Tooltip,
+  Fade,
+  Slide
 } from '@mui/material';
 import { useNavigate, useLocation } from 'react-router-dom';
 import DashboardIcon from '@mui/icons-material/Dashboard';
@@ -38,6 +40,7 @@ import TimelineIcon from '@mui/icons-material/Timeline';
 import AssignmentIcon from '@mui/icons-material/Assignment';
 import MessageIcon from '@mui/icons-material/Message';
 import NotificationsIcon from '@mui/icons-material/Notifications';
+import NotificationsActiveIcon from '@mui/icons-material/NotificationsActive';
 import { useUser } from '../contexts/UserContext';
 
 const drawerWidth = 280;
@@ -67,63 +70,26 @@ function Layout({ children }) {
     handleMenuClose();
   };
 
-  const getRoleDisplayName = (role) => {
-    switch (role) {
-      case 'admin':
-        return 'Administrator';
-      case 'security_officer':
-        return 'Security Officer';
-      case 'gatekeeper':
-        return 'Gatekeeper';
-      case 'operator':
-        return 'Operator';
-      case 'viewer':
-        return 'Viewer';
-      default:
-        return 'User';
-    }
-  };
-
-  const getRoleIcon = (role) => {
-    switch (role) {
-      case 'admin':
-        return <AdminPanelSettingsIcon />;
-      case 'security_officer':
-        return <SecurityIcon />;
-      case 'gatekeeper':
-        return <MeetingRoomIcon />;
-      case 'operator':
-        return <PersonIcon />;
-      case 'viewer':
-        return <VisibilityIcon />;
-      default:
-        return <PersonIcon />;
-    }
-  };
-
   const getCommonMenuItems = () => {
     if (isAdmin()) {
       return [
-        { text: 'Cameras', icon: <VideocamIcon />, path: '/cameras' },
-        { text: 'Messages', icon: <MessageIcon />, path: '/messages' },
-        { text: 'Anomalies', icon: <WarningIcon />, path: '/anomalies' },
+        { text: 'Messages', icon: <MessageIcon />, path: '/messages', badge: 3 },
+        { text: 'Anomalies', icon: <WarningIcon />, path: '/anomalies', badge: 5 },
         { text: 'Settings', icon: <SettingsIcon />, path: '/settings' },
       ];
     } else if (isSecurityOfficer()) {
       return [
-        { text: 'Cameras', icon: <VideocamIcon />, path: '/cameras' },
-        { text: 'Messages', icon: <MessageIcon />, path: '/messages' },
-        { text: 'Anomalies', icon: <WarningIcon />, path: '/anomalies' },
+        { text: 'Messages', icon: <MessageIcon />, path: '/messages', badge: 2 },
+        { text: 'Anomalies', icon: <WarningIcon />, path: '/anomalies', badge: 3 },
       ];
     } else if (isOperator()) {
       return [
-        { text: 'Cameras', icon: <VideocamIcon />, path: '/cameras' },
-        { text: 'Messages', icon: <MessageIcon />, path: '/messages' },
-        { text: 'Anomalies', icon: <WarningIcon />, path: '/anomalies' },
+        { text: 'Messages', icon: <MessageIcon />, path: '/messages', badge: 1 },
+        { text: 'Anomalies', icon: <WarningIcon />, path: '/anomalies', badge: 2 },
       ];
     } else if (isGatekeeper()) {
       return [
-        { text: 'Messages', icon: <MessageIcon />, path: '/messages' },
+        { text: 'Messages', icon: <MessageIcon />, path: '/messages', badge: 1 },
       ];
     } else if (isViewer()) {
       return [
@@ -138,220 +104,298 @@ function Layout({ children }) {
   const getRoleSpecificMenuItems = () => {
     if (isAdmin()) {
       return [
-        { text: 'Admin Dashboard', icon: <DashboardIcon />, path: '/admin-dashboard' },
-        { text: 'Camera Management', icon: <VideocamIcon />, path: '/camera-management' },
-        { text: 'Anomaly Review', icon: <AssignmentIcon />, path: '/anomaly-review' },
+        { text: 'Admin Dashboard', icon: <AdminPanelSettingsIcon />, path: '/admin-dashboard', primary: true },
+        { text: 'User Management', icon: <PersonIcon />, path: '/admin-dashboard/users' },
+        { text: 'Camera Management', icon: <VideocamIcon />, path: '/admin-dashboard/cameras' },
+        { text: 'System Settings', icon: <SettingsIcon />, path: '/admin-dashboard/settings' },
+        { text: 'Activity Logs', icon: <HistoryIcon />, path: '/admin-dashboard/activity' },
+        { text: 'Analytics', icon: <TimelineIcon />, path: '/admin-dashboard/analytics' },
+        { text: 'Camera Assignments', icon: <AssignmentIcon />, path: '/admin-dashboard/assignments' },
       ];
     } else if (isSecurityOfficer()) {
       return [
-        { text: 'Security Dashboard', icon: <DashboardIcon />, path: '/security-dashboard' },
-        { text: 'Anomaly Review', icon: <AssignmentIcon />, path: '/anomaly-review' },
+        { text: 'Security Dashboard', icon: <SecurityIcon />, path: '/security-dashboard', primary: true },
       ];
     } else if (isGatekeeper()) {
       return [
-        { text: 'Gatekeeper Dashboard', icon: <DashboardIcon />, path: '/gatekeeper-dashboard' },
+        { text: 'Gatekeeper Dashboard', icon: <MeetingRoomIcon />, path: '/gatekeeper-dashboard', primary: true },
       ];
     } else if (isOperator()) {
       return [
-        { text: 'Operator Dashboard', icon: <DashboardIcon />, path: '/operator-dashboard' },
+        { text: 'Operator Dashboard', icon: <LocalPoliceIcon />, path: '/operator-dashboard', primary: true },
       ];
     } else if (isViewer()) {
       return [
-        { text: 'Viewer Dashboard', icon: <DashboardIcon />, path: '/viewer-dashboard' },
+        { text: 'Viewer Dashboard', icon: <VisibilityIcon />, path: '/viewer-dashboard', primary: true },
       ];
     }
-    
     return [];
   };
 
   const getSettingsMenuItem = () => {
-    if (isAdmin() || isSecurityOfficer()) {
-      return { text: 'Settings', icon: <SettingsIcon />, path: '/settings' };
-    }
-    return null;
+    // Only admins can access settings
+    return [];
   };
 
   const menuItems = [
     ...getRoleSpecificMenuItems(),
     ...getCommonMenuItems(),
+    ...getSettingsMenuItem(),
   ];
 
-  const settingsItem = getSettingsMenuItem();
-  if (settingsItem) {
-    menuItems.push(settingsItem);
-  }
-
   const drawer = (
-    <Box sx={{ 
-      background: 'linear-gradient(180deg, #1e3a8a 0%, #1e40af 100%)',
-      height: '100%',
-      color: 'white'
-    }}>
+    <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       <Toolbar sx={{ 
-        display: 'flex', 
-        alignItems: 'center', 
-        justifyContent: 'center',
-        py: 3
+        background: 'linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)',
+        color: 'white',
+        minHeight: '80px !important',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center'
       }}>
-        <SecurityIcon sx={{ fontSize: 32, mr: 2 }} />
-        <Typography variant="h5" sx={{ fontWeight: 700 }}>
+        <Box sx={{ textAlign: 'center' }}>
+        <Typography 
+          variant="h6" 
+            sx={{ 
+              fontWeight: 700,
+              fontSize: '1.25rem',
+              letterSpacing: '0.5px',
+              textShadow: '0 2px 4px rgba(0,0,0,0.3)'
+          }}
+        >
           Security System
         </Typography>
+          <Typography 
+            variant="caption" 
+            sx={{ 
+              opacity: 0.9,
+              fontSize: '0.75rem',
+              letterSpacing: '1px'
+            }}
+          >
+            ENTERPRISE GRADE
+          </Typography>
+        </Box>
       </Toolbar>
       
-      <Divider sx={{ backgroundColor: 'rgba(255, 255, 255, 0.2)', mx: 2 }} />
+      <Divider sx={{ borderColor: '#475569' }} />
       
-      <Box sx={{ p: 2, mb: 2 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-          <Avatar sx={{ 
-            bgcolor: 'rgba(255, 255, 255, 0.2)', 
-            mr: 2,
-            width: 48,
-            height: 48
-          }}>
-            {getRoleIcon(user?.role)}
-          </Avatar>
-          <Box>
-            <Typography variant="body1" sx={{ fontWeight: 600, color: 'white' }}>
-              {user?.name || 'User'}
-            </Typography>
-            <Chip
-              label={getRoleDisplayName(user?.role)}
-              size="small"
-              sx={{ 
-                backgroundColor: 'rgba(255, 255, 255, 0.2)',
-                color: 'white',
-                fontWeight: 500,
-                fontSize: '0.75rem'
-              }}
-            />
-          </Box>
-        </Box>
-      </Box>
-
-      <List sx={{ px: 2 }}>
-        {menuItems.map((item) => (
-          <ListItem key={item.text} disablePadding sx={{ mb: 1 }}>
-            <ListItemButton
-              onClick={() => navigate(item.path)}
-              selected={location.pathname === item.path}
-              sx={{
-                borderRadius: 2,
-                color: 'white',
-                '&.Mui-selected': {
-                  backgroundColor: 'rgba(255, 255, 255, 0.2)',
+      <Box sx={{ flex: 1, overflow: 'auto' }}>
+        <List sx={{ py: 1 }}>
+          {menuItems.map((item, index) => {
+            const isSelected = location.pathname === item.path;
+            const isPrimary = item.primary;
+            
+            return (
+              <ListItem
+                key={item.text}
+                sx={{
+                  mx: 1,
+                  mb: 0.5,
+                  borderRadius: '12px',
+                  backgroundColor: isSelected 
+                    ? 'linear-gradient(135deg, rgba(37, 99, 235, 0.15) 0%, rgba(29, 78, 216, 0.15) 100%)'
+                    : 'transparent',
+                  border: isSelected ? '1px solid rgba(37, 99, 235, 0.3)' : '1px solid transparent',
+                  transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
                   '&:hover': {
-                    backgroundColor: 'rgba(255, 255, 255, 0.25)'
-                  }
-                },
-                '&:hover': {
-                  backgroundColor: 'rgba(255, 255, 255, 0.1)'
-                }
-              }}
-            >
-              <ListItemIcon sx={{ color: 'white', minWidth: 40 }}>
-                {item.icon}
-              </ListItemIcon>
-              <ListItemText 
-                primary={item.text} 
-                sx={{ 
-                  '& .MuiListItemText-primary': {
-                    fontWeight: 500
-                  }
+                    backgroundColor: isSelected 
+                      ? 'linear-gradient(135deg, rgba(37, 99, 235, 0.2) 0%, rgba(29, 78, 216, 0.2) 100%)'
+                      : 'rgba(248, 250, 252, 0.05)',
+                    transform: 'translateX(4px)',
+                  },
+                  ...(isPrimary && {
+                    mt: 2,
+                    mb: 1,
+                    backgroundColor: 'rgba(220, 38, 38, 0.1)',
+                    border: '1px solid rgba(220, 38, 38, 0.3)',
+                    '&:hover': {
+                      backgroundColor: 'rgba(220, 38, 38, 0.15)',
+                    }
+                  })
                 }}
-              />
-            </ListItemButton>
-          </ListItem>
-        ))}
-      </List>
+                onClick={() => {
+                  navigate(item.path);
+                  setMobileOpen(false);
+                }}
+              >
+                <ListItemIcon sx={{ 
+                  color: isSelected ? '#3B82F6' : isPrimary ? '#EF4444' : '#CBD5E1',
+                  minWidth: '40px'
+                }}>
+                  {item.icon}
+                </ListItemIcon>
+                <ListItemText 
+                  primary={item.text} 
+                  sx={{
+                    '& .MuiListItemText-primary': {
+                      fontWeight: isSelected || isPrimary ? 600 : 400,
+                      color: isSelected ? '#3B82F6' : isPrimary ? '#EF4444' : '#F1F5F9',
+                      fontSize: isPrimary ? '0.95rem' : '0.875rem',
+                    }
+                  }}
+                />
+                {item.badge && (
+                  <Badge 
+                    badgeContent={item.badge} 
+                    color="error"
+                    sx={{
+                      '& .MuiBadge-badge': {
+                        backgroundColor: '#EF4444',
+                        color: 'white',
+                        fontWeight: 600,
+                        fontSize: '0.7rem',
+                      }
+                    }}
+                  />
+                )}
+              </ListItem>
+            );
+          })}
+        </List>
+      </Box>
+      
+      <Divider sx={{ borderColor: '#475569' }} />
+      
+      <Box sx={{ p: 2 }}>
+        <Chip
+          label={`${user?.role?.toUpperCase() || 'USER'}`}
+          color="primary"
+          size="small"
+          sx={{ 
+            width: '100%',
+            fontWeight: 600,
+            fontSize: '0.75rem',
+            letterSpacing: '0.5px'
+          }}
+        />
+      </Box>
     </Box>
   );
 
   return (
     <Box sx={{ display: 'flex' }}>
-      {/* App Bar */}
-      <AppBar
-        position="fixed"
-        sx={{
-          width: { sm: `calc(100% - ${drawerWidth}px)` },
-          ml: { sm: `${drawerWidth}px` },
-          background: 'linear-gradient(135deg, #1e3a8a 0%, #1e40af 100%)',
-          boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+      <AppBar 
+        position="fixed" 
+        sx={{ 
+          zIndex: (theme) => theme.zIndex.drawer + 1,
+          background: 'linear-gradient(135deg, #0F172A 0%, #1E293B 100%)',
+          backdropFilter: 'blur(10px)',
+          borderBottom: '1px solid #475569',
+          boxShadow: '0 4px 20px rgba(0, 0, 0, 0.3)'
         }}
       >
-        <Toolbar>
+        <Toolbar sx={{ minHeight: '70px !important' }}>
           <IconButton
             color="inherit"
             aria-label="open drawer"
             edge="start"
             onClick={handleDrawerToggle}
-            sx={{ mr: 2, display: { sm: 'none' } }}
+            sx={{ 
+              mr: 2, 
+              display: { sm: 'none' },
+              '&:hover': {
+                backgroundColor: 'rgba(248, 250, 252, 0.1)',
+              }
+            }}
           >
             <MenuIcon />
           </IconButton>
           
-          <Typography variant="h6" noWrap component="div" sx={{ flexGrow: 1, fontWeight: 600 }}>
-            Professional Security Surveillance System
+          <Typography 
+            variant="h6" 
+            noWrap 
+            component="div" 
+            sx={{ 
+              flexGrow: 1,
+              cursor: 'pointer',
+              fontWeight: 700,
+              fontSize: '1.5rem',
+              background: 'linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)',
+              backgroundClip: 'text',
+              WebkitBackgroundClip: 'text',
+              WebkitTextFillColor: 'transparent',
+              '&:hover': {
+                background: 'linear-gradient(135deg, #3B82F6 0%, #2563EB 100%)',
+                backgroundClip: 'text',
+                WebkitBackgroundClip: 'text',
+              }
+            }}
+            onClick={() => navigate('/')}
+          >
+            Anomaly Detection System
           </Typography>
           
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-            <IconButton color="inherit">
-              <Badge badgeContent={4} color="error">
-                <NotificationsIcon />
-              </Badge>
-            </IconButton>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Tooltip title="Notifications">
+              <IconButton 
+                color="inherit"
+                sx={{ 
+                  '&:hover': {
+                    backgroundColor: 'rgba(248, 250, 252, 0.1)',
+                  }
+                }}
+              >
+                <Badge badgeContent={4} color="error">
+                  <NotificationsActiveIcon />
+                </Badge>
+              </IconButton>
+            </Tooltip>
             
-            <IconButton
-              onClick={handleMenuOpen}
-              sx={{ color: 'white' }}
-            >
-              <Avatar sx={{ 
-                bgcolor: 'rgba(255, 255, 255, 0.2)',
-                width: 40,
-                height: 40
-              }}>
-                {getRoleIcon(user?.role)}
-              </Avatar>
-            </IconButton>
+            {user && (
+              <>
+                <Button 
+                  color="inherit" 
+                  onClick={handleMenuOpen}
+                  startIcon={<AccountCircleIcon />}
+                  sx={{
+                    textTransform: 'none',
+                    fontWeight: 600,
+                    '&:hover': {
+                      backgroundColor: 'rgba(248, 250, 252, 0.1)',
+                    }
+                  }}
+                >
+                  {user.username || user.email}
+                </Button>
+                <Menu
+                  anchorEl={anchorEl}
+                  open={Boolean(anchorEl)}
+                  onClose={handleMenuClose}
+                  TransitionComponent={Fade}
+                  PaperProps={{
+                    sx: {
+                      background: 'linear-gradient(145deg, #1E293B 0%, #334155 100%)',
+                      border: '1px solid #475569',
+                      borderRadius: '12px',
+                      boxShadow: '0 8px 32px rgba(0, 0, 0, 0.4)',
+                      minWidth: '200px',
+                    }
+                  }}
+                >
+                  <MenuItem disabled>
+                    <Typography variant="body2" color="textSecondary" sx={{ fontWeight: 600 }}>
+                      Role: {user.role?.toUpperCase()}
+                    </Typography>
+                  </MenuItem>
+                  <Divider sx={{ borderColor: '#475569' }} />
+                  <MenuItem onClick={handleLogout} sx={{ 
+                    '&:hover': {
+                      backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                    }
+                  }}>
+                    <ListItemIcon>
+                      <ExitToAppIcon fontSize="small" color="error" />
+                    </ListItemIcon>
+                    <ListItemText primary="Logout" />
+                  </MenuItem>
+                </Menu>
+              </>
+            )}
           </Box>
         </Toolbar>
       </AppBar>
-
-      {/* Profile Menu */}
-      <Menu
-        anchorEl={anchorEl}
-        open={Boolean(anchorEl)}
-        onClose={handleMenuClose}
-        PaperProps={{
-          sx: {
-            borderRadius: 2,
-            boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)',
-            mt: 1
-          }
-        }}
-      >
-        <MenuItem onClick={handleMenuClose}>
-          <ListItemIcon>
-            <PersonIcon fontSize="small" />
-          </ListItemIcon>
-          Profile
-        </MenuItem>
-        <MenuItem onClick={handleMenuClose}>
-          <ListItemIcon>
-            <SettingsIcon fontSize="small" />
-          </ListItemIcon>
-          Settings
-        </MenuItem>
-        <Divider />
-        <MenuItem onClick={handleLogout}>
-          <ListItemIcon>
-            <ExitToAppIcon fontSize="small" />
-          </ListItemIcon>
-          Logout
-        </MenuItem>
-      </Menu>
-
-      {/* Drawer */}
+      
       <Box
         component="nav"
         sx={{ width: { sm: drawerWidth }, flexShrink: { sm: 0 } }}
@@ -368,7 +412,8 @@ function Layout({ children }) {
             '& .MuiDrawer-paper': { 
               boxSizing: 'border-box', 
               width: drawerWidth,
-              background: 'linear-gradient(180deg, #1e3a8a 0%, #1e40af 100%)'
+              background: 'linear-gradient(180deg, #0F172A 0%, #1E293B 100%)',
+              borderRight: '1px solid #475569',
             },
           }}
         >
@@ -381,7 +426,8 @@ function Layout({ children }) {
             '& .MuiDrawer-paper': { 
               boxSizing: 'border-box', 
               width: drawerWidth,
-              background: 'linear-gradient(180deg, #1e3a8a 0%, #1e40af 100%)'
+              background: 'linear-gradient(180deg, #0F172A 0%, #1E293B 100%)',
+              borderRight: '1px solid #475569',
             },
           }}
           open
@@ -389,20 +435,23 @@ function Layout({ children }) {
           {drawer}
         </Drawer>
       </Box>
-
-      {/* Main Content */}
+      
       <Box
         component="main"
         sx={{
           flexGrow: 1,
           p: 3,
           width: { sm: `calc(100% - ${drawerWidth}px)` },
-          background: 'linear-gradient(135deg, #f8fafc 0%, #ffffff 100%)',
-          minHeight: '100vh'
+          background: '#FFFFFF',
+          minHeight: '100vh',
         }}
       >
         <Toolbar />
-        {children}
+        <Slide direction="up" in={true} mountOnEnter unmountOnExit>
+          <Box>
+            {children}
+          </Box>
+        </Slide>
       </Box>
     </Box>
   );

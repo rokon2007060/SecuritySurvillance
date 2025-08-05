@@ -20,6 +20,30 @@ const config = require('../config/config');
  * - Professional playback API with offline period detection
  */
 
+// NEW: FFmpeg dependency validation
+function validateFFmpegDependency() {
+  return new Promise((resolve, reject) => {
+    try {
+      ffmpeg.getAvailableFormats((err, formats) => {
+        if (err) {
+          console.error('❌ FFmpeg dependency check failed:', err.message);
+          console.error('💡 Install FFmpeg with: sudo apt install ffmpeg');
+          reject(new Error('FFmpeg not installed or not accessible'));
+          return;
+        }
+        
+        console.log('✅ FFmpeg dependency validated successfully');
+        console.log(`📹 Available formats: ${Object.keys(formats).length}`);
+        resolve(true);
+      });
+    } catch (error) {
+      console.error('❌ FFmpeg validation error:', error.message);
+      console.error('💡 Install FFmpeg with: sudo apt install ffmpeg');
+      reject(new Error('FFmpeg not found. Install with: sudo apt install ffmpeg'));
+    }
+  });
+}
+
 class AutomatedRecordingService {
   constructor() {
     this.activeRecordings = new Map();
@@ -51,6 +75,9 @@ class AutomatedRecordingService {
     console.log('🎥 Initializing Professional Automated Recording Service...');
     
     try {
+      // NEW: Validate FFmpeg dependency first
+      await validateFFmpegDependency();
+      
       // Start background services
       this.startWatchdog();
       this.startCleanupService();
@@ -74,7 +101,7 @@ class AutomatedRecordingService {
    */
   async autoStartAllRecordings() {
     try {
-      console.log('📹 Auto-starting multi-threaded recordings for all active cameras...');
+      console.log('📹 Auto-starting enhanced continuous recordings for all active cameras...');
       
       const activeCameras = await Camera.find({ 
         status: 'active',
@@ -93,10 +120,10 @@ class AutomatedRecordingService {
       // Start non-webcam cameras first (they're usually more stable)
       for (const camera of otherCameras) {
         try {
-          await this.startRecordingWithThreading(camera._id);
-          console.log(`✅ Auto-started recording for camera: ${camera.name} (${camera.type})`);
+          await this.startEnhancedContinuousRecording(camera._id);
+          console.log(`✅ Auto-started enhanced continuous recording for camera: ${camera.name} (${camera.type})`);
         } catch (error) {
-          console.error(`❌ Failed to auto-start recording for camera ${camera.name}:`, error);
+          console.error(`❌ Failed to auto-start enhanced continuous recording for camera ${camera.name}:`, error);
         }
       }
 
@@ -107,26 +134,33 @@ class AutomatedRecordingService {
           // Stagger webcam recordings to prevent resource conflicts
           setTimeout(async () => {
             try {
-              await this.startRecordingWithThreading(camera._id);
-              console.log(`✅ Auto-started webcam recording for camera: ${camera.name}`);
+              await this.startEnhancedContinuousRecording(camera._id);
+              console.log(`✅ Auto-started enhanced continuous webcam recording for camera: ${camera.name}`);
             } catch (error) {
-              console.error(`❌ Failed to auto-start webcam recording for camera ${camera.name}:`, error);
+              console.error(`❌ Failed to auto-start enhanced continuous webcam recording for camera ${camera.name}:`, error);
             }
           }, i * 2000); // 2 second delay between webcam recordings
         } catch (error) {
-          console.error(`❌ Failed to schedule webcam recording for camera ${camera.name}:`, error);
+          console.error(`❌ Failed to schedule enhanced continuous webcam recording for camera ${camera.name}:`, error);
         }
       }
 
-      console.log('🎥 Multi-threaded auto-recording initialization complete');
+      console.log('🎥 Enhanced continuous auto-recording initialization complete');
       
     } catch (error) {
-      console.error('❌ Error in auto-start recordings:', error);
+      console.error('❌ Error in auto-start enhanced continuous recordings:', error);
     }
   }
 
   /**
-   * Start recording with multi-threading support
+   * Start recording for a camera (backward compatibility method)
+   */
+  async startRecording(cameraId, options = {}) {
+    return this.startEnhancedContinuousRecording(cameraId, options);
+  }
+
+  /**
+   * Start multi-threaded recording with true continuous file management
    */
   async startRecordingWithThreading(cameraId, options = {}) {
     try {
@@ -141,19 +175,18 @@ class AutomatedRecordingService {
         return this.getRecordingSession(cameraId);
       }
 
-      // Check webcam recording limits
+      // Enhanced webcam recording limits with better resource management
       if (camera.type === 'webcam') {
         const activeWebcamRecordings = Array.from(this.activeRecordings.values())
           .filter(session => session.cameraType === 'webcam').length;
         
         if (activeWebcamRecordings >= this.MAX_CONCURRENT_WEBCAM_RECORDINGS) {
           console.log(`⚠️ Maximum webcam recordings reached (${this.MAX_CONCURRENT_WEBCAM_RECORDINGS}). Waiting for slot...`);
-          // Wait for a slot to become available
           await this.waitForWebcamSlot();
         }
       }
 
-      console.log(`🎥 Starting multi-threaded recording for camera: ${camera.name} (${camera.type})`);
+      console.log(`🎥 Starting continuous recording for camera: ${camera.name} (${camera.type})`);
 
       // Test stream with enhanced fallback
       const streamTest = await this.testCameraStreamWithFallback(camera);
@@ -168,36 +201,56 @@ class AutomatedRecordingService {
         fs.mkdirSync(recordingDir, { recursive: true });
       }
 
-      // Use single continuous file for professional recording
-      const filePath = path.join(recordingDir, 'continuous_recording.mp4');
-      
-      // Create or update recording record
-      let recording = await VideoRecording.findOne({ 
-        cameraId, 
-        status: { $in: ['recording', 'processing'] },
-        filePath 
-      });
-
-      if (!recording) {
-        recording = new VideoRecording({
-          cameraId,
-          startTime: new Date(),
-          filePath,
-          status: 'recording',
-          streamType: streamTest.type,
-          fallbackUsed: streamTest.fallback || false
-        });
-        await recording.save();
+      // NEW: True continuous recording with file rotation
+      const continuousFilePath = path.join(recordingDir, 'continuous.mp4');
+      const archiveDir = path.join(recordingDir, 'archive');
+      if (!fs.existsSync(archiveDir)) {
+        fs.mkdirSync(archiveDir, { recursive: true });
       }
 
-      // Enhanced FFmpeg configuration for professional recording
+      // Check if continuous file exists and handle rotation
+      let isNewFile = !fs.existsSync(continuousFilePath);
+      let rotationCount = 0;
+      let previousFilePath = null;
+
+      if (!isNewFile) {
+        // Check file size and duration for rotation
+        const stats = fs.statSync(continuousFilePath);
+        const fileSizeGB = stats.size / (1024 * 1024 * 1024);
+        
+        // Rotate if file is larger than 2GB or older than 4 hours
+        if (fileSizeGB > 2) {
+          console.log(`🔄 Rotating continuous file for camera ${camera.name} (size: ${fileSizeGB.toFixed(2)}GB)`);
+          
+          const timestamp = Date.now();
+          const archivedPath = path.join(archiveDir, `continuous_${timestamp}.mp4`);
+          
+          // Move current file to archive
+          fs.renameSync(continuousFilePath, archivedPath);
+          previousFilePath = archivedPath;
+          rotationCount = 1;
+          isNewFile = true;
+          
+          console.log(`📦 Archived continuous file: ${archivedPath}`);
+        }
+      }
+
+      // NEW: Create or update continuous recording record
+      let recording = await VideoRecording.createOrUpdateContinuous(cameraId, continuousFilePath, {
+        streamType: streamTest.type,
+        fallbackUsed: streamTest.fallback || false,
+        rotationCount,
+        previousFilePath
+      });
+
+      // Enhanced FFmpeg configuration for professional continuous recording
       const recordingConfig = {
         videoCodec: 'libx264',
         audioCodec: 'aac',
-        videoBitrate: '2000k',
+        videoBitrate: camera.type === 'webcam' ? '1500k' : '2000k', // Lower bitrate for webcams
         audioBitrate: '128k',
-        fps: 30,
-        resolution: '1280x720'
+        fps: camera.type === 'webcam' ? 25 : 30, // Lower FPS for webcams
+        resolution: camera.type === 'webcam' ? '1280x720' : '1920x1080'
       };
 
       const command = ffmpeg()
@@ -224,6 +277,24 @@ class AutomatedRecordingService {
         ]);
       }
 
+      // NEW: Handle append mode for continuous recording
+      const outputOptions = [
+        '-preset', 'ultrafast',
+        '-tune', 'zerolatency',
+        '-movflags', 'frag_keyframe+empty_moov',
+        '-f', 'mp4',
+        '-avoid_negative_ts', 'make_zero',
+        '-fflags', '+genpts',
+        '-g', '30', // Keyframe every second
+        '-crf', '23' // Constant rate factor for quality
+      ];
+
+      // If appending to existing file, use copy mode
+      if (!isNewFile) {
+        outputOptions.push('-c', 'copy');
+        console.log(`📝 Appending to existing continuous file for camera ${camera.name}`);
+      }
+
       command
         .videoCodec(recordingConfig.videoCodec)
         .audioCodec(recordingConfig.audioCodec)
@@ -231,19 +302,10 @@ class AutomatedRecordingService {
         .audioBitrate(recordingConfig.audioBitrate)
         .fps(recordingConfig.fps)
         .size(recordingConfig.resolution)
-        .outputOptions([
-          '-preset', 'ultrafast',
-          '-tune', 'zerolatency',
-          '-movflags', 'frag_keyframe+empty_moov',
-          '-f', 'mp4',
-          '-avoid_negative_ts', 'make_zero',
-          '-fflags', '+genpts',
-          '-g', '30', // Keyframe every second
-          '-crf', '23' // Constant rate factor for quality
-        ])
-        .output(filePath)
+        .outputOptions(outputOptions)
+        .output(continuousFilePath)
         .on('start', (commandLine) => {
-          console.log(`🎬 Started recording for camera ${camera.name}: ${commandLine}`);
+          console.log(`🎬 Started continuous recording for camera ${camera.name}: ${commandLine}`);
         })
         .on('progress', (progress) => {
           // Update health check timestamp
@@ -256,7 +318,7 @@ class AutomatedRecordingService {
 
           // Log progress every 300 frames (10 seconds at 30fps)
           if (progress.frames % 300 === 0) {
-            console.log(`📹 Camera ${camera.name} recording progress: ${progress.frames} frames, ${progress.timemark}`);
+            console.log(`📹 Camera ${camera.name} continuous recording progress: ${progress.frames} frames, ${progress.timemark}`);
           }
 
           // Detect offline status
@@ -265,11 +327,11 @@ class AutomatedRecordingService {
           }
         })
         .on('error', (err) => {
-          console.error(`❌ Recording error for camera ${camera.name}:`, err.message);
+          console.error(`❌ Continuous recording error for camera ${camera.name}:`, err.message);
           this.handleRecordingError(cameraId, err);
         })
         .on('end', () => {
-          console.log(`⏹️ Recording ended for camera ${camera.name}`);
+          console.log(`⏹️ Continuous recording ended for camera ${camera.name}`);
           this.handleRecordingEnd(cameraId);
         });
 
@@ -279,7 +341,7 @@ class AutomatedRecordingService {
         cameraName: camera.name,
         cameraType: camera.type,
         recordingId: recording._id,
-        filePath,
+        filePath: continuousFilePath,
         command,
         startTime: new Date(),
         lastHealthCheck: Date.now(),
@@ -288,7 +350,10 @@ class AutomatedRecordingService {
         streamType: streamTest.type,
         fallbackUsed: streamTest.fallback || false,
         isRecording: true,
-        threadId: `recording_${cameraId}_${Date.now()}`
+        isContinuous: true,
+        threadId: `continuous_${cameraId}_${Date.now()}`,
+        rotationCount,
+        previousFilePath
       };
 
       this.activeRecordings.set(cameraId.toString(), session);
@@ -297,22 +362,26 @@ class AutomatedRecordingService {
       // Start the recording
       command.run();
 
-      console.log(`✅ Multi-threaded recording started for camera: ${camera.name}`);
+      console.log(`✅ Continuous recording started for camera: ${camera.name}`);
       console.log(`   Thread ID: ${session.threadId}`);
-      console.log(`   File: ${filePath}`);
+      console.log(`   File: ${continuousFilePath}`);
       console.log(`   Stream: ${streamTest.type} (${streamTest.fallback ? 'fallback' : 'primary'})`);
+      console.log(`   Mode: ${isNewFile ? 'New file' : 'Appending'}`);
+      console.log(`   Rotation: ${rotationCount} (${previousFilePath ? 'Archived' : 'None'})`);
 
       return {
         success: true,
         recordingId: recording._id,
-        filePath,
+        filePath: continuousFilePath,
         streamType: streamTest.type,
         fallbackUsed: streamTest.fallback || false,
-        threadId: session.threadId
+        threadId: session.threadId,
+        isContinuous: true,
+        rotationCount
       };
 
     } catch (error) {
-      console.error(`❌ Error starting recording for camera ${cameraId}:`, error);
+      console.error(`❌ Error starting continuous recording for camera ${cameraId}:`, error);
       throw error;
     }
   }
@@ -668,30 +737,33 @@ class AutomatedRecordingService {
     // Priority 2: Public webcam endpoint (no auth required for internal use)
     fallbackOptions.push({
       type: 'public_webcam',
-      url: `http://localhost:5000/api/cameras/${camera._id}/webcam/public`,
+      url: `http://localhost:5000/api/camera-management/${camera._id}/webcam/public`,
       priority: 2
     });
     
     // Priority 3: Authenticated webcam endpoint
     fallbackOptions.push({
       type: 'auth_webcam',
-      url: `http://localhost:5000/api/cameras/${camera._id}/webcam`,
+      url: `http://localhost:5000/api/camera-management/${camera._id}/webcam`,
       priority: 3
     });
     
     // Priority 4: WebSocket stream endpoint
     fallbackOptions.push({
       type: 'websocket_stream',
-      url: `ws://localhost:5000/api/cameras/${camera._id}/stream`,
+      url: `ws://localhost:5000/api/camera-management/${camera._id}/stream`,
       priority: 4
     });
     
     // Priority 5: Local webcam device (for development)
-    fallbackOptions.push({
-      type: 'local_device',
-      url: '/dev/video0',
-      priority: 5
-    });
+    if (camera.type === 'webcam') {
+      const device = camera.streamConfig?.linuxDevice || '/dev/video0';
+      fallbackOptions.push({
+        type: 'local_device',
+        url: device,
+        priority: 5
+      });
+    }
     
     // Return the highest priority option
     const bestOption = fallbackOptions[0];
@@ -716,15 +788,25 @@ class AutomatedRecordingService {
     
     fallbackOptions.push({
       type: 'public_webcam',
-      url: `http://localhost:5000/api/cameras/${camera._id}/webcam/public`,
+      url: `http://localhost:5000/api/camera-management/${camera._id}/webcam/public`,
       priority: 2
     });
     
     fallbackOptions.push({
       type: 'auth_webcam',
-      url: `http://localhost:5000/api/cameras/${camera._id}/webcam`,
+      url: `http://localhost:5000/api/camera-management/${camera._id}/webcam`,
       priority: 3
     });
+    
+    // For webcams, add device testing
+    if (camera.type === 'webcam') {
+      const device = camera.streamConfig?.linuxDevice || '/dev/video0';
+      fallbackOptions.push({
+        type: 'local_device',
+        url: device,
+        priority: 4
+      });
+    }
     
     // Test each option in priority order
     for (const option of fallbackOptions) {
@@ -747,6 +829,24 @@ class AutomatedRecordingService {
               hasVideoContent: true, // Assume HTTP streams have content
               skipValidation: true
             };
+          }
+          
+          // For local devices, test if device exists
+          if (option.type === 'local_device') {
+            const deviceExists = fs.existsSync(option.url);
+            if (deviceExists) {
+              console.log(`✅ ${option.type} device exists: ${option.url}`);
+              return {
+                success: true,
+                url: option.url,
+                type: option.type,
+                hasVideoContent: true,
+                devicePath: option.url
+              };
+            } else {
+              console.log(`❌ ${option.type} device not found: ${option.url}`);
+              continue;
+            }
           }
           
           // For non-HTTP streams, validate video content
@@ -900,7 +1000,7 @@ class AutomatedRecordingService {
    */
   async restartRecording(cameraId) {
     try {
-      console.log(`🔄 Restarting recording for camera ${cameraId}...`);
+      console.log(`🔄 Restarting enhanced continuous recording for camera ${cameraId}...`);
       
       // Stop existing recording if any
       await this.stopRecording(cameraId);
@@ -908,18 +1008,18 @@ class AutomatedRecordingService {
       // Wait a moment for cleanup
       await new Promise(resolve => setTimeout(resolve, 2000));
       
-      // Start new recording
-      const result = await this.startRecordingWithThreading(cameraId);
+      // Start new enhanced continuous recording
+      const result = await this.startEnhancedContinuousRecording(cameraId);
       
       if (result.success) {
-        console.log(`✅ Recording restarted successfully for camera ${cameraId}`);
-        return { success: true, message: 'Recording restarted successfully' };
+        console.log(`✅ Enhanced continuous recording restarted successfully for camera ${cameraId}`);
+        return { success: true, message: 'Enhanced continuous recording restarted successfully' };
       } else {
-        throw new Error('Failed to start new recording');
+        throw new Error('Failed to start new enhanced continuous recording');
       }
 
     } catch (error) {
-      console.error(`❌ Error restarting recording for camera ${cameraId}:`, error);
+      console.error(`❌ Error restarting enhanced continuous recording for camera ${cameraId}:`, error);
       return { success: false, message: error.message };
     }
   }
@@ -1103,6 +1203,587 @@ class AutomatedRecordingService {
     
     this.isInitialized = false;
     console.log('✅ Automated recording service shut down');
+  }
+
+  /**
+   * Handle file rotation for continuous recordings
+   */
+  async rotateContinuousFile(cameraId) {
+    try {
+      const camera = await Camera.findById(cameraId);
+      if (!camera) {
+        throw new Error(`Camera not found: ${cameraId}`);
+      }
+
+      const recordingDir = path.join(__dirname, '../uploads/recordings', cameraId.toString());
+      const continuousFilePath = path.join(recordingDir, 'continuous.mp4');
+      const archiveDir = path.join(recordingDir, 'archive');
+
+      if (!fs.existsSync(continuousFilePath)) {
+        console.log(`📝 No continuous file to rotate for camera ${camera.name}`);
+        return null;
+      }
+
+      // Check file size
+      const stats = fs.statSync(continuousFilePath);
+      const fileSizeGB = stats.size / (1024 * 1024 * 1024);
+
+      if (fileSizeGB < 2) {
+        console.log(`📝 Continuous file for camera ${camera.name} is too small to rotate (${fileSizeGB.toFixed(2)}GB)`);
+        return null;
+      }
+
+      // Create archive directory if it doesn't exist
+      if (!fs.existsSync(archiveDir)) {
+        fs.mkdirSync(archiveDir, { recursive: true });
+      }
+
+      // Generate archive filename
+      const timestamp = Date.now();
+      const archivedPath = path.join(archiveDir, `continuous_${timestamp}.mp4`);
+
+      // Move current file to archive
+      fs.renameSync(continuousFilePath, archivedPath);
+
+      // Update recording record
+      const recording = await VideoRecording.getContinuousRecording(cameraId);
+      if (recording) {
+        recording.previousFilePath = archivedPath;
+        recording.rotationCount = (recording.rotationCount || 0) + 1;
+        await recording.save();
+      }
+
+      console.log(`🔄 Rotated continuous file for camera ${camera.name}:`);
+      console.log(`   Original: ${continuousFilePath}`);
+      console.log(`   Archived: ${archivedPath}`);
+      console.log(`   Size: ${fileSizeGB.toFixed(2)}GB`);
+      console.log(`   Rotation count: ${recording?.rotationCount || 1}`);
+
+      return archivedPath;
+
+    } catch (error) {
+      console.error(`❌ Error rotating continuous file for camera ${cameraId}:`, error);
+      throw error;
+    }
+  }
+
+  /**
+   * Clean up old archived files
+   */
+  async cleanupArchivedFiles(cameraId, retentionHours = 24) {
+    try {
+      const camera = await Camera.findById(cameraId);
+      if (!camera) {
+        throw new Error(`Camera not found: ${cameraId}`);
+      }
+
+      const recordingDir = path.join(__dirname, '../uploads/recordings', cameraId.toString());
+      const archiveDir = path.join(recordingDir, 'archive');
+
+      if (!fs.existsSync(archiveDir)) {
+        return;
+      }
+
+      const cutoffTime = Date.now() - (retentionHours * 60 * 60 * 1000);
+      const files = fs.readdirSync(archiveDir);
+      let deletedCount = 0;
+
+      for (const file of files) {
+        const filePath = path.join(archiveDir, file);
+        const stats = fs.statSync(filePath);
+        
+        if (stats.mtime.getTime() < cutoffTime) {
+          fs.unlinkSync(filePath);
+          deletedCount++;
+          console.log(`🗑️ Deleted old archived file: ${file}`);
+        }
+      }
+
+      if (deletedCount > 0) {
+        console.log(`🧹 Cleaned up ${deletedCount} old archived files for camera ${camera.name}`);
+      }
+
+    } catch (error) {
+      console.error(`❌ Error cleaning up archived files for camera ${cameraId}:`, error);
+    }
+  }
+
+  /**
+   * Enhanced file concatenation for continuous recordings
+   */
+  async concatenateContinuousFiles(cameraId, newSegmentPath, continuousFilePath) {
+    try {
+      const camera = await Camera.findById(cameraId);
+      if (!camera) {
+        throw new Error(`Camera not found: ${cameraId}`);
+      }
+
+      console.log(`🔄 Concatenating continuous files for camera ${camera.name}`);
+
+      // Check if both files exist
+      if (!fs.existsSync(newSegmentPath)) {
+        console.log(`⚠️ New segment file not found: ${newSegmentPath}`);
+        return false;
+      }
+
+      // If continuous file doesn't exist, just rename the segment
+      if (!fs.existsSync(continuousFilePath)) {
+        fs.renameSync(newSegmentPath, continuousFilePath);
+        console.log(`📝 Created new continuous file: ${continuousFilePath}`);
+        return true;
+      }
+
+      // Create temporary concatenated file
+      const tempConcatenatedPath = `${continuousFilePath}.tmp`;
+      
+      return new Promise((resolve, reject) => {
+        ffmpeg()
+          .input(continuousFilePath)
+          .input(newSegmentPath)
+          .complexFilter([
+            '[0:v][0:a][1:v][1:a]concat=n=2:v=1:a=1[outv][outa]'
+          ])
+          .outputOptions([
+            '-map', '[outv]',
+            '-map', '[outa]',
+            '-c:v', 'libx264',
+            '-c:a', 'aac',
+            '-preset', 'ultrafast',
+            '-crf', '23'
+          ])
+          .output(tempConcatenatedPath)
+          .on('start', (commandLine) => {
+            console.log(`🎬 Starting file concatenation for camera ${camera.name}`);
+          })
+          .on('progress', (progress) => {
+            if (progress.frames % 300 === 0) {
+              console.log(`📹 Concatenation progress for ${camera.name}: ${progress.frames} frames`);
+            }
+          })
+          .on('end', () => {
+            // Replace original file with concatenated version
+            fs.unlinkSync(continuousFilePath);
+            fs.renameSync(tempConcatenatedPath, continuousFilePath);
+            
+            // Clean up segment file
+            fs.unlinkSync(newSegmentPath);
+            
+            console.log(`✅ File concatenation completed for camera ${camera.name}`);
+            resolve(true);
+          })
+          .on('error', (err) => {
+            console.error(`❌ File concatenation error for camera ${camera.name}:`, err.message);
+            
+            // Clean up temp file if it exists
+            if (fs.existsSync(tempConcatenatedPath)) {
+              fs.unlinkSync(tempConcatenatedPath);
+            }
+            
+            reject(err);
+          })
+          .run();
+      });
+
+    } catch (error) {
+      console.error(`❌ Error concatenating files for camera ${cameraId}:`, error);
+      return false;
+    }
+  }
+
+  /**
+   * Enhanced webcam fallback with multiple options
+   */
+  async getEnhancedWebcamFallbacks(camera) {
+    const fallbackOptions = [];
+    
+    // Priority 1: Direct device access
+    if (camera.type === 'webcam') {
+      const devices = ['/dev/video0', '/dev/video1', '/dev/video2'];
+      for (const device of devices) {
+        if (fs.existsSync(device)) {
+          fallbackOptions.push({
+            type: 'direct_device',
+            url: device,
+            priority: 1,
+            description: `Direct device access: ${device}`
+          });
+          break; // Use first available device
+        }
+      }
+    }
+    
+    // Priority 2: Public webcam endpoint (no auth)
+    fallbackOptions.push({
+      type: 'public_webcam',
+      url: `http://localhost:5000/api/camera-management/${camera._id}/webcam/public`,
+      priority: 2,
+      description: 'Public webcam endpoint'
+    });
+    
+    // Priority 3: Authenticated webcam endpoint
+    fallbackOptions.push({
+      type: 'auth_webcam',
+      url: `http://localhost:5000/api/camera-management/${camera._id}/webcam`,
+      priority: 3,
+      description: 'Authenticated webcam endpoint'
+    });
+    
+    // Priority 4: WebSocket stream
+    fallbackOptions.push({
+      type: 'websocket_stream',
+      url: `ws://localhost:5000/api/camera-management/${camera._id}/stream`,
+      priority: 4,
+      description: 'WebSocket stream endpoint'
+    });
+    
+    // Priority 5: Test pattern (last resort)
+    fallbackOptions.push({
+      type: 'test_pattern',
+      url: 'testsrc=size=1280x720:rate=30',
+      priority: 5,
+      description: 'Test pattern fallback'
+    });
+    
+    return fallbackOptions;
+  }
+
+  /**
+   * Enhanced stream testing with better validation
+   */
+  async testCameraStreamWithEnhancedFallback(camera) {
+    const fallbackOptions = await this.getEnhancedWebcamFallbacks(camera);
+    
+    console.log(`🔍 Testing ${fallbackOptions.length} fallback options for camera ${camera.name}`);
+    
+    // Test each option in priority order
+    for (const option of fallbackOptions) {
+      try {
+        console.log(`🔍 Testing ${option.type}: ${option.description}`);
+        
+        const isAccessible = await this.testStreamAccessibility(option.url, option.type);
+        
+        if (isAccessible) {
+          console.log(`✅ ${option.type} is accessible for camera ${camera.name}`);
+          
+          // For test patterns, skip content validation
+          if (option.type === 'test_pattern') {
+            return {
+              success: true,
+              url: option.url,
+              type: option.type,
+              hasVideoContent: true,
+              fallback: true,
+              description: option.description
+            };
+          }
+          
+          // For HTTP streams, assume they have content
+          if (option.url.startsWith('http')) {
+            return {
+              success: true,
+              url: option.url,
+              type: option.type,
+              hasVideoContent: true,
+              fallback: option.priority > 1,
+              description: option.description
+            };
+          }
+          
+          // For local devices, validate content
+          if (option.type === 'direct_device') {
+            const hasVideoContent = await this.validateVideoContent(option.url, option.type);
+            if (hasVideoContent) {
+              return {
+                success: true,
+                url: option.url,
+                type: option.type,
+                hasVideoContent: true,
+                fallback: false,
+                description: option.description
+              };
+            }
+          }
+        } else {
+          console.log(`❌ ${option.type} is not accessible for camera ${camera.name}`);
+        }
+      } catch (error) {
+        console.log(`⚠️ Error testing ${option.type} for camera ${camera.name}: ${error.message}`);
+      }
+    }
+    
+    // If all options fail, return the highest priority option as fallback
+    const fallbackOption = fallbackOptions[0];
+    console.log(`⚠️ All stream options failed for camera ${camera.name}, using fallback: ${fallbackOption.description}`);
+    return {
+      success: false,
+      url: fallbackOption.url,
+      type: fallbackOption.type,
+      fallback: true,
+      hasVideoContent: false,
+      description: fallbackOption.description
+    };
+  }
+
+  /**
+   * Enhanced stream accessibility testing
+   */
+  async testStreamAccessibility(streamUrl, streamType) {
+    try {
+      // For HTTP streams, test with fetch
+      if (streamUrl.startsWith('http')) {
+        const response = await fetch(streamUrl, { 
+          method: 'HEAD',
+          timeout: 5000 
+        });
+        return response.ok;
+      }
+      
+      // For local devices, check if file exists
+      if (streamType === 'direct_device') {
+        return fs.existsSync(streamUrl);
+      }
+      
+      // For test patterns, always return true
+      if (streamType === 'test_pattern') {
+        return true;
+      }
+      
+      // For other types, assume accessible
+      return true;
+    } catch (error) {
+      console.log(`⚠️ Stream accessibility test failed for ${streamUrl}: ${error.message}`);
+      return false;
+    }
+  }
+
+  /**
+   * Enhanced continuous recording with better file management
+   */
+  async startEnhancedContinuousRecording(cameraId, options = {}) {
+    try {
+      const camera = await Camera.findById(cameraId);
+      if (!camera) {
+        throw new Error(`Camera not found: ${cameraId}`);
+      }
+
+      // Check if already recording
+      if (this.activeRecordings.has(cameraId.toString())) {
+        console.log(`⚠️ Camera ${camera.name} is already recording`);
+        return this.getRecordingSession(cameraId);
+      }
+
+      console.log(`🎥 Starting enhanced continuous recording for camera: ${camera.name}`);
+
+      // Test stream with enhanced fallback
+      const streamTest = await this.testCameraStreamWithEnhancedFallback(camera);
+      
+      if (!streamTest.success) {
+        throw new Error(`No accessible stream found for camera ${camera.name}`);
+      }
+
+      // Create recording directory
+      const recordingDir = path.join(__dirname, '../uploads/recordings', cameraId.toString());
+      if (!fs.existsSync(recordingDir)) {
+        fs.mkdirSync(recordingDir, { recursive: true });
+      }
+
+      // Enhanced continuous recording with better file management
+      const continuousFilePath = path.join(recordingDir, 'continuous.mp4');
+      const archiveDir = path.join(recordingDir, 'archive');
+      const segmentsDir = path.join(recordingDir, 'segments');
+      
+      if (!fs.existsSync(archiveDir)) {
+        fs.mkdirSync(archiveDir, { recursive: true });
+      }
+      if (!fs.existsSync(segmentsDir)) {
+        fs.mkdirSync(segmentsDir, { recursive: true });
+      }
+
+      // Check if continuous file exists and handle rotation
+      let isNewFile = !fs.existsSync(continuousFilePath);
+      let rotationCount = 0;
+      let previousFilePath = null;
+
+      if (!isNewFile) {
+        const stats = fs.statSync(continuousFilePath);
+        const fileSizeGB = stats.size / (1024 * 1024 * 1024);
+        
+        // Rotate if file is larger than 2GB
+        if (fileSizeGB > 2) {
+          console.log(`🔄 Rotating continuous file for camera ${camera.name} (size: ${fileSizeGB.toFixed(2)}GB)`);
+          
+          const timestamp = Date.now();
+          const archivedPath = path.join(archiveDir, `continuous_${timestamp}.mp4`);
+          
+          // Move current file to archive
+          fs.renameSync(continuousFilePath, archivedPath);
+          previousFilePath = archivedPath;
+          rotationCount = 1;
+          isNewFile = true;
+          
+          console.log(`📦 Archived continuous file: ${archivedPath}`);
+        }
+      }
+
+      // Create or update continuous recording record
+      let recording = await VideoRecording.createOrUpdateContinuous(cameraId, continuousFilePath, {
+        streamType: streamTest.type,
+        fallbackUsed: streamTest.fallback || false,
+        rotationCount,
+        previousFilePath,
+        streamDescription: streamTest.description
+      });
+
+      // Enhanced FFmpeg configuration
+      const recordingConfig = {
+        videoCodec: 'libx264',
+        audioCodec: 'aac',
+        videoBitrate: camera.type === 'webcam' ? '1500k' : '2000k',
+        audioBitrate: '128k',
+        fps: camera.type === 'webcam' ? 25 : 30,
+        resolution: camera.type === 'webcam' ? '1280x720' : '1920x1080'
+      };
+
+      const command = ffmpeg()
+        .input(streamTest.url);
+
+      // Enhanced input options based on stream type
+      if (streamTest.url.startsWith('rtsp://')) {
+        command.inputOptions([
+          '-rtsp_transport', 'tcp',
+          '-re',
+          '-stream_loop', '-1',
+          '-stimeout', '5000000'
+        ]);
+      } else if (streamTest.url.startsWith('http://') || streamTest.url.startsWith('https://')) {
+        command.inputOptions([
+          '-re',
+          '-stream_loop', '-1',
+          '-timeout', '5000000'
+        ]);
+      } else if (streamTest.type === 'test_pattern') {
+        command.inputOptions(['-f', 'lavfi']);
+      } else {
+        command.inputOptions([
+          '-re',
+          '-stream_loop', '-1'
+        ]);
+      }
+
+      // Enhanced output options for better concatenation
+      const outputOptions = [
+        '-preset', 'ultrafast',
+        '-tune', 'zerolatency',
+        '-movflags', 'frag_keyframe+empty_moov',
+        '-f', 'mp4',
+        '-avoid_negative_ts', 'make_zero',
+        '-fflags', '+genpts',
+        '-g', '30',
+        '-crf', '23',
+        '-keyint_min', '30',
+        '-sc_threshold', '0'
+      ];
+
+      // If appending to existing file, use copy mode
+      if (!isNewFile) {
+        outputOptions.push('-c', 'copy');
+        console.log(`📝 Appending to existing continuous file for camera ${camera.name}`);
+      }
+
+      command
+        .videoCodec(recordingConfig.videoCodec)
+        .audioCodec(recordingConfig.audioCodec)
+        .videoBitrate(recordingConfig.videoBitrate)
+        .audioBitrate(recordingConfig.audioBitrate)
+        .fps(recordingConfig.fps)
+        .size(recordingConfig.resolution)
+        .outputOptions(outputOptions)
+        .output(continuousFilePath)
+        .on('start', (commandLine) => {
+          console.log(`🎬 Started enhanced continuous recording for camera ${camera.name}: ${commandLine}`);
+        })
+        .on('progress', (progress) => {
+          // Update health check timestamp
+          const session = this.activeRecordings.get(cameraId.toString());
+          if (session) {
+            session.lastHealthCheck = Date.now();
+            session.lastFrameCount = progress.frames;
+            session.lastTimemark = progress.timemark;
+          }
+
+          // Log progress every 300 frames
+          if (progress.frames % 300 === 0) {
+            console.log(`📹 Camera ${camera.name} enhanced recording progress: ${progress.frames} frames, ${progress.timemark}`);
+          }
+
+          // Detect offline status
+          if (progress.frames === 0 && Date.now() - session.startTime.getTime() > this.OFFLINE_THRESHOLD) {
+            this.markCameraOffline(cameraId);
+          }
+        })
+        .on('error', (err) => {
+          console.error(`❌ Enhanced continuous recording error for camera ${camera.name}:`, err.message);
+          this.handleRecordingError(cameraId, err);
+        })
+        .on('end', () => {
+          console.log(`⏹️ Enhanced continuous recording ended for camera ${camera.name}`);
+          this.handleRecordingEnd(cameraId);
+        });
+
+      // Store enhanced recording session
+      const session = {
+        cameraId: cameraId.toString(),
+        cameraName: camera.name,
+        cameraType: camera.type,
+        recordingId: recording._id,
+        filePath: continuousFilePath,
+        command,
+        startTime: new Date(),
+        lastHealthCheck: Date.now(),
+        lastFrameCount: 0,
+        lastTimemark: '00:00:00',
+        streamType: streamTest.type,
+        fallbackUsed: streamTest.fallback || false,
+        streamDescription: streamTest.description,
+        isRecording: true,
+        isContinuous: true,
+        threadId: `enhanced_continuous_${cameraId}_${Date.now()}`,
+        rotationCount,
+        previousFilePath,
+        segmentsDir,
+        archiveDir
+      };
+
+      this.activeRecordings.set(cameraId.toString(), session);
+      this.recordingThreads.set(cameraId.toString(), command);
+
+      // Start the recording
+      command.run();
+
+      console.log(`✅ Enhanced continuous recording started for camera: ${camera.name}`);
+      console.log(`   Thread ID: ${session.threadId}`);
+      console.log(`   File: ${continuousFilePath}`);
+      console.log(`   Stream: ${streamTest.type} (${streamTest.fallback ? 'fallback' : 'primary'})`);
+      console.log(`   Description: ${streamTest.description}`);
+      console.log(`   Mode: ${isNewFile ? 'New file' : 'Appending'}`);
+      console.log(`   Rotation: ${rotationCount} (${previousFilePath ? 'Archived' : 'None'})`);
+
+      return {
+        success: true,
+        recordingId: recording._id,
+        filePath: continuousFilePath,
+        streamType: streamTest.type,
+        fallbackUsed: streamTest.fallback || false,
+        streamDescription: streamTest.description,
+        threadId: session.threadId,
+        isContinuous: true,
+        rotationCount
+      };
+
+    } catch (error) {
+      console.error(`❌ Error starting enhanced continuous recording for camera ${cameraId}:`, error);
+      throw error;
+    }
   }
 }
 

@@ -56,7 +56,7 @@ const PTZControls = ({ cameraId, onError }) => {
   
   const fetchCameraDetails = async () => {
     try {
-      const response = await axios.get(`http://localhost:5000/api/cameras/${cameraId}`, {
+      const response = await axios.get(`http://localhost:5000/api/camera-management/${cameraId}`, {
         headers: {
           'x-auth-token': localStorage.getItem('token')
         }
@@ -145,7 +145,7 @@ const PTZControls = ({ cameraId, onError }) => {
       const newAutoTrackState = !autoTrackEnabled;
       
       await axios.put(
-        `http://localhost:5000/api/cameras/${cameraId}`, 
+        `http://localhost:5000/api/camera-management/${cameraId}`, 
         {
           settings: {
             ptz: {
@@ -184,7 +184,7 @@ const PTZControls = ({ cameraId, onError }) => {
       const updatedPresets = [...presets, newPreset];
       
       await axios.put(
-        `http://localhost:5000/api/cameras/${cameraId}`, 
+        `http://localhost:5000/api/camera-management/${cameraId}`, 
         {
           settings: {
             ptz: {
@@ -217,7 +217,7 @@ const PTZControls = ({ cameraId, onError }) => {
       const updatedPresets = presets.filter(preset => preset._id !== presetId);
       
       await axios.put(
-        `http://localhost:5000/api/cameras/${cameraId}`, 
+        `http://localhost:5000/api/camera-management/${cameraId}`, 
         {
           settings: {
             ptz: {
@@ -503,7 +503,7 @@ const PTZControls = ({ cameraId, onError }) => {
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setPresetDialogOpen(false)}>Cancel</Button>
-          <Button onClick={savePreset} color="primary" variant="contained">
+          <Button onClick={savePreset} color="primary" variant="contained" sx={{ color: '#FFFFFF' }}>
             Save
           </Button>
         </DialogActions>

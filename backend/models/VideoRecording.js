@@ -54,6 +54,36 @@ const videoRecordingSchema = new mongoose.Schema({
     enum: ['processing', 'recording', 'available', 'error', 'deleted'], // Added 'recording'
     default: 'processing'
   },
+  // NEW: Continuous recording support
+  isContinuous: {
+    type: Boolean,
+    default: false,
+    index: true
+  },
+  // NEW: File rotation tracking
+  rotationCount: {
+    type: Number,
+    default: 0
+  },
+  // NEW: Previous file path for continuity
+  previousFilePath: {
+    type: String,
+    required: false
+  },
+  // NEW: Stream information for enhanced fallback tracking
+  streamType: {
+    type: String,
+    enum: ['direct_device', 'public_webcam', 'auth_webcam', 'websocket_stream', 'test_pattern', 'rtsp', 'http'],
+    required: false
+  },
+  fallbackUsed: {
+    type: Boolean,
+    default: false
+  },
+  streamDescription: {
+    type: String,
+    required: false
+  },
   segmentNumber: {
     type: Number,
     default: 0
@@ -92,6 +122,8 @@ videoRecordingSchema.index({ cameraId: 1, startTime: -1 });
 videoRecordingSchema.index({ status: 1 });
 videoRecordingSchema.index({ 'metadata.motionDetected': 1 });
 videoRecordingSchema.index({ 'metadata.anomalyDetected': 1 });
+// NEW: Index for continuous recordings
+videoRecordingSchema.index({ cameraId: 1, isContinuous: 1 });
 
 // Method to get recording duration in human readable format
 videoRecordingSchema.methods.getDurationString = function() {
@@ -110,6 +142,37 @@ videoRecordingSchema.methods.getSizeString = function() {
   const sizes = ['Bytes', 'KB', 'MB', 'GB'];
   const i = Math.floor(Math.log(this.size) / Math.log(1024));
   return Math.round(this.size / Math.pow(1024, i) * 100) / 100 + ' ' + sizes[i];
+};
+
+// NEW: Static method to get continuous recording for a camera
+videoRecordingSchema.statics.getContinuousRecording = function(cameraId) {
+  return this.findOne({
+    cameraId,
+    isContinuous: true,
+    status: { $in: ['recording', 'available'] }
+  });
+};
+
+// NEW: Static method to create or update continuous recording
+videoRecordingSchema.statics.createOrUpdateContinuous = function(cameraId, filePath, options = {}) {
+  return this.findOneAndUpdate(
+    { cameraId, isContinuous: true },
+    {
+      $setOnInsert: {
+        startTime: new Date(),
+        isContinuous: true,
+        filePath,
+        ...options
+      },
+      $set: {
+        filePath,
+        status: 'recording',
+        updatedAt: new Date(),
+        ...options
+      }
+    },
+    { upsert: true, new: true }
+  );
 };
 
 // Static method to get recordings for a camera within a time range
@@ -136,7 +199,8 @@ videoRecordingSchema.statics.cleanupOldRecordings = function(retentionHours = 2)
   const cutoffTime = new Date(Date.now() - (retentionHours * 60 * 60 * 1000));
   return this.deleteMany({
     startTime: { $lt: cutoffTime },
-    status: 'available'
+    status: 'available',
+    isContinuous: { $ne: true } // Don't delete continuous recordings
   });
 };
 

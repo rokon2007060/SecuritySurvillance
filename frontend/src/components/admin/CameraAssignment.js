@@ -89,9 +89,30 @@ const CameraAssignment = () => {
           'x-auth-token': localStorage.getItem('token')
         }
       });
-      setUsers(response.data);
+      
+      // Handle different response structures
+      let usersData = [];
+      if (response.data && response.data.success && response.data.data) {
+        // New API structure with success/data wrapper
+        usersData = response.data.data;
+      } else if (Array.isArray(response.data)) {
+        // Direct array response
+        usersData = response.data;
+      } else if (response.data && Array.isArray(response.data.users)) {
+        // Nested users array
+        usersData = response.data.users;
+      } else {
+        // Fallback to empty array
+        usersData = [];
+        console.warn('Unexpected users API response structure:', response.data);
+      }
+      
+      // Ensure users is always an array
+      setUsers(Array.isArray(usersData) ? usersData : []);
     } catch (error) {
       console.error('Error fetching users:', error);
+      // Set empty array on error to prevent crashes
+      setUsers([]);
       throw error;
     }
   };
@@ -99,14 +120,35 @@ const CameraAssignment = () => {
   // Fetch cameras
   const fetchCameras = async () => {
     try {
-      const response = await axios.get('http://localhost:5000/api/cameras', {
+      const response = await axios.get('http://localhost:5000/api/camera-management', {
         headers: {
           'x-auth-token': localStorage.getItem('token')
         }
       });
-      setCameras(response.data);
+      
+      // Handle different response structures
+      let camerasData = [];
+      if (response.data && response.data.success && response.data.data) {
+        // New API structure with success/data wrapper
+        camerasData = response.data.data;
+      } else if (Array.isArray(response.data)) {
+        // Direct array response
+        camerasData = response.data;
+      } else if (response.data && Array.isArray(response.data.cameras)) {
+        // Nested cameras array
+        camerasData = response.data.cameras;
+      } else {
+        // Fallback to empty array
+        camerasData = [];
+        console.warn('Unexpected camera API response structure:', response.data);
+      }
+      
+      // Ensure cameras is always an array
+      setCameras(Array.isArray(camerasData) ? camerasData : []);
     } catch (error) {
       console.error('Error fetching cameras:', error);
+      // Set empty array on error to prevent crashes
+      setCameras([]);
       throw error;
     }
   };
@@ -120,28 +162,49 @@ const CameraAssignment = () => {
         }
       });
       
+      // Handle different response structures
+      let assignmentsData = [];
+      if (response.data && response.data.success && response.data.data) {
+        // New API structure with success/data wrapper
+        assignmentsData = response.data.data;
+      } else if (Array.isArray(response.data)) {
+        // Direct array response
+        assignmentsData = response.data;
+      } else if (response.data && Array.isArray(response.data.assignments)) {
+        // Nested assignments array
+        assignmentsData = response.data.assignments;
+      } else {
+        // Fallback to empty array
+        assignmentsData = [];
+        console.warn('Unexpected assignments API response structure:', response.data);
+      }
+      
       // Process assignments into a flat array for easier display
       const processedAssignments = [];
-      response.data.forEach(user => {
-        if (user.cameraAssignments && user.cameraAssignments.length > 0) {
-          user.cameraAssignments.forEach(assignment => {
-            processedAssignments.push({
-              userId: user._id,
-              username: user.username,
-              email: user.email,
-              role: user.role,
-              cameraId: assignment.camera?._id || assignment.camera,
-              cameraName: assignment.camera?.name || 'Unknown Camera',
-              cameraLocation: assignment.camera?.location || 'Unknown Location',
-              accessLevel: assignment.accessLevel
+      if (Array.isArray(assignmentsData)) {
+        assignmentsData.forEach(user => {
+          if (user.cameraAssignments && user.cameraAssignments.length > 0) {
+            user.cameraAssignments.forEach(assignment => {
+              processedAssignments.push({
+                userId: user._id,
+                username: user.username,
+                email: user.email,
+                role: user.role,
+                cameraId: assignment.camera?._id || assignment.camera,
+                cameraName: assignment.camera?.name || 'Unknown Camera',
+                cameraLocation: assignment.camera?.location || 'Unknown Location',
+                accessLevel: assignment.accessLevel
+              });
             });
-          });
-        }
-      });
+          }
+        });
+      }
       
       setAssignments(processedAssignments);
     } catch (error) {
       console.error('Error fetching camera assignments:', error);
+      // Set empty array on error to prevent crashes
+      setAssignments([]);
       throw error;
     }
   };
@@ -299,6 +362,7 @@ const CameraAssignment = () => {
             color="primary"
             startIcon={<AddIcon />}
             onClick={handleOpenDialog}
+            sx={{ color: '#FFFFFF' }}
           >
             Assign Camera
           </Button>
@@ -318,18 +382,18 @@ const CameraAssignment = () => {
             </TableRow>
           </TableHead>
           <TableBody>
-            {loading && assignments.length === 0 ? (
+            {loading && (!Array.isArray(assignments) || assignments.length === 0) ? (
               <TableRow>
                 <TableCell colSpan={6} align="center">Loading assignments...</TableCell>
               </TableRow>
-            ) : assignments.length === 0 ? (
+            ) : (!Array.isArray(assignments) || assignments.length === 0) ? (
               <TableRow>
                 <TableCell colSpan={6} align="center">No camera assignments found</TableCell>
               </TableRow>
             ) : (
               (rowsPerPage > 0
-                ? assignments.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
-                : assignments
+                ? (Array.isArray(assignments) ? assignments.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage) : [])
+                : (Array.isArray(assignments) ? assignments : [])
               ).map((assignment, index) => {
                 const accessLevel = getAccessLevelDisplay(assignment.accessLevel);
                 return (
@@ -383,7 +447,7 @@ const CameraAssignment = () => {
         <TablePagination
           rowsPerPageOptions={[5, 10, 25, { label: 'All', value: -1 }]}
           component="div"
-          count={assignments.length}
+          count={Array.isArray(assignments) ? assignments.length : 0}
           rowsPerPage={rowsPerPage}
           page={page}
           onPageChange={handleChangePage}
@@ -405,7 +469,7 @@ const CameraAssignment = () => {
                   label="User"
                   onChange={handleInputChange}
                 >
-                  {users.map(user => (
+                  {Array.isArray(users) && users.map(user => (
                     <MenuItem key={user._id} value={user._id}>
                       {user.username} ({user.email}) - {user.role}
                     </MenuItem>
@@ -422,7 +486,7 @@ const CameraAssignment = () => {
                   label="Camera"
                   onChange={handleInputChange}
                 >
-                  {cameras.map(camera => (
+                  {Array.isArray(cameras) && cameras.map(camera => (
                     <MenuItem key={camera._id} value={camera._id}>
                       {camera.name} - {camera.location}
                     </MenuItem>
@@ -454,6 +518,7 @@ const CameraAssignment = () => {
             variant="contained"
             color="primary"
             disabled={loading || !formData.userId || !formData.cameraId}
+            sx={{ color: '#FFFFFF' }}
           >
             {loading ? 'Assigning...' : 'Assign Camera'}
           </Button>

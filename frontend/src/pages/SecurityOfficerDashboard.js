@@ -380,7 +380,7 @@ const SecurityOfficerDashboard = () => {
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setAcknowledgeDialogOpen(false)}>Cancel</Button>
-          <Button onClick={handleAcknowledgeSubmit} variant="contained">
+          <Button onClick={handleAcknowledgeSubmit} variant="contained" sx={{ color: '#FFFFFF' }}>
             Acknowledge
           </Button>
         </DialogActions>

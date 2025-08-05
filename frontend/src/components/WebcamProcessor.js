@@ -486,7 +486,7 @@ const WebcamProcessor = ({
       await connectionPromise;
       
       // Connect to the actual camera stream with improved error handling
-      const wsUrl = `ws://localhost:5000/api/cameras/${cameraId}/stream`;
+      const wsUrl = `ws://localhost:5000/api/camera-management/${cameraId}/stream`;
       console.log(`Connecting to WebSocket: ${wsUrl}`);
       
       ws.current = new WebSocket(wsUrl);

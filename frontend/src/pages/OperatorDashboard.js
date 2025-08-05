@@ -279,7 +279,7 @@ const OperatorDashboard = () => {
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setAcknowledgeDialogOpen(false)}>Cancel</Button>
-          <Button onClick={handleAcknowledgeAnomaly} variant="contained">
+          <Button onClick={handleAcknowledgeAnomaly} variant="contained" sx={{ color: '#FFFFFF' }}>
             Acknowledge
           </Button>
         </DialogActions>

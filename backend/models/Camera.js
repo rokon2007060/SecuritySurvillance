@@ -70,6 +70,34 @@ const cameraSchema = new mongoose.Schema({
       type: String,
       enum: ['mjpeg', 'h264', 'raw'],
       default: 'h264'
+    },
+    // NEW: Webcam device configuration
+    linuxDevice: {
+      type: String,
+      default: '/dev/video0'
+    },
+    windowsDevice: {
+      type: String,
+      default: 'video=Integrated Camera'
+    },
+    framerate: {
+      type: Number,
+      default: 30
+    },
+    resolution: {
+      width: {
+        type: Number,
+        default: 1280
+      },
+      height: {
+        type: Number,
+        default: 720
+      }
+    },
+    inputFormat: {
+      type: String,
+      enum: ['v4l2', 'dshow', 'avfoundation'],
+      default: 'v4l2' // Linux default
     }
   },
   status: {
@@ -195,31 +223,12 @@ cameraSchema.methods.isOnline = function() {
 
 // Method to generate stream URL based on configuration
 cameraSchema.methods.getStreamUrl = function() {
-  if (this.type === 'webcam') {
-    // For webcams use websocket stream from our server
-    return `/api/cameras/${this._id}/stream`;
-  } else if (this.type === 'ipcam') {
-    // For IP cameras, use their direct stream URL if available
-    if (this.streamConfig && this.streamConfig.url) {
-      return this.streamConfig.url;
-    }
+  return `/api/camera-management/${this._id}/stream`;
+};
 
-    // Otherwise construct URL from components
-    if (this.ipAddress) {
-      const protocol = this.streamConfig?.protocol || 'http';
-      const port = this.streamConfig?.port || 80;
-      const path = this.streamConfig?.path || '/video';
-      return `${protocol}://${this.ipAddress}:${port}${path}`;
-    }
-  } else if (this.type === 'rtsp') {
-    // RTSP streams
-    if (this.streamConfig && this.streamConfig.url) {
-      // Return a server-proxied version since browsers can't handle RTSP directly
-      return `/api/cameras/${this._id}/stream?proxy=true`;
-    }
-  }
-  
-  return null;
+// Method to generate proxy stream URL based on configuration
+cameraSchema.methods.getProxyStreamUrl = function() {
+  return `/api/camera-management/${this._id}/stream?proxy=true`;
 };
 
 // Update camera status based on stream activity

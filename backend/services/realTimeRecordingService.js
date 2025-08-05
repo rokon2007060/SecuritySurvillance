@@ -37,7 +37,7 @@ const getCameraStreamUrl = (camera) => {
   if (camera.ipAddress) {
     return camera.ipAddress;
   }
-  return `http://localhost:5000/api/cameras/${camera._id}/webcam`;
+  return `http://localhost:5000/api/camera-management/${camera._id}/webcam`;
 };
 
 /**
@@ -49,7 +49,7 @@ const startContinuousRecording = async (cameraId, options = {}) => {
     if (!camera) {
       throw new Error(`Camera not found: ${cameraId}`);
     }
-    
+
     if (camera.status !== 'active') {
       throw new Error(`Camera ${cameraId} is not active`);
     }
@@ -58,7 +58,7 @@ const startContinuousRecording = async (cameraId, options = {}) => {
     await stopContinuousRecording(cameraId);
 
     console.log(`🎥 Starting continuous recording for camera ${cameraId}`);
-    
+
     // Create recording directory - convert ObjectId to string
     const cameraIdString = cameraId.toString();
     const baseDir = path.join(__dirname, '../uploads/recordings', cameraIdString);
@@ -115,7 +115,7 @@ const startContinuousRecording = async (cameraId, options = {}) => {
       rolloverTimer: null,
       config: recordingConfig
     };
-    
+
     activeRecordings.set(cameraId, session);
 
     // Event handlers
@@ -232,10 +232,10 @@ const stopContinuousRecording = async (cameraId) => {
       });
 
       console.log(`✅ Recording ${session.recordingId} finalized: ${duration}s, ${size} bytes`);
-    } catch (error) {
+      } catch (error) {
       console.error(`❌ Error updating recording ${session.recordingId}:`, error);
+      }
     }
-  }
 
   return { success: true, message: 'Recording stopped successfully' };
 };
@@ -244,8 +244,8 @@ const stopContinuousRecording = async (cameraId) => {
  * Get active recording session for a camera
  */
 const getRecordingSession = (cameraId) => {
-  const session = activeRecordings.get(cameraId);
-  if (!session) {
+    const session = activeRecordings.get(cameraId);
+    if (!session) {
     return null;
   }
 
@@ -307,7 +307,7 @@ const initializeContinuousRecordings = async () => {
 const cleanupOldRecordings = async () => {
   try {
     const cutoffTime = new Date(Date.now() - (RETENTION_HOURS * 60 * 60 * 1000));
-    
+
     // Find old recordings
     const oldRecordings = await VideoRecording.find({
       startTime: { $lt: cutoffTime },

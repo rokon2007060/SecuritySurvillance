@@ -14,7 +14,7 @@ const VideoPlayer = ({ cameraId, type }) => {
     const initPlayer = () => {
       if (flvjs.isSupported() && videoRef.current) {
         try {
-          const wsUrl = `ws://localhost:5000/api/cameras/${cameraId}/stream`;
+          const wsUrl = `ws://localhost:5000/api/camera-management/${cameraId}/stream`;
           player = flvjs.createPlayer({
             type: 'flv',
             url: wsUrl,

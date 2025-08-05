@@ -12,8 +12,25 @@ import {
   Dialog,
   DialogTitle,
   DialogContent,
-  DialogActions
+  DialogActions,
+  Fade,
+  Zoom,
+  Slide,
+  IconButton,
+  InputAdornment,
+  Divider,
+  Chip
 } from '@mui/material';
+import {
+  Visibility as VisibilityIcon,
+  VisibilityOff as VisibilityOffIcon,
+  Security as SecurityIcon,
+  Lock as LockIcon,
+  Email as EmailIcon,
+  Person as PersonIcon,
+  Login as LoginIcon,
+  ArrowForward as ArrowForwardIcon
+} from '@mui/icons-material';
 import axios from 'axios';
 import TwoFactorVerify from '../components/TwoFactorVerify';
 import EmailVerificationAlert from '../components/EmailVerificationAlert';
@@ -24,6 +41,7 @@ const Login = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [isFirstTimeSetup, setIsFirstTimeSetup] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   
   // Add 2FA related states
   const [showTwoFactorForm, setShowTwoFactorForm] = useState(false);
@@ -100,17 +118,15 @@ const Login = () => {
       }
     } catch (error) {
       console.error('Login error:', error);
-      
-      // Check if this is an email verification error
-      if (error.response?.status === 403 && error.response?.data?.emailVerificationRequired) {
-        setNeedsEmailVerification(true);
-        setVerificationEmail(error.response.data.email || email);
-        setError(null); // Clear general error
-      } else {
-        setError(error.response?.data?.msg || 'Login failed. Please check your credentials.');
-      }
-    } finally {
       setLoading(false);
+      
+      if (error.response?.data?.msg) {
+        setError(error.response.data.msg);
+      } else if (error.response?.data?.message) {
+        setError(error.response.data.message);
+      } else {
+        setError('An error occurred during login. Please try again.');
+      }
     }
   };
   
@@ -203,28 +219,120 @@ const Login = () => {
   }
 
   return (
-    <Container maxWidth="sm" sx={{ mt: 8 }}>
-      {needsEmailVerification && (
-        <EmailVerificationAlert 
-          email={verificationEmail} 
-          onClose={() => setNeedsEmailVerification(false)} 
-        />
-      )}
-      
-      <Paper elevation={3} sx={{ p: 4 }}>
-        <Typography variant="h4" align="center" gutterBottom>
-          Login
-        </Typography>
+    <Box
+      sx={{
+        minHeight: '100vh',
+        background: 'linear-gradient(135deg, #F8FAFC 0%, #F1F5F9 100%)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        p: 2
+      }}
+    >
+      <Container maxWidth="sm">
+        <Fade in={true} timeout={800}>
+          <Box>
+            {needsEmailVerification && (
+              <EmailVerificationAlert 
+                email={verificationEmail} 
+                onClose={() => setNeedsEmailVerification(false)} 
+              />
+            )}
+            
+            <Paper 
+              elevation={24} 
+              sx={{ 
+                p: 4,
+                background: '#FFFFFF',
+                border: '1px solid #E2E8F0',
+                borderRadius: '20px',
+                boxShadow: '0 20px 80px rgba(0, 0, 0, 0.1)',
+                position: 'relative',
+                overflow: 'hidden'
+              }}
+            >
+              {/* Background Pattern */}
+              <Box
+                sx={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  background: 'radial-gradient(circle at 20% 80%, rgba(30, 64, 175, 0.05) 0%, transparent 50%), radial-gradient(circle at 80% 20%, rgba(220, 38, 38, 0.05) 0%, transparent 50%)',
+                  pointerEvents: 'none'
+                }}
+              />
+              
+              {/* Header */}
+              <Box sx={{ textAlign: 'center', mb: 4, position: 'relative' }}>
+                <Box
+                  sx={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    width: 80,
+                    height: 80,
+                    borderRadius: '50%',
+                    background: 'linear-gradient(135deg, #1E40AF 0%, #1E3A8A 100%)',
+                    mb: 2,
+                    boxShadow: '0 8px 32px rgba(30, 64, 175, 0.3)'
+                  }}
+                >
+                  <SecurityIcon sx={{ fontSize: 40, color: 'white' }} />
+                </Box>
+                
+                <Typography 
+                  variant="h3" 
+                  component="h1"
+                  sx={{
+                    fontWeight: 700,
+                    background: 'linear-gradient(135deg, #1E40AF 0%, #1E3A8A 100%)',
+                    backgroundClip: 'text',
+                    WebkitBackgroundClip: 'text',
+                    WebkitTextFillColor: 'transparent',
+                    mb: 1
+                  }}
+                >
+                  Security System
+                </Typography>
         
+                <Typography 
+                  variant="h6" 
+                  color="text.secondary"
+                  sx={{ 
+                    fontWeight: 500,
+                    opacity: 0.8,
+                    letterSpacing: '1px'
+                  }}
+                >
+                  ENTERPRISE LOGIN
+                </Typography>
+              </Box>
+              
+              {/* Error Alert */}
         {error && (
-          <Alert severity="error" sx={{ mb: 2 }}>
+                <Slide direction="down" in={true} timeout={300}>
+                  <Alert 
+                    severity="error" 
+                    sx={{ 
+                      mb: 3,
+                      borderRadius: '12px',
+                      border: '1px solid rgba(220, 38, 38, 0.3)',
+                      '& .MuiAlert-icon': {
+                        color: '#DC2626',
+                      }
+                    }}
+                  >
             {error}
           </Alert>
+                </Slide>
         )}
         
+              {/* Login Form */}
         <form onSubmit={handleSubmit}>
           <TextField
-            label="Email"
+                  label="Email Address"
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -232,48 +340,166 @@ const Login = () => {
             margin="normal"
             required
             autoFocus
+                  InputProps={{
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <EmailIcon sx={{ color: '#1E40AF' }} />
+                      </InputAdornment>
+                    ),
+                  }}
+                  sx={{
+                    '& .MuiOutlinedInput-root': {
+                      borderRadius: '12px',
+                      '& fieldset': {
+                        borderColor: '#E2E8F0',
+                      },
+                      '&:hover fieldset': {
+                        borderColor: '#1E40AF',
+                      },
+                      '&.Mui-focused fieldset': {
+                        borderColor: '#1E40AF',
+                        borderWidth: '2px',
+                      },
+                    },
+                  }}
           />
           
           <TextField
             label="Password"
-            type="password"
+                  type={showPassword ? 'text' : 'password'}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             fullWidth
             margin="normal"
             required
-          />
-          
-          <Box sx={{ mt: 3 }}>
-            <Button
-              type="submit"
-              variant="contained"
-              color="primary"
-              fullWidth
-              size="large"
-              disabled={loading}
-            >
-              {loading ? <CircularProgress size={24} /> : 'Login'}
-            </Button>
+                  InputProps={{
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <LockIcon sx={{ color: '#1E40AF' }} />
+                      </InputAdornment>
+                    ),
+                    endAdornment: (
+                      <InputAdornment position="end">
+                        <IconButton
+                          onClick={() => setShowPassword(!showPassword)}
+                          edge="end"
+                          sx={{ color: '#64748B' }}
+                        >
+                          {showPassword ? <VisibilityOffIcon /> : <VisibilityIcon />}
+                        </IconButton>
+                      </InputAdornment>
+                    ),
+                  }}
+                  sx={{
+                    '& .MuiOutlinedInput-root': {
+                      borderRadius: '12px',
+                      '& fieldset': {
+                        borderColor: '#E2E8F0',
+                      },
+                      '&:hover fieldset': {
+                        borderColor: '#1E40AF',
+                      },
+                      '&.Mui-focused fieldset': {
+                        borderColor: '#1E40AF',
+                        borderWidth: '2px',
+                      },
+                    },
+                  }}
+                />
+                
+                <Box sx={{ mt: 4 }}>
+                  <Button
+                    type="submit"
+                    variant="contained"
+                    fullWidth
+                    size="large"
+                    disabled={loading}
+                    startIcon={loading ? <CircularProgress size={20} /> : <LoginIcon />}
+                    endIcon={!loading && <ArrowForwardIcon />}
+                    sx={{
+                      background: 'linear-gradient(135deg, #1E40AF 0%, #1E3A8A 100%)',
+                      color: '#FFFFFF',
+                      borderRadius: '12px',
+                      py: 1.5,
+                      fontSize: '1.1rem',
+                      fontWeight: 600,
+                      textTransform: 'none',
+                      boxShadow: '0 8px 32px rgba(30, 64, 175, 0.3)',
+                      '&:hover': {
+                        background: 'linear-gradient(135deg, #3B82F6 0%, #1E40AF 100%)',
+                        color: '#FFFFFF',
+                        transform: 'translateY(-2px)',
+                        boxShadow: '0 12px 40px rgba(30, 64, 175, 0.4)',
+                      },
+                      '&:disabled': {
+                        background: '#64748B',
+                        color: '#FFFFFF',
+                        transform: 'none',
+                        boxShadow: 'none',
+                      }
+                    }}
+                  >
+                    {loading ? 'Signing In...' : 'Sign In'}
+                  </Button>
+                </Box>
+              </form>
+              
+              {/* Footer */}
+              <Box sx={{ mt: 4, textAlign: 'center' }}>
+                <Divider sx={{ borderColor: '#E2E8F0', mb: 2 }} />
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                  Don't have an account?
+                </Typography>
+                <Button
+                  component={Link}
+                  to="/register"
+                  variant="outlined"
+                  size="small"
+                  sx={{
+                    borderColor: '#DC2626',
+                    color: '#DC2626',
+                    '&:hover': {
+                      borderColor: '#EF4444',
+                      backgroundColor: 'rgba(220, 38, 38, 0.08)',
+                    }
+                  }}
+                >
+                  Create Account
+                </Button>
+              </Box>
+            </Paper>
           </Box>
-        </form>
-      </Paper>
+        </Fade>
+      </Container>
       
-      {/* Password Change Dialog */}
+      {/* Enhanced Password Change Dialog */}
       <Dialog 
         open={showPasswordChangeDialog} 
         onClose={handlePasswordChangeCancel}
         maxWidth="sm"
         fullWidth
+        PaperProps={{
+          sx: {
+            background: '#FFFFFF',
+            border: '1px solid #E2E8F0',
+            borderRadius: '16px',
+          }
+        }}
       >
-        <DialogTitle>Change Password</DialogTitle>
+        <DialogTitle sx={{ 
+          background: 'linear-gradient(135deg, #D97706 0%, #B45309 100%)',
+          color: 'white',
+          fontWeight: 600
+        }}>
+          Change Password
+        </DialogTitle>
         <DialogContent>
-          <Typography variant="body2" paragraph>
+          <Typography variant="body2" paragraph sx={{ color: '#334155', mt: 2 }}>
             You need to change your password before continuing.
           </Typography>
           
           {passwordChangeError && (
-            <Alert severity="error" sx={{ mb: 2 }}>
+            <Alert severity="error" sx={{ mb: 2, borderRadius: '8px' }}>
               {passwordChangeError}
             </Alert>
           )}
@@ -287,6 +513,11 @@ const Login = () => {
             margin="normal"
             required
             autoFocus
+            sx={{
+              '& .MuiOutlinedInput-root': {
+                borderRadius: '8px',
+              },
+            }}
           />
           
           <TextField
@@ -297,26 +528,39 @@ const Login = () => {
             fullWidth
             margin="normal"
             required
+            sx={{
+              '& .MuiOutlinedInput-root': {
+                borderRadius: '8px',
+              },
+            }}
           />
         </DialogContent>
         <DialogActions>
           <Button 
             onClick={handlePasswordChangeCancel}
             disabled={loading}
+            sx={{ color: '#64748B' }}
           >
             Cancel
           </Button>
           <Button 
             onClick={handlePasswordChange}
             variant="contained"
-            color="primary"
-            disabled={loading || !newPassword || !confirmNewPassword}
+            disabled={loading}
+            sx={{
+              background: 'linear-gradient(135deg, #D97706 0%, #B45309 100%)',
+              color: '#FFFFFF',
+              '&:hover': {
+                background: 'linear-gradient(135deg, #F59E0B 0%, #D97706 100%)',
+                color: '#FFFFFF',
+              }
+            }}
           >
-            {loading ? <CircularProgress size={24} /> : 'Change Password'}
+            {loading ? <CircularProgress size={20} /> : 'Change Password'}
           </Button>
         </DialogActions>
       </Dialog>
-    </Container>
+    </Box>
   );
 };
 

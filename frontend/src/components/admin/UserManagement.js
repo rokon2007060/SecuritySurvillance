@@ -476,6 +476,7 @@ const UserManagement = () => {
               color="primary"
               startIcon={<AddIcon />}
               onClick={() => setOpenAddDialog(true)}
+              sx={{ color: '#FFFFFF' }}
             >
               Add User
             </Button>
@@ -723,6 +724,7 @@ const UserManagement = () => {
             variant="contained"
             color="primary"
             disabled={loading}
+            sx={{ color: '#FFFFFF' }}
           >
             {loading ? 'Creating...' : 'Create User'}
           </Button>
@@ -866,6 +868,7 @@ const UserManagement = () => {
             variant="contained"
             color="primary"
             disabled={loading}
+            sx={{ color: '#FFFFFF' }}
           >
             {loading ? 'Saving...' : 'Save Changes'}
           </Button>
@@ -888,6 +891,7 @@ const UserManagement = () => {
             variant="contained"
             color="error"
             disabled={loading}
+            sx={{ color: '#FFFFFF' }}
           >
             {loading ? 'Deleting...' : 'Delete'}
           </Button>
@@ -931,6 +935,7 @@ const UserManagement = () => {
             variant="contained"
             color="primary"
             disabled={loading}
+            sx={{ color: '#FFFFFF' }}
           >
             {loading ? 'Resetting...' : 'Reset Password'}
           </Button>
@@ -1015,6 +1020,7 @@ const UserManagement = () => {
             onClick={() => setOpenFilterDialog(false)}
             variant="contained"
             color="primary"
+            sx={{ color: '#FFFFFF' }}
           >
             Apply Filters
           </Button>

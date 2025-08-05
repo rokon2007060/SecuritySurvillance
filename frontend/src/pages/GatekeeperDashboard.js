@@ -382,7 +382,7 @@ const GatekeeperDashboard = () => {
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setAccessRequestDialogOpen(false)}>Cancel</Button>
-          <Button onClick={handleSubmitRequest} variant="contained">
+          <Button onClick={handleSubmitRequest} variant="contained" sx={{ color: '#FFFFFF' }}>
             Submit Request
           </Button>
         </DialogActions>

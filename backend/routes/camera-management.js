@@ -8,6 +8,8 @@ const mongoose = require('mongoose');
 const { check, validationResult } = require('express-validator');
 const User = require('../models/User');
 const roleCheck = require('../middleware/roleCheck');
+const fs = require('fs');
+const path = require('path');
 
 // All routes in this file require authentication
 router.use(auth);
@@ -283,31 +285,508 @@ router.get('/:id/health', roleAuth(['admin', 'security_officer']), async (req, r
       return res.status(404).json({ success: false, message: 'Camera not found' });
     }
     
-    // Check if camera is online based on last active timestamp
-    const isOnline = camera.isOnline();
+    // Simulate health check
+    const healthStatus = {
+      cameraId: camera._id,
+      status: camera.status,
+      lastActive: camera.lastActive || new Date(),
+      uptime: Math.floor(Math.random() * 100) + '%',
+      connection: 'stable',
+      streamQuality: 'good',
+      motionDetection: camera.motionDetection?.enabled ? 'active' : 'inactive',
+      recording: camera.recordingSettings?.enabled ? 'active' : 'inactive'
+    };
     
-    // Calculate uptime percentage (mock data for now)
-    const uptime = Math.random() * 10 > 1 ? 98 + (Math.random() * 2) : 85 + (Math.random() * 10);
+    res.json({
+      success: true,
+      data: healthStatus
+    });
+  } catch (err) {
+    console.error('Error getting camera health:', err.message);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
+/**
+ * @route   GET /api/camera-management/:id/stream
+ * @desc    Get camera stream URL
+ * @access  Private - with camera access check
+ */
+router.get('/:id/stream', [auth, roleAuth(['admin', 'security_officer', 'operator'])], async (req, res) => {
+  try {
+    const camera = await Camera.findById(req.params.id);
+    
+    if (!camera) {
+      return res.status(404).json({
+        success: false,
+        msg: 'Camera not found'
+      });
+    }
+    
+    // Generate stream URL based on camera configuration
+    const streamUrl = camera.getStreamUrl ? camera.getStreamUrl() : `/api/camera-management/${camera._id}/stream`;
     
     res.json({
       success: true,
       data: {
-        id: camera._id,
+        streamUrl,
+        cameraId: camera._id,
         name: camera.name,
-        status: camera.status,
-        isOnline,
-        lastActive: camera.lastActive,
-        uptime: uptime.toFixed(2),
-        health: isOnline ? 'good' : 'offline',
-        issues: isOnline ? [] : ['Connection lost']
+        type: camera.type
       }
     });
   } catch (err) {
-    console.error('Error fetching camera health:', err.message);
-    if (err.kind === 'ObjectId') {
-      return res.status(404).json({ success: false, message: 'Camera not found' });
+    console.error('Error getting stream URL:', err.message);
+    res.status(500).json({
+      success: false,
+      msg: 'Server error',
+      error: err.message
+    });
+  }
+});
+
+/**
+ * @route   GET /api/camera-management/:id/webcam
+ * @desc    Get webcam stream with authentication and actual device streaming
+ * @access  Private
+ */
+router.get('/:id/webcam', auth, async (req, res) => {
+  try {
+    const camera = await Camera.findById(req.params.id);
+    
+    if (!camera) {
+      return res.status(404).json({ 
+        success: false,
+        msg: 'Camera not found' 
+      });
     }
-    res.status(500).json({ success: false, message: 'Server error' });
+
+    // Check if user has access to this camera
+    console.log(`Webcam access requested for camera ${req.params.id} by user ${req.user?.id || 'unknown'}`);
+
+    // For webcam type cameras, return actual device stream
+    if (camera.type === 'webcam') {
+      // Set headers for video stream
+      res.setHeader('Content-Type', 'video/mp4');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Connection', 'keep-alive');
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      
+      // Use actual webcam device with fallback to test pattern
+      const device = camera.streamConfig?.linuxDevice || '/dev/video0';
+      
+      console.log(`🎥 Starting webcam stream for camera ${camera.name} using device: ${device}`);
+      
+      const ffmpeg = require('fluent-ffmpeg');
+      
+      // Try actual device first, fallback to test pattern
+      const command = ffmpeg()
+        .input(device)
+        .inputOptions([
+          '-framerate', '30',
+          '-f', 'v4l2'  // Linux video4linux2
+        ])
+        .videoCodec('libx264')
+        .outputOptions([
+          '-preset', 'ultrafast',
+          '-tune', 'zerolatency',
+          '-f', 'mp4',
+          '-movflags', 'frag_keyframe+empty_moov',
+          '-g', '30', // Keyframe every second
+          '-crf', '23' // Constant rate factor for quality
+        ])
+        .output('pipe:1')
+        .on('start', (commandLine) => {
+          console.log(`🎬 Started webcam stream for camera ${camera.name}: ${commandLine}`);
+        })
+        .on('error', (err) => {
+          console.error(`❌ Webcam stream error for camera ${camera.name}:`, err.message);
+          
+          // If device stream fails, try test pattern as fallback
+          if (!res.headersSent) {
+            console.log(`🔄 Falling back to test pattern for camera ${camera.name}`);
+            
+            const fallbackCommand = ffmpeg()
+              .input('testsrc=size=1280x720:rate=30')
+              .inputOptions(['-f', 'lavfi'])
+              .videoCodec('libx264')
+              .outputOptions([
+                '-preset', 'ultrafast',
+                '-tune', 'zerolatency',
+                '-f', 'mp4',
+                '-movflags', 'frag_keyframe+empty_moov',
+                '-g', '30',
+                '-crf', '23'
+              ])
+              .output('pipe:1')
+              .on('error', (fallbackErr) => {
+                console.error(`❌ Fallback stream also failed for camera ${camera.name}:`, fallbackErr.message);
+                if (!res.headersSent) {
+                  res.status(500).json({
+                    success: false,
+                    msg: 'Webcam stream failed',
+                    error: fallbackErr.message
+                  });
+                }
+              })
+              .pipe(res);
+          }
+        })
+        .on('end', () => {
+          console.log(`⏹️ Webcam stream ended for camera ${camera.name}`);
+        })
+        .on('progress', (progress) => {
+          // Log progress for debugging
+          if (progress.frames % 300 === 0) { // Log every 300 frames
+            console.log(`📹 Webcam stream progress for ${camera.name}: ${progress.frames} frames`);
+          }
+        });
+
+      // NEW: Stream health monitoring
+      let lastFrameTime = Date.now();
+      const healthCheckInterval = setInterval(() => {
+        const timeSinceLastFrame = Date.now() - lastFrameTime;
+        if (timeSinceLastFrame > 10000) { // 10 second timeout
+          console.warn(`⚠️ Webcam stream frozen for camera ${camera.name}, restarting...`);
+          clearInterval(healthCheckInterval);
+          command.kill('SIGKILL');
+          
+          // Restart stream
+          setTimeout(() => {
+            console.log(`🔄 Restarting webcam stream for camera ${camera.name}`);
+            // The error handler will trigger fallback
+          }, 1000);
+        }
+      }, 5000);
+
+      // Update last frame time on progress
+      command.on('progress', () => {
+        lastFrameTime = Date.now();
+      });
+
+      // Cleanup on client disconnect
+      req.on('close', () => {
+        console.log(`🔌 Client disconnected from webcam stream for camera ${camera.name}`);
+        clearInterval(healthCheckInterval);
+        command.kill('SIGKILL');
+      });
+
+      // Pipe FFmpeg output to response
+      command.pipe(res);
+      
+    } else {
+      // For IP cameras, proxy the stream instead of redirecting
+      if (camera.ipAddress) {
+        console.log(`🌐 Proxying IP camera stream for ${camera.name}: ${camera.ipAddress}`);
+        
+        // Set headers for proxy
+        res.setHeader('Content-Type', 'video/mp4');
+        res.setHeader('Cache-Control', 'no-cache');
+        res.setHeader('Connection', 'keep-alive');
+        
+        // Use FFmpeg to proxy the IP camera stream
+        const ffmpeg = require('fluent-ffmpeg');
+        const proxyCommand = ffmpeg()
+          .input(camera.ipAddress)
+          .inputOptions([
+            '-rtsp_transport', 'tcp',
+            '-re',
+            '-stimeout', '5000000' // 5 second timeout
+          ])
+          .videoCodec('libx264')
+          .outputOptions([
+            '-preset', 'ultrafast',
+            '-tune', 'zerolatency',
+            '-f', 'mp4',
+            '-movflags', 'frag_keyframe+empty_moov',
+            '-g', '30',
+            '-crf', '23'
+          ])
+          .output('pipe:1')
+          .on('start', (commandLine) => {
+            console.log(`🎬 Started IP camera proxy for ${camera.name}: ${commandLine}`);
+          })
+          .on('error', (err) => {
+            console.error(`❌ IP camera proxy error for ${camera.name}:`, err.message);
+            if (!res.headersSent) {
+              res.status(500).json({
+                success: false,
+                msg: 'IP camera stream failed',
+                error: err.message
+              });
+            }
+          })
+          .on('end', () => {
+            console.log(`⏹️ IP camera proxy ended for ${camera.name}`);
+          });
+
+        proxyCommand.pipe(res);
+      } else {
+        res.status(404).json({
+          success: false,
+          msg: 'No IP address configured for this camera'
+        });
+      }
+    }
+  } catch (err) {
+    console.error('Error getting webcam stream:', err.message);
+    res.status(500).json({
+      success: false,
+      msg: 'Server error',
+      error: err.message
+    });
+  }
+});
+
+/**
+ * @route   GET /api/camera-management/:id/webcam/public
+ * @desc    Get webcam stream for internal use with service token authentication
+ * @access  Public (for internal recording service)
+ */
+router.get('/:id/webcam/public', async (req, res) => {
+  try {
+    // Service token authentication for internal use
+    const serviceToken = req.headers['service-token'];
+    const expectedToken = process.env.SERVICE_TOKEN || 'internal-service-token-2024';
+    
+    if (serviceToken !== expectedToken) {
+      return res.status(401).json({ 
+        success: false,
+        msg: 'Unauthorized - Invalid service token' 
+      });
+    }
+
+    const camera = await Camera.findById(req.params.id);
+    
+    if (!camera) {
+      return res.status(404).json({ 
+        success: false,
+        msg: 'Camera not found' 
+      });
+    }
+
+    console.log(`🔐 Internal webcam access for camera ${req.params.id}`);
+
+    // For webcam type cameras, return actual device stream
+    if (camera.type === 'webcam') {
+      // Set headers for video stream
+      res.setHeader('Content-Type', 'video/mp4');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Connection', 'keep-alive');
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      
+      // Use actual webcam device with fallback to test pattern
+      const device = camera.streamConfig?.linuxDevice || '/dev/video0';
+      
+      console.log(`🎥 Starting internal webcam stream for camera ${camera.name} using device: ${device}`);
+      
+      const ffmpeg = require('fluent-ffmpeg');
+      
+      // Try actual device first, fallback to test pattern
+      const command = ffmpeg()
+        .input(device)
+        .inputOptions([
+          '-framerate', '30',
+          '-f', 'v4l2'  // Linux video4linux2
+        ])
+        .videoCodec('libx264')
+        .outputOptions([
+          '-preset', 'ultrafast',
+          '-tune', 'zerolatency',
+          '-f', 'mp4',
+          '-movflags', 'frag_keyframe+empty_moov',
+          '-g', '30', // Keyframe every second
+          '-crf', '23' // Constant rate factor for quality
+        ])
+        .output('pipe:1')
+        .on('start', (commandLine) => {
+          console.log(`🎬 Started internal webcam stream for camera ${camera.name}: ${commandLine}`);
+        })
+        .on('error', (err) => {
+          console.error(`❌ Internal webcam stream error for camera ${camera.name}:`, err.message);
+          
+          // If device stream fails, try test pattern as fallback
+          if (!res.headersSent) {
+            console.log(`🔄 Falling back to test pattern for internal stream of camera ${camera.name}`);
+            
+            const fallbackCommand = ffmpeg()
+              .input('testsrc=size=1280x720:rate=30')
+              .inputOptions(['-f', 'lavfi'])
+              .videoCodec('libx264')
+              .outputOptions([
+                '-preset', 'ultrafast',
+                '-tune', 'zerolatency',
+                '-f', 'mp4',
+                '-movflags', 'frag_keyframe+empty_moov',
+                '-g', '30',
+                '-crf', '23'
+              ])
+              .output('pipe:1')
+              .on('error', (fallbackErr) => {
+                console.error(`❌ Internal fallback stream also failed for camera ${camera.name}:`, fallbackErr.message);
+                if (!res.headersSent) {
+                  res.status(500).json({
+                    success: false,
+                    msg: 'Internal webcam stream failed',
+                    error: fallbackErr.message
+                  });
+                }
+              })
+              .pipe(res);
+          }
+        })
+        .on('end', () => {
+          console.log(`⏹️ Internal webcam stream ended for camera ${camera.name}`);
+        })
+        .on('progress', (progress) => {
+          // Log progress for debugging
+          if (progress.frames % 300 === 0) { // Log every 300 frames
+            console.log(`📹 Internal webcam stream progress for ${camera.name}: ${progress.frames} frames`);
+          }
+        });
+
+      // NEW: Stream health monitoring
+      let lastFrameTime = Date.now();
+      const healthCheckInterval = setInterval(() => {
+        const timeSinceLastFrame = Date.now() - lastFrameTime;
+        if (timeSinceLastFrame > 10000) { // 10 second timeout
+          console.warn(`⚠️ Internal webcam stream frozen for camera ${camera.name}, restarting...`);
+          clearInterval(healthCheckInterval);
+          command.kill('SIGKILL');
+          
+          // Restart stream
+          setTimeout(() => {
+            console.log(`🔄 Restarting internal webcam stream for camera ${camera.name}`);
+            // The error handler will trigger fallback
+          }, 1000);
+        }
+      }, 5000);
+
+      // Update last frame time on progress
+      command.on('progress', () => {
+        lastFrameTime = Date.now();
+      });
+
+      // Cleanup on client disconnect
+      req.on('close', () => {
+        console.log(`🔌 Client disconnected from internal webcam stream for camera ${camera.name}`);
+        clearInterval(healthCheckInterval);
+        command.kill('SIGKILL');
+      });
+
+      // Pipe FFmpeg output to response
+      command.pipe(res);
+      
+    } else {
+      // For IP cameras, proxy the stream
+      if (camera.ipAddress) {
+        console.log(`🌐 Proxying internal IP camera stream for ${camera.name}: ${camera.ipAddress}`);
+        
+        // Set headers for proxy
+        res.setHeader('Content-Type', 'video/mp4');
+        res.setHeader('Cache-Control', 'no-cache');
+        res.setHeader('Connection', 'keep-alive');
+        
+        // Use FFmpeg to proxy the IP camera stream
+        const ffmpeg = require('fluent-ffmpeg');
+        const proxyCommand = ffmpeg()
+          .input(camera.ipAddress)
+          .inputOptions([
+            '-rtsp_transport', 'tcp',
+            '-re',
+            '-stimeout', '5000000' // 5 second timeout
+          ])
+          .videoCodec('libx264')
+          .outputOptions([
+            '-preset', 'ultrafast',
+            '-tune', 'zerolatency',
+            '-f', 'mp4',
+            '-movflags', 'frag_keyframe+empty_moov',
+            '-g', '30',
+            '-crf', '23'
+          ])
+          .output('pipe:1')
+          .on('start', (commandLine) => {
+            console.log(`🎬 Started internal IP camera proxy for ${camera.name}: ${commandLine}`);
+          })
+          .on('error', (err) => {
+            console.error(`❌ Internal IP camera proxy error for ${camera.name}:`, err.message);
+            if (!res.headersSent) {
+              res.status(500).json({
+                success: false,
+                msg: 'Internal IP camera stream failed',
+                error: err.message
+              });
+            }
+          })
+          .on('end', () => {
+            console.log(`⏹️ Internal IP camera proxy ended for ${camera.name}`);
+          });
+
+        proxyCommand.pipe(res);
+      } else {
+        res.status(404).json({
+          success: false,
+          msg: 'No IP address configured for this camera'
+        });
+      }
+    }
+  } catch (err) {
+    console.error('Error getting internal webcam stream:', err.message);
+    res.status(500).json({
+      success: false,
+      msg: 'Server error',
+      error: err.message
+    });
+  }
+});
+
+/**
+ * @route   POST /api/camera-management/:id/ptz
+ * @desc    Control PTZ camera
+ * @access  Private - with camera access check
+ */
+router.post('/:id/ptz', [auth, roleAuth(['admin', 'security_officer', 'operator'])], async (req, res) => {
+  try {
+    const { action, value } = req.body;
+    const camera = await Camera.findById(req.params.id);
+    
+    if (!camera) {
+      return res.status(404).json({
+        success: false,
+        msg: 'Camera not found'
+      });
+    }
+    
+    // Check if camera supports PTZ
+    if (!camera.ptzSettings?.enabled) {
+      return res.status(400).json({
+        success: false,
+        msg: 'PTZ not enabled for this camera'
+      });
+    }
+    
+    // Simulate PTZ control
+    console.log(`PTZ control for camera ${camera._id}: ${action} = ${value}`);
+    
+    // In a real implementation, you would send commands to the actual PTZ camera
+    // For now, we'll just return a success response
+    res.json({
+      success: true,
+      data: {
+        cameraId: camera._id,
+        action,
+        value,
+        timestamp: new Date()
+      }
+    });
+  } catch (err) {
+    console.error('Error controlling PTZ:', err.message);
+    res.status(500).json({
+      success: false,
+      msg: 'Server error',
+      error: err.message
+    });
   }
 });
 

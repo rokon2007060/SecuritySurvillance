@@ -57,14 +57,35 @@ const AnomalyDashboard = () => {
   const fetchCameras = async () => {
     try {
       const token = localStorage.getItem('token');
-      const response = await axios.get('http://localhost:5000/api/cameras/assigned', {
+      const response = await axios.get('http://localhost:5000/api/camera-management/assigned', {
         headers: {
           'x-auth-token': token
         }
       });
-      setCameras(response.data);
+      
+      // Handle different response structures
+      let camerasData = [];
+      if (response.data && response.data.success && response.data.data) {
+        // New API structure with success/data wrapper
+        camerasData = response.data.data;
+      } else if (Array.isArray(response.data)) {
+        // Direct array response
+        camerasData = response.data;
+      } else if (response.data && Array.isArray(response.data.cameras)) {
+        // Nested cameras array
+        camerasData = response.data.cameras;
+      } else {
+        // Fallback to empty array
+        camerasData = [];
+        console.warn('Unexpected camera API response structure:', response.data);
+      }
+      
+      // Ensure cameras is always an array
+      setCameras(Array.isArray(camerasData) ? camerasData : []);
     } catch (error) {
       console.error('Error fetching cameras:', error);
+      // Set empty array on error to prevent crashes
+      setCameras([]);
     }
   };
   
@@ -107,7 +128,7 @@ const AnomalyDashboard = () => {
   };
   
   return (
-    <Box sx={{ p: 3 }}>
+    <Box sx={{ p: 3, background: '#FFFFFF' }}>
       {/* Fullscreen camera view */}
       {fullscreenCamera && (
         <Box sx={{
@@ -137,7 +158,7 @@ const AnomalyDashboard = () => {
             </IconButton>
           </Box>
           
-          {cameras.map(camera => (
+          {Array.isArray(cameras) && cameras.map(camera => (
             camera._id === fullscreenCamera && (
               <Box key={camera._id} sx={{ flex: 1 }}>
                 <WebcamProcessor
@@ -160,7 +181,7 @@ const AnomalyDashboard = () => {
         </Box>
       )}
 
-      <Typography variant="h4" gutterBottom>
+      <Typography variant="h4" gutterBottom sx={{ color: '#1E293B' }}>
         Anomaly Detection Dashboard
       </Typography>
 
@@ -178,7 +199,10 @@ const AnomalyDashboard = () => {
           {/* Summary Cards */}
           <Grid container spacing={3} sx={{ mb: 4 }}>
             <Grid item xs={12} sm={6} md={3}>
-              <Card sx={{ bgcolor: 'error.light' }}>
+              <Card sx={{ 
+                background: 'linear-gradient(135deg, #EF4444 0%, #DC2626 100%)',
+                color: 'white'
+              }}>
                 <CardContent>
                   <Typography variant="h6">Today's Alerts</Typography>
                   <Typography variant="h3">{getTodayAnomalies().length}</Typography>
@@ -187,7 +211,10 @@ const AnomalyDashboard = () => {
             </Grid>
             
             <Grid item xs={12} sm={6} md={3}>
-              <Card sx={{ bgcolor: 'warning.light' }}>
+              <Card sx={{ 
+                background: 'linear-gradient(135deg, #F59E0B 0%, #D97706 100%)',
+                color: 'white'
+              }}>
                 <CardContent>
                   <Typography variant="h6">Pending Review</Typography>
                   <Typography variant="h3">
@@ -198,7 +225,10 @@ const AnomalyDashboard = () => {
             </Grid>
             
             <Grid item xs={12} sm={6} md={3}>
-              <Card sx={{ bgcolor: 'success.light' }}>
+              <Card sx={{ 
+                background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)',
+                color: 'white'
+              }}>
                 <CardContent>
                   <Typography variant="h6">Resolved</Typography>
                   <Typography variant="h3">
@@ -209,7 +239,10 @@ const AnomalyDashboard = () => {
             </Grid>
             
             <Grid item xs={12} sm={6} md={3}>
-              <Card sx={{ bgcolor: 'grey.200' }}>
+              <Card sx={{ 
+                background: 'linear-gradient(135deg, #64748B 0%, #475569 100%)',
+                color: 'white'
+              }}>
                 <CardContent>
                   <Typography variant="h6">False Alarms</Typography>
                   <Typography variant="h3">
@@ -276,11 +309,11 @@ const AnomalyDashboard = () => {
       {tabValue === 1 && (
         <>
           <Typography variant="h5" gutterBottom>Live Camera Feeds</Typography>
-          {cameras.length === 0 ? (
+          {!Array.isArray(cameras) || cameras.length === 0 ? (
             <Alert severity="info">No cameras have been assigned to you.</Alert>
           ) : (
             <Grid container spacing={3}>
-              {cameras.map(camera => (
+              {Array.isArray(cameras) && cameras.map(camera => (
                 <Grid item xs={12} md={6} lg={4} key={camera._id}>
                   <Paper sx={{ p: 2 }}>
                     <Box sx={{ 

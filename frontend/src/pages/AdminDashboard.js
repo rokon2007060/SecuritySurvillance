@@ -125,25 +125,69 @@ const AdminDashboard = () => {
           'x-auth-token': localStorage.getItem('token')
         }
       });
-      setUsers(response.data);
+      
+      // Handle different response structures
+      let usersData = [];
+      if (response.data && response.data.success && response.data.data) {
+        // New API structure with success/data wrapper
+        usersData = response.data.data;
+      } else if (Array.isArray(response.data)) {
+        // Direct array response
+        usersData = response.data;
+      } else if (response.data && Array.isArray(response.data.users)) {
+        // Nested users array
+        usersData = response.data.users;
+      } else {
+        // Fallback to empty array
+        usersData = [];
+        console.warn('Unexpected users API response structure:', response.data);
+      }
+      
+      // Ensure users is always an array
+      setUsers(Array.isArray(usersData) ? usersData : []);
     } catch (error) {
       console.error('Error fetching users:', error);
+      // Set empty array on error to prevent crashes
+      setUsers([]);
       showAlert('Error fetching users: ' + (error.response?.data?.msg || error.message), 'error');
     }
   };
   
   const fetchCameras = async () => {
     try {
-      const response = await axios.get('http://localhost:5000/api/cameras', {
+      const response = await axios.get('http://localhost:5000/api/camera-management', {
         headers: {
           'x-auth-token': localStorage.getItem('token')
         }
       });
-      setCameras(response.data);
+      
+      // Handle different response structures
+      let camerasData = [];
+      if (response.data && response.data.success && response.data.data) {
+        // New API structure with success/data wrapper
+        camerasData = response.data.data;
+      } else if (Array.isArray(response.data)) {
+        // Direct array response
+        camerasData = response.data;
+      } else if (response.data && Array.isArray(response.data.cameras)) {
+        // Nested cameras array
+        camerasData = response.data.cameras;
+      } else {
+        // Fallback to empty array
+        camerasData = [];
+        console.warn('Unexpected camera API response structure:', response.data);
+      }
+      
+      // Ensure cameras is always an array
+      const camerasArray = Array.isArray(camerasData) ? camerasData : [];
+      setCameras(camerasArray);
       // Also set the cameras for live feeds
-      setLiveCameras(response.data);
+      setLiveCameras(camerasArray);
     } catch (error) {
       console.error('Error fetching cameras:', error);
+      // Set empty arrays on error to prevent crashes
+      setCameras([]);
+      setLiveCameras([]);
       showAlert('Error fetching cameras: ' + (error.response?.data?.msg || error.message), 'error');
     }
   };
@@ -155,9 +199,30 @@ const AdminDashboard = () => {
           'x-auth-token': localStorage.getItem('token')
         }
       });
-      setCameraAssignments(response.data);
+      
+      // Handle different response structures
+      let assignmentsData = [];
+      if (response.data && response.data.success && response.data.data) {
+        // New API structure with success/data wrapper
+        assignmentsData = response.data.data;
+      } else if (Array.isArray(response.data)) {
+        // Direct array response
+        assignmentsData = response.data;
+      } else if (response.data && Array.isArray(response.data.assignments)) {
+        // Nested assignments array
+        assignmentsData = response.data.assignments;
+      } else {
+        // Fallback to empty array
+        assignmentsData = [];
+        console.warn('Unexpected assignments API response structure:', response.data);
+      }
+      
+      // Ensure assignments is always an array
+      setCameraAssignments(Array.isArray(assignmentsData) ? assignmentsData : []);
     } catch (error) {
       console.error('Error fetching camera assignments:', error);
+      // Set empty array on error to prevent crashes
+      setCameraAssignments([]);
       showAlert('Error fetching camera assignments: ' + (error.response?.data?.msg || error.message), 'error');
     }
   };
@@ -391,6 +456,14 @@ const AdminDashboard = () => {
             fullWidth 
             startIcon={<PersonIcon />}
             onClick={() => navigateTo('users')}
+            sx={{
+              background: 'linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)',
+              '&:hover': {
+                background: 'linear-gradient(135deg, #3B82F6 0%, #2563EB 100%)',
+                transform: 'translateY(-1px)',
+                boxShadow: '0 4px 12px rgba(37, 99, 235, 0.3)',
+              }
+            }}
           >
             Add User
           </Button>
@@ -402,6 +475,14 @@ const AdminDashboard = () => {
             fullWidth 
             startIcon={<VideocamIcon />}
             onClick={() => navigateTo('cameras')}
+            sx={{
+              background: 'linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)',
+              '&:hover': {
+                background: 'linear-gradient(135deg, #3B82F6 0%, #2563EB 100%)',
+                transform: 'translateY(-1px)',
+                boxShadow: '0 4px 12px rgba(37, 99, 235, 0.3)',
+              }
+            }}
           >
             Add Camera
           </Button>
@@ -413,6 +494,14 @@ const AdminDashboard = () => {
             fullWidth 
             startIcon={<TimelineIcon />}
             onClick={() => navigateTo('analytics')}
+            sx={{
+              background: 'linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)',
+              '&:hover': {
+                background: 'linear-gradient(135deg, #3B82F6 0%, #2563EB 100%)',
+                transform: 'translateY(-1px)',
+                boxShadow: '0 4px 12px rgba(37, 99, 235, 0.3)',
+              }
+            }}
           >
             Reports
           </Button>
@@ -424,6 +513,14 @@ const AdminDashboard = () => {
             fullWidth 
             startIcon={<HistoryIcon />}
             onClick={() => navigateTo('activity')}
+            sx={{
+              background: 'linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)',
+              '&:hover': {
+                background: 'linear-gradient(135deg, #3B82F6 0%, #2563EB 100%)',
+                transform: 'translateY(-1px)',
+                boxShadow: '0 4px 12px rgba(37, 99, 235, 0.3)',
+              }
+            }}
           >
             View Logs
           </Button>
@@ -435,6 +532,14 @@ const AdminDashboard = () => {
             fullWidth 
             startIcon={<SecurityIcon />}
             onClick={() => navigateTo('settings')}
+            sx={{
+              background: 'linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)',
+              '&:hover': {
+                background: 'linear-gradient(135deg, #3B82F6 0%, #2563EB 100%)',
+                transform: 'translateY(-1px)',
+                boxShadow: '0 4px 12px rgba(37, 99, 235, 0.3)',
+              }
+            }}
           >
             Security
           </Button>
@@ -466,7 +571,7 @@ const AdminDashboard = () => {
 
   return (
     <Container maxWidth={false}>
-      <Paper sx={{ mt: 2, p: 2 }}>
+      <Paper sx={{ mt: 2, p: 2, background: '#FFFFFF', border: '1px solid #E2E8F0' }}>
         {renderActiveView()}
       </Paper>
     </Container>

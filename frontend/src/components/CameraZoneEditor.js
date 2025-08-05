@@ -63,7 +63,7 @@ const CameraZoneEditor = ({ cameraId, onZonesUpdated }) => {
   
   const fetchCameraZones = async () => {
     try {
-      const response = await axios.get(`http://localhost:5000/api/cameras/${cameraId}`, {
+      const response = await axios.get(`http://localhost:5000/api/camera-management/${cameraId}`, {
         headers: {
           'x-auth-token': localStorage.getItem('token')
         }
@@ -81,7 +81,7 @@ const CameraZoneEditor = ({ cameraId, onZonesUpdated }) => {
     try {
       // In a real implementation, this would fetch a snapshot from the camera
       // For now, we'll use a placeholder image
-      // setCameraImage('http://localhost:5000/api/cameras/${cameraId}/snapshot');
+      // setCameraImage('http://localhost:5000/api/camera-management/${cameraId}/snapshot');
       
       // Placeholder: use a gray background
       const canvas = document.createElement('canvas');
@@ -306,7 +306,7 @@ const CameraZoneEditor = ({ cameraId, onZonesUpdated }) => {
   
   const saveCameraZones = async (updatedZones) => {
     try {
-      await axios.put(`http://localhost:5000/api/cameras/${cameraId}`, {
+      await axios.put(`http://localhost:5000/api/camera-management/${cameraId}`, {
         zones: updatedZones
       }, {
         headers: {
@@ -504,7 +504,7 @@ const CameraZoneEditor = ({ cameraId, onZonesUpdated }) => {
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setDialogOpen(false)}>Cancel</Button>
-          <Button onClick={saveZone} variant="contained" color="primary">
+          <Button onClick={saveZone} variant="contained" color="primary" sx={{ color: '#FFFFFF' }}>
             Save
           </Button>
         </DialogActions>
