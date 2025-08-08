@@ -92,65 +92,66 @@ router.get('/:id/webcam/browser/stream', async (req, res) => {
     res.setHeader('X-Browser-Webcam', 'true');
     res.setHeader('X-Camera-Id', camera._id.toString());
     
-    // Use test pattern as browser webcam stream with proper duration
-    const ffmpeg = require('fluent-ffmpeg');
+    // Check if we have active webcam data for this camera
+    const cameraId = camera._id.toString();
+    const activeWebcamData = global.activeWebcamStreams?.get(cameraId);
     
-    const command = ffmpeg()
-      .input('testsrc=size=1280x720:rate=30:duration=3600')
-      .inputOptions(['-f', 'lavfi'])
-      .videoCodec('libx264')
-      .outputOptions([
-        '-preset', 'ultrafast',
-        '-tune', 'zerolatency',
-        '-f', 'mp4',
-        '-movflags', 'frag_keyframe+empty_moov',
-        '-g', '30',
-        '-crf', '23',
-        '-avoid_negative_ts', 'make_zero',
-        '-fflags', '+genpts',
-        '-y' // Overwrite output
-      ])
-      .on('start', (commandLine) => {
-        console.log(`🎬 Started browser webcam stream for camera ${camera.name}: ${commandLine}`);
-      })
-      .on('error', (err) => {
-        console.error(`❌ Browser webcam stream error for camera ${camera.name}:`, err.message);
-        if (!res.headersSent) {
-          res.status(500).json({
-            success: false,
-            msg: 'Browser webcam stream failed',
-            error: err.message
-          });
-        }
-      })
-      .on('end', () => {
-        console.log(`⏹️ Browser webcam stream ended for camera ${camera.name}`);
-      })
-      .on('progress', (progress) => {
-        // Log progress for debugging
-        if (progress.frames % 300 === 0) { // Log every 300 frames
-          console.log(`📹 Browser webcam stream progress for ${camera.name}: ${progress.frames} frames`);
-        }
-      });
-
-    // Stream health monitoring
-    let lastFrameTime = Date.now();
-    const healthCheckInterval = setInterval(() => {
-      const now = Date.now();
-      const timeSinceLastFrame = now - lastFrameTime;
+    if (activeWebcamData && activeWebcamData.lastChunk) {
+      console.log(`📹 Streaming real webcam data for camera ${camera.name}`);
       
-      if (timeSinceLastFrame > 15000) { // 15 seconds
-        console.log(`⚠️ Browser webcam stream appears stalled for camera ${camera.name}`);
-      }
-    }, 10000); // Check every 10 seconds
-
-    // Clean up interval when stream ends
-    command.on('end', () => {
-      clearInterval(healthCheckInterval);
-    });
-
-    // Pipe to response with proper error handling
-    command.pipe(res, { end: true });
+      // Stream the actual webcam data
+      const ffmpeg = require('fluent-ffmpeg');
+      
+      // Create a temporary file with the webcam data
+      const tempFile = `/tmp/webcam_${cameraId}_${Date.now()}.webm`;
+      
+      // Write the webcam chunk to temp file
+      require('fs').writeFileSync(tempFile, activeWebcamData.lastChunk);
+      
+      const command = ffmpeg()
+        .input(tempFile)
+        .inputOptions([
+          '-f', 'webm',
+          '-i', tempFile
+        ])
+        .videoCodec('libx264')
+        .outputOptions([
+          '-preset', 'ultrafast',
+          '-tune', 'zerolatency',
+          '-f', 'mp4',
+          '-movflags', 'frag_keyframe+empty_moov',
+          '-g', '30',
+          '-crf', '23',
+          '-avoid_negative_ts', 'make_zero',
+          '-fflags', '+genpts',
+          '-y'
+        ])
+        .on('start', (commandLine) => {
+          console.log(`🎬 Started real browser webcam stream for camera ${camera.name}: ${commandLine}`);
+        })
+        .on('error', (err) => {
+          console.error(`❌ Real browser webcam stream error for camera ${camera.name}:`, err.message);
+          // Clean up temp file
+          try { require('fs').unlinkSync(tempFile); } catch (e) {}
+          
+          // Fallback to test pattern if real stream fails
+          if (!res.headersSent) {
+            console.log(`🔄 Falling back to test pattern for camera ${camera.name}`);
+            createTestPatternStream(camera, res);
+          }
+        })
+        .on('end', () => {
+          console.log(`⏹️ Real browser webcam stream ended for camera ${camera.name}`);
+          // Clean up temp file
+          try { require('fs').unlinkSync(tempFile); } catch (e) {}
+        })
+        .pipe(res);
+        
+    } else {
+      console.log(`⚠️ No active webcam data for camera ${camera.name}, using test pattern`);
+      // Use test pattern as fallback
+      createTestPatternStream(camera, res);
+    }
 
   } catch (error) {
     console.error('❌ Error in browser webcam stream:', error);
@@ -163,6 +164,70 @@ router.get('/:id/webcam/browser/stream', async (req, res) => {
     }
   }
 });
+
+/**
+ * Helper function to create test pattern stream
+ */
+function createTestPatternStream(camera, res) {
+  const ffmpeg = require('fluent-ffmpeg');
+  
+  const command = ffmpeg()
+    .input('testsrc=size=1280x720:rate=30:duration=3600')
+    .inputOptions(['-f', 'lavfi'])
+    .videoCodec('libx264')
+    .outputOptions([
+      '-preset', 'ultrafast',
+      '-tune', 'zerolatency',
+      '-f', 'mp4',
+      '-movflags', 'frag_keyframe+empty_moov',
+      '-g', '30',
+      '-crf', '23',
+      '-avoid_negative_ts', 'make_zero',
+      '-fflags', '+genpts',
+      '-y'
+    ])
+    .on('start', (commandLine) => {
+      console.log(`🎬 Started test pattern stream for camera ${camera.name}: ${commandLine}`);
+    })
+    .on('error', (err) => {
+      console.error(`❌ Test pattern stream error for camera ${camera.name}:`, err.message);
+      if (!res.headersSent) {
+        res.status(500).json({
+          success: false,
+          msg: 'Test pattern stream failed',
+          error: err.message
+        });
+      }
+    })
+    .on('end', () => {
+      console.log(`⏹️ Test pattern stream ended for camera ${camera.name}`);
+    })
+    .on('progress', (progress) => {
+      // Log progress for debugging
+      if (progress.frames % 300 === 0) { // Log every 300 frames
+        console.log(`📹 Test pattern stream progress for ${camera.name}: ${progress.frames} frames`);
+      }
+    });
+
+  // Stream health monitoring
+  let lastFrameTime = Date.now();
+  const healthCheckInterval = setInterval(() => {
+    const now = Date.now();
+    const timeSinceLastFrame = now - lastFrameTime;
+    
+    if (timeSinceLastFrame > 15000) { // 15 seconds
+      console.log(`⚠️ Test pattern stream appears stalled for camera ${camera.name}`);
+    }
+  }, 10000); // Check every 10 seconds
+
+  // Clean up interval when stream ends
+  command.on('end', () => {
+    clearInterval(healthCheckInterval);
+  });
+
+  // Pipe to response
+  command.pipe(res, { end: true });
+}
 
 /**
  * @route   POST /api/camera-management/:id/webcam/browser/stream
@@ -182,14 +247,106 @@ router.post('/:id/webcam/browser/stream', async (req, res) => {
 
     console.log(`📡 Received browser webcam stream data for camera ${camera.name}`);
 
-    // This endpoint would receive the actual webcam stream data from frontend
-    // For now, just acknowledge receipt
-    res.json({
-      success: true,
-      message: 'Browser webcam stream data received',
-      cameraId: camera._id,
-      timestamp: new Date().toISOString()
-    });
+    // Initialize global webcam streams storage if not exists
+    if (!global.activeWebcamStreams) {
+      console.log('🔧 Initializing global activeWebcamStreams storage');
+      global.activeWebcamStreams = new Map();
+    }
+
+    const cameraId = camera._id.toString();
+    console.log(`📊 Current global storage size: ${global.activeWebcamStreams.size}`);
+    
+    // Handle multipart form data with video chunk
+    if (req.headers['content-type']?.includes('multipart/form-data')) {
+      // Handle file upload from frontend
+      const multer = require('multer');
+      const upload = multer({ 
+        storage: multer.memoryStorage(),
+        limits: { fileSize: 10 * 1024 * 1024 } // 10MB limit
+      });
+      
+      upload.single('videoChunk')(req, res, async (err) => {
+        if (err) {
+          console.error(`❌ Error processing webcam chunk for camera ${camera.name}:`, err);
+          return res.status(400).json({
+            success: false,
+            msg: 'Error processing webcam chunk',
+            error: err.message
+          });
+        }
+
+        if (!req.file) {
+          console.error(`❌ No video chunk received for camera ${camera.name}`);
+          return res.status(400).json({
+            success: false,
+            msg: 'No video chunk received'
+          });
+        }
+
+        // Store the webcam chunk data
+        const webcamData = {
+          cameraId,
+          cameraName: camera.name,
+          lastChunk: req.file.buffer,
+          lastUpdate: new Date(),
+          chunkSize: req.file.size,
+          mimeType: req.file.mimetype
+        };
+
+        global.activeWebcamStreams.set(cameraId, webcamData);
+        
+        console.log(`✅ Stored webcam chunk for camera ${camera.name} (${req.file.size} bytes)`);
+        console.log(`📊 Global storage size after storing: ${global.activeWebcamStreams.size}`);
+
+        res.json({
+          success: true,
+          message: 'Webcam stream data received and stored',
+          cameraId: camera._id,
+          chunkSize: req.file.size,
+          timestamp: new Date().toISOString()
+        });
+      });
+      
+    } else {
+      // Handle raw data (fallback)
+      let rawData = Buffer.alloc(0);
+      
+      req.on('data', (chunk) => {
+        rawData = Buffer.concat([rawData, chunk]);
+      });
+      
+      req.on('end', () => {
+        if (rawData.length > 0) {
+          // Store the raw webcam data
+          const webcamData = {
+            cameraId,
+            cameraName: camera.name,
+            lastChunk: rawData,
+            lastUpdate: new Date(),
+            chunkSize: rawData.length,
+            mimeType: 'video/webm'
+          };
+
+          global.activeWebcamStreams.set(cameraId, webcamData);
+          
+          console.log(`✅ Stored raw webcam data for camera ${camera.name} (${rawData.length} bytes)`);
+          console.log(`📊 Global storage size after storing: ${global.activeWebcamStreams.size}`);
+
+          res.json({
+            success: true,
+            message: 'Raw webcam stream data received and stored',
+            cameraId: camera._id,
+            chunkSize: rawData.length,
+            timestamp: new Date().toISOString()
+          });
+        } else {
+          res.status(400).json({
+            success: false,
+            msg: 'No webcam data received'
+          });
+        }
+      });
+    }
 
   } catch (error) {
     console.error('❌ Error receiving browser webcam stream:', error);
@@ -693,13 +850,37 @@ router.get('/:id/webcam', auth, async (req, res) => {
         
         // Use FFmpeg to proxy the IP camera stream
         const ffmpeg = require('fluent-ffmpeg');
+        
+        // Determine if this is an HTTP or RTSP stream
+        const isHttpStream = camera.ipAddress.startsWith('http://') || camera.ipAddress.startsWith('https://');
+        const isRtspStream = camera.ipAddress.startsWith('rtsp://');
+        
         const proxyCommand = ffmpeg()
-          .input(camera.ipAddress)
-          .inputOptions([
+          .input(camera.ipAddress);
+        
+        // Add appropriate input options based on stream type
+        if (isHttpStream) {
+          // For HTTP streams (like 192.169.0.102:8080/video)
+          proxyCommand.inputOptions([
+            '-re',  // Read input at native frame rate
+            '-stimeout', '5000000'  // 5 second timeout
+          ]);
+        } else if (isRtspStream) {
+          // For RTSP streams
+          proxyCommand.inputOptions([
             '-rtsp_transport', 'tcp',
             '-re',
-            '-stimeout', '5000000' // 5 second timeout
-          ])
+            '-stimeout', '5000000'
+          ]);
+        } else {
+          // Default options for other protocols
+          proxyCommand.inputOptions([
+            '-re',
+            '-stimeout', '5000000'
+          ]);
+        }
+        
+        proxyCommand
           .videoCodec('libx264')
           .outputOptions([
             '-preset', 'ultrafast',
@@ -1069,6 +1250,70 @@ router.post('/assign', auth, roleCheck('admin'), async (req, res) => {
   } catch (err) {
     console.error('Error assigning camera:', err.message);
     res.status(500).json({ msg: 'Server error' });
+  }
+});
+
+// Get assigned cameras for current user
+router.get('/assigned', auth, async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id);
+    
+    if (!user) {
+      return res.status(404).json({ msg: 'User not found' });
+    }
+    
+    // Get assigned cameras using the User model method
+    const cameras = await user.getAssignedCameras();
+    
+    // Apply filters if provided
+    let filteredCameras = cameras;
+    
+    if (req.query.location) {
+      filteredCameras = filteredCameras.filter(camera => 
+        camera.location.toLowerCase().includes(req.query.location.toLowerCase())
+      );
+    }
+    
+    if (req.query.type) {
+      filteredCameras = filteredCameras.filter(camera => 
+        camera.type === req.query.type
+      );
+    }
+    
+    if (req.query.status) {
+      filteredCameras = filteredCameras.filter(camera => 
+        camera.status === req.query.status
+      );
+    }
+    
+    // Apply sorting
+    if (req.query.sortBy) {
+      const sortOrder = req.query.order === 'desc' ? -1 : 1;
+      filteredCameras.sort((a, b) => {
+        if (req.query.sortBy === 'name') {
+          return a.name.localeCompare(b.name) * sortOrder;
+        } else if (req.query.sortBy === 'location') {
+          return a.location.localeCompare(b.location) * sortOrder;
+        } else if (req.query.sortBy === 'status') {
+          return a.status.localeCompare(b.status) * sortOrder;
+        }
+        return 0;
+      });
+    }
+    
+    res.json({
+      success: true,
+      data: filteredCameras,
+      total: filteredCameras.length,
+      userRole: user.role
+    });
+  } catch (err) {
+    console.error('Error fetching assigned cameras:', err.message);
+    res.status(500).json({ 
+      success: false,
+      msg: 'Server error',
+      error: err.message 
+    });
   }
 });
 

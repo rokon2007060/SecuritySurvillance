@@ -90,7 +90,7 @@ const EnhancedPlaybackPlayer = ({
 
   // Load recording information
   useEffect(() => {
-    loadRecordingInfo();
+      loadRecordingInfo();
     setupVideo();
 
     // Cleanup function
@@ -102,7 +102,11 @@ const EnhancedPlaybackPlayer = ({
   // Set up video element
   useEffect(() => {
     if (videoRef.current && (recordingId || (isContinuous && cameraId))) {
-      setupVideo();
+      setupVideo().catch(error => {
+        console.error('Error setting up video:', error);
+        setError('Failed to initialize video player');
+        setLoading(false);
+      });
     }
   }, [recordingId, cameraId, isContinuous]);
 
@@ -161,12 +165,12 @@ const EnhancedPlaybackPlayer = ({
       if (isContinuous) {
         await loadContinuousRecordingInfo();
       } else {
-        const response = await axios.get(`/api/recordings/${recordingId}`, {
-          headers: { 'x-auth-token': localStorage.getItem('token') }
-        });
+      const response = await axios.get(`/api/recordings/${recordingId}`, {
+        headers: { 'x-auth-token': localStorage.getItem('token') }
+      });
 
-        if (response.data.success) {
-          setRecordingInfo(response.data.data);
+      if (response.data.success) {
+        setRecordingInfo(response.data.data);
         }
       }
     } catch (error) {
@@ -229,24 +233,28 @@ const EnhancedPlaybackPlayer = ({
     }
   };
 
-  const setupVideo = () => {
+  const setupVideo = async () => {
     const video = videoRef.current;
     if (!video) return;
 
     // NEW: Enhanced video source selection with integrity checks
     if (isContinuous) {
-      // Add integrity check headers for continuous recordings
-      const headers = {
-        'X-Integrity-Check': 'true'
-      };
-      
-      // For continuous recordings, use the public endpoint
-      video.src = `/api/recordings/camera/${cameraId}/continuous`;
-      
-      // Add custom headers for fetch if needed
-      if (video.src.startsWith('http')) {
-        // For external URLs, we might need to handle headers differently
-        console.log('Using external continuous recording URL');
+      try {
+        // Get temporary token for video streaming
+        const tokenResponse = await axios.get(`/api/recordings/camera/${cameraId}/continuous/token`);
+
+        if (tokenResponse.data.success) {
+          const { streamUrl } = tokenResponse.data.data;
+          video.src = streamUrl;
+          console.log('✅ Using token-based continuous recording URL:', streamUrl);
+        } else {
+          throw new Error('Failed to get streaming token');
+        }
+      } catch (error) {
+        console.error('❌ Error getting streaming token:', error);
+        setError('Failed to get video stream access');
+        setLoading(false);
+        return;
       }
     } else {
       video.src = `/api/recordings/camera/${cameraId}/stream/${recordingId}`;
@@ -356,14 +364,16 @@ const EnhancedPlaybackPlayer = ({
     if (!isContinuous) return;
     
     try {
-      const response = await axios.post(`/api/recordings/camera/${cameraId}/continuous/restart`, {}, {
-        headers: { 'x-auth-token': localStorage.getItem('token') }
-      });
+      // Get new token and reload video
+      const tokenResponse = await axios.get(`/api/recordings/camera/${cameraId}/continuous/token`);
 
-      if (response.data.success) {
-        console.log('Continuous recording restarted successfully');
-        // Reload the video
-        setupVideo();
+      if (tokenResponse.data.success) {
+        const { streamUrl } = tokenResponse.data.data;
+        const video = videoRef.current;
+        if (video) {
+          video.src = streamUrl;
+          console.log('✅ Continuous recording restarted with new token');
+        }
       } else {
         setError('Failed to restart continuous recording');
       }

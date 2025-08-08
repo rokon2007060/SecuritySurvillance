@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Box, Typography, CircularProgress, Alert, Badge } from '@mui/material';
 import WarningIcon from '@mui/icons-material/Warning';
-import flvjs from 'flv.js';
 
 const EnhancedVideoPlayer = ({ 
   cameraId, 
@@ -12,7 +11,6 @@ const EnhancedVideoPlayer = ({
 }) => {
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
-  const playerRef = useRef(null);
   const containerRef = useRef(null);
   
   const [loading, setLoading] = useState(true);
@@ -21,6 +19,8 @@ const EnhancedVideoPlayer = ({
   const [zoomActive, setZoomActive] = useState(false);
   const [zoomRegion, setZoomRegion] = useState(null);
   const [zoomTransition, setZoomTransition] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
+  const maxRetries = 3;
   
   // Style for the severity indicator
   const getSeverityColor = (level) => {
@@ -32,51 +32,106 @@ const EnhancedVideoPlayer = ({
   };
 
   useEffect(() => {
-    let player = null;
-
     const initPlayer = () => {
-      if (flvjs.isSupported() && videoRef.current) {
-        try {
-          // Get video stream from backend
-          const wsUrl = `ws://localhost:5000/api/camera-management/${cameraId}/stream`;
-          player = flvjs.createPlayer({
-            type: 'flv',
-            url: wsUrl,
-            isLive: true,
-            hasAudio: false
-          });
-          
-          player.attachMediaElement(videoRef.current);
-          player.load();
-          player.play().catch(err => {
-            console.error('Error playing video:', err);
-            setError('Failed to play video stream');
-          });
-          
-          playerRef.current = player;
+      if (!videoRef.current) return;
+
+      try {
+        // FIXED: Use HTTP stream instead of WebSocket for better auto-loading
+        const streamUrl = `/api/camera-management/${cameraId}/webcam`;
+        
+        console.log(`🎥 Initializing enhanced video player for camera ${cameraId} with URL: ${streamUrl}`);
+        
+        const video = videoRef.current;
+        
+        // Set video source
+        video.src = streamUrl;
+        video.preload = 'metadata';
+        
+        // Enhanced event listeners for better error handling
+        const handleLoadedMetadata = () => {
+          console.log(`✅ Enhanced video metadata loaded for camera ${cameraId}`);
           setLoading(false);
+          setError(null);
           
           // Get dimensions once video is loaded
-          videoRef.current.addEventListener('loadedmetadata', () => {
-            if (containerRef.current) {
-              setDimensions({
-                width: containerRef.current.offsetWidth,
-                height: containerRef.current.offsetHeight
-              });
-            }
-          });
-        } catch (err) {
-          console.error('Error creating player:', err);
-          setError('Failed to initialize video player');
+          if (containerRef.current) {
+            setDimensions({
+              width: containerRef.current.offsetWidth,
+              height: containerRef.current.offsetHeight
+            });
+          }
+        };
+
+        const handleCanPlay = () => {
+          console.log(`✅ Enhanced video can play for camera ${cameraId}`);
           setLoading(false);
-        }
-      } else {
-        setError('FLV.js is not supported in this browser');
+          setError(null);
+        };
+
+        const handleError = (e) => {
+          console.error(`❌ Enhanced video error for camera ${cameraId}:`, e);
+          setError('Failed to load video stream');
+          setLoading(false);
+          
+          // Retry logic
+          if (retryCount < maxRetries) {
+            console.log(`🔄 Retrying enhanced video stream for camera ${cameraId} (attempt ${retryCount + 1}/${maxRetries})`);
+            setTimeout(() => {
+              setRetryCount(prev => prev + 1);
+              initPlayer();
+            }, 2000);
+          }
+        };
+
+        const handleStalled = () => {
+          console.log(`⚠️ Enhanced video stalled for camera ${cameraId}`);
+          setLoading(true);
+        };
+
+        const handleWaiting = () => {
+          console.log(`⏳ Enhanced video waiting for camera ${cameraId}`);
+          setLoading(true);
+        };
+
+        const handlePlaying = () => {
+          console.log(`▶️ Enhanced video playing for camera ${cameraId}`);
+          setLoading(false);
+          setError(null);
+        };
+
+        // Add event listeners
+        video.addEventListener('loadedmetadata', handleLoadedMetadata);
+        video.addEventListener('canplay', handleCanPlay);
+        video.addEventListener('error', handleError);
+        video.addEventListener('stalled', handleStalled);
+        video.addEventListener('waiting', handleWaiting);
+        video.addEventListener('playing', handlePlaying);
+
+        // Auto-play the video
+        video.play().catch(err => {
+          console.error(`❌ Enhanced auto-play failed for camera ${cameraId}:`, err);
+          // Don't set error for autoplay failure, just log it
+        });
+
+        // Cleanup function
+        return () => {
+          video.removeEventListener('loadedmetadata', handleLoadedMetadata);
+          video.removeEventListener('canplay', handleCanPlay);
+          video.removeEventListener('error', handleError);
+          video.removeEventListener('stalled', handleStalled);
+          video.removeEventListener('waiting', handleWaiting);
+          video.removeEventListener('playing', handlePlaying);
+        };
+
+      } catch (err) {
+        console.error(`❌ Error initializing enhanced video player for camera ${cameraId}:`, err);
+        setError('Failed to initialize video player');
         setLoading(false);
       }
     };
 
-    initPlayer();
+    // Initialize player
+    const cleanup = initPlayer();
 
     // Update dimensions on window resize
     const handleResize = () => {
@@ -90,24 +145,12 @@ const EnhancedVideoPlayer = ({
     
     window.addEventListener('resize', handleResize);
 
+    // Cleanup on unmount
     return () => {
-      // Cleanup function
       window.removeEventListener('resize', handleResize);
-      
-      if (player) {
-        try {
-          player.pause();
-          player.unload();
-          player.detachMediaElement();
-          player.destroy();
-          player = null;
-          playerRef.current = null;
-        } catch (err) {
-          console.error('Error during player cleanup:', err);
-        }
-      }
+      if (cleanup) cleanup();
     };
-  }, [cameraId]);
+  }, [cameraId, retryCount]);
   
   // FIXED: Enhanced anomaly data handling with better region calculation
   useEffect(() => {
@@ -348,6 +391,7 @@ const EnhancedVideoPlayer = ({
           position: 'relative',
           zIndex: 1
         }}
+        autoPlay
         playsInline
         muted
       />

@@ -206,6 +206,356 @@ router.post('/violence', async (req, res) => {
     }
 });
 
+// Test alert endpoints for admin testing
+router.post('/test-alert', auth, async (req, res) => {
+    try {
+        const { 
+            camera_id, 
+            alert_type = 'violence',
+            severity = 'high',
+            confidence = 0.85,
+            test_message = 'This is a test alert',
+            target_users = 'all' // 'all', 'camera_specific', 'role_specific'
+        } = req.body;
+
+        console.log(`🧪 Test alert triggered by ${req.user.username}: ${alert_type} (severity: ${severity})`);
+
+        // Validate camera if provided
+        let camera = null;
+        if (camera_id) {
+            camera = await Camera.findById(camera_id);
+            if (!camera) {
+                return res.status(404).json({ error: 'Camera not found' });
+            }
+        }
+
+        // Create test anomaly record
+        const anomaly = new Anomaly({
+            cameraId: camera_id || 'test_camera',
+            type: alert_type,
+            confidence: parseFloat(confidence),
+            severity: severity,
+            status: 'new',
+            timestamp: new Date(),
+            snapshot: {
+                imageUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
+            },
+            location: {
+                description: camera ? camera.location : 'Test Location'
+            },
+            isTestAlert: true,
+            testMessage: test_message,
+            triggeredBy: req.user._id
+        });
+
+        await anomaly.save();
+        console.log(`Test anomaly saved with ID: ${anomaly._id}`);
+
+        // Find users to notify based on test parameters
+        let usersToNotify = [];
+        
+        if (target_users === 'all') {
+            // Notify all active users
+            usersToNotify = await User.find({ status: 'active' });
+        } else if (target_users === 'camera_specific' && camera_id) {
+            // Notify users assigned to this camera
+            usersToNotify = await User.find({
+                status: 'active',
+                'cameraAssignments.camera': camera_id
+            });
+        } else if (target_users === 'role_specific') {
+            // Notify users based on severity and role
+            usersToNotify = await findUsersForNotification(camera_id, severity);
+        } else {
+            // Default: notify admins and security officers
+            usersToNotify = await User.find({
+                status: 'active',
+                role: { $in: ['admin', 'security_officer'] }
+            });
+        }
+
+        console.log(`Found ${usersToNotify.length} users to notify for test alert`);
+
+        // Send test notifications
+        const notificationPromises = usersToNotify.map(user => 
+            NotificationService.sendAnomalyAlertToUser(anomaly, user, true) // true = isTestAlert
+        );
+
+        const notificationResults = await Promise.allSettled(notificationPromises);
+        
+        let successCount = 0;
+        let failureCount = 0;
+        
+        notificationResults.forEach((result, index) => {
+            if (result.status === 'fulfilled' && result.value) {
+                successCount++;
+                console.log(`Test notification sent successfully to user: ${usersToNotify[index].username}`);
+            } else {
+                failureCount++;
+                console.error(`Test notification failed for user: ${usersToNotify[index].username}`, result.reason);
+            }
+        });
+
+        // Emit real-time test alert
+        const io = req.app.get('io');
+        if (io) {
+            io.emit('test_alert', {
+                type: 'test_alert',
+                anomaly: anomaly,
+                triggeredBy: {
+                    id: req.user._id,
+                    username: req.user.username,
+                    role: req.user.role
+                },
+                message: test_message,
+                timestamp: new Date()
+            });
+        }
+
+        res.json({
+            success: true,
+            anomaly_id: anomaly._id,
+            notifications_sent: successCount,
+            notifications_failed: failureCount,
+            users_notified: usersToNotify.length,
+            message: `Test alert sent successfully to ${successCount} users`
+        });
+
+    } catch (error) {
+        console.error('Error processing test alert:', error);
+        res.status(500).json({
+            error: 'Internal server error processing test alert',
+            details: error.message
+        });
+    }
+});
+
+// Test alert by camera
+router.post('/test-alert/camera/:cameraId', auth, async (req, res) => {
+    try {
+        const { cameraId } = req.params;
+        const { 
+            alert_type = 'violence',
+            severity = 'high',
+            confidence = 0.85,
+            test_message = 'Camera-specific test alert'
+        } = req.body;
+
+        console.log(`🧪 Camera-specific test alert triggered by ${req.user.username} for camera ${cameraId}`);
+
+        // Validate camera
+        const camera = await Camera.findById(cameraId);
+        if (!camera) {
+            return res.status(404).json({ error: 'Camera not found' });
+        }
+
+        // Create test anomaly
+        const anomaly = new Anomaly({
+            cameraId: cameraId,
+            type: alert_type,
+            confidence: parseFloat(confidence),
+            severity: severity,
+            status: 'new',
+            timestamp: new Date(),
+            snapshot: {
+                imageUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
+            },
+            location: {
+                description: camera.location || 'Unknown Location'
+            },
+            isTestAlert: true,
+            testMessage: test_message,
+            triggeredBy: req.user._id
+        });
+
+        await anomaly.save();
+
+        // Find users assigned to this camera
+        const usersToNotify = await User.find({
+            status: 'active',
+            'cameraAssignments.camera': cameraId
+        });
+
+        console.log(`Found ${usersToNotify.length} users assigned to camera ${cameraId}`);
+
+        // Send notifications
+        const notificationPromises = usersToNotify.map(user => 
+            NotificationService.sendAnomalyAlertToUser(anomaly, user, true)
+        );
+
+        const notificationResults = await Promise.allSettled(notificationPromises);
+        
+        let successCount = 0;
+        notificationResults.forEach((result, index) => {
+            if (result.status === 'fulfilled' && result.value) {
+                successCount++;
+            }
+        });
+
+        // Emit real-time alert
+        const io = req.app.get('io');
+        if (io) {
+            io.emit('camera_test_alert', {
+                type: 'camera_test_alert',
+                cameraId: cameraId,
+                anomaly: anomaly,
+                triggeredBy: {
+                    id: req.user._id,
+                    username: req.user.username,
+                    role: req.user.role
+                },
+                message: test_message,
+                timestamp: new Date()
+            });
+        }
+
+        res.json({
+            success: true,
+            anomaly_id: anomaly._id,
+            notifications_sent: successCount,
+            users_notified: usersToNotify.length,
+            camera_name: camera.name,
+            message: `Camera-specific test alert sent to ${successCount} users`
+        });
+
+    } catch (error) {
+        console.error('Error processing camera test alert:', error);
+        res.status(500).json({
+            error: 'Internal server error processing camera test alert',
+            details: error.message
+        });
+    }
+});
+
+// Test alert by user role
+router.post('/test-alert/role/:role', auth, async (req, res) => {
+    try {
+        const { role } = req.params;
+        const { 
+            alert_type = 'violence',
+            severity = 'high',
+            confidence = 0.85,
+            test_message = 'Role-specific test alert'
+        } = req.body;
+
+        console.log(`🧪 Role-specific test alert triggered by ${req.user.username} for role ${role}`);
+
+        // Validate role
+        const validRoles = ['admin', 'security_officer', 'operator', 'gatekeeper'];
+        if (!validRoles.includes(role)) {
+            return res.status(400).json({ error: 'Invalid role specified' });
+        }
+
+        // Create test anomaly
+        const anomaly = new Anomaly({
+            cameraId: 'test_camera',
+            type: alert_type,
+            confidence: parseFloat(confidence),
+            severity: severity,
+            status: 'new',
+            timestamp: new Date(),
+            snapshot: {
+                imageUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
+            },
+            location: {
+                description: 'Test Location'
+            },
+            isTestAlert: true,
+            testMessage: test_message,
+            triggeredBy: req.user._id
+        });
+
+        await anomaly.save();
+
+        // Find users with specified role
+        const usersToNotify = await User.find({
+            status: 'active',
+            role: role
+        });
+
+        console.log(`Found ${usersToNotify.length} users with role ${role}`);
+
+        // Send notifications
+        const notificationPromises = usersToNotify.map(user => 
+            NotificationService.sendAnomalyAlertToUser(anomaly, user, true)
+        );
+
+        const notificationResults = await Promise.allSettled(notificationPromises);
+        
+        let successCount = 0;
+        notificationResults.forEach((result, index) => {
+            if (result.status === 'fulfilled' && result.value) {
+                successCount++;
+            }
+        });
+
+        // Emit real-time alert
+        const io = req.app.get('io');
+        if (io) {
+            io.emit('role_test_alert', {
+                type: 'role_test_alert',
+                role: role,
+                anomaly: anomaly,
+                triggeredBy: {
+                    id: req.user._id,
+                    username: req.user.username,
+                    role: req.user.role
+                },
+                message: test_message,
+                timestamp: new Date()
+            });
+        }
+
+        res.json({
+            success: true,
+            anomaly_id: anomaly._id,
+            notifications_sent: successCount,
+            users_notified: usersToNotify.length,
+            target_role: role,
+            message: `Role-specific test alert sent to ${successCount} users with role ${role}`
+        });
+
+    } catch (error) {
+        console.error('Error processing role test alert:', error);
+        res.status(500).json({
+            error: 'Internal server error processing role test alert',
+            details: error.message
+        });
+    }
+});
+
+// Get test alert history
+router.get('/test-alerts', auth, async (req, res) => {
+    try {
+        const page = parseInt(req.query.page) || 1;
+        const limit = parseInt(req.query.limit) || 20;
+        const skip = (page - 1) * limit;
+
+        const testAlerts = await Anomaly.find({ isTestAlert: true })
+            .sort({ timestamp: -1 })
+            .skip(skip)
+            .limit(limit)
+            .populate('cameraId', 'name location')
+            .populate('triggeredBy', 'username role');
+
+        const totalTestAlerts = await Anomaly.countDocuments({ isTestAlert: true });
+
+        res.json({
+            testAlerts,
+            pagination: {
+                currentPage: page,
+                totalPages: Math.ceil(totalTestAlerts / limit),
+                totalTestAlerts,
+                limit
+            }
+        });
+
+    } catch (error) {
+        console.error('Error fetching test alerts:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
 // Get all alerts (admin endpoint)
 router.get('/', auth, async (req, res) => {
     try {

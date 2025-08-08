@@ -21,7 +21,8 @@ import {
   Settings as SettingsIcon,
   Security as SecurityIcon,
   Timeline as TimelineIcon,
-  History as HistoryIcon
+  History as HistoryIcon,
+  Warning as WarningIcon
 } from '@mui/icons-material';
 import axios from 'axios';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -30,6 +31,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import UserManagement from '../components/admin/UserManagement';
 import CameraManagement from '../components/admin/CameraManagement';
 import CameraAssignment from '../components/admin/CameraAssignment';
+import TestAlertPanel from '../components/admin/TestAlertPanel';
 
 // We'll implement these other components later
 const SystemSettings = () => <Box p={3}><Typography>System Settings</Typography></Box>;
@@ -99,6 +101,8 @@ const AdminDashboard = () => {
       setActiveView('analytics');
     } else if (path.includes('assignments')) {
       setActiveView('assignments');
+    } else if (path.includes('test-alerts')) {
+      setActiveView('test-alerts');
     } else {
       setActiveView('dashboard');
     }
@@ -544,6 +548,25 @@ const AdminDashboard = () => {
             Security
           </Button>
         </Grid>
+        <Grid item xs={12} sm={6} md={4} lg={2}>
+          <Button 
+            variant="contained" 
+            color="warning" 
+            fullWidth 
+            startIcon={<WarningIcon />}
+            onClick={() => navigateTo('test-alerts')}
+            sx={{
+              background: 'linear-gradient(135deg, #F59E0B 0%, #D97706 100%)',
+              '&:hover': {
+                background: 'linear-gradient(135deg, #FBBF24 0%, #F59E0B 100%)',
+                transform: 'translateY(-1px)',
+                boxShadow: '0 4px 12px rgba(245, 158, 11, 0.3)',
+              }
+            }}
+          >
+            Test Alerts
+          </Button>
+        </Grid>
       </Grid>
     </Box>
   );
@@ -563,6 +586,8 @@ const AdminDashboard = () => {
         return <Analytics />;
       case 'assignments':
         return <CameraAssignment />;
+      case 'test-alerts':
+        return <TestAlertPanel />;
       case 'dashboard':
       default:
         return <DashboardOverview />;

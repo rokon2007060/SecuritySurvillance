@@ -511,10 +511,10 @@ router.get('/camera/:cameraId/stream/:recordingId', auth, async (req, res) => {
 
 /**
  * @route   GET /api/recordings/camera/:cameraId/continuous
- * @desc    Stream continuous recording for a camera (no recording ID required)
- * @access  Public (for video streaming)
+ * @desc    Stream continuous recording for a camera
+ * @access  Private
  */
-router.get('/camera/:cameraId/continuous', async (req, res) => {
+router.get('/camera/:cameraId/continuous', auth, async (req, res) => {
   try {
     const { cameraId } = req.params;
 
@@ -527,26 +527,20 @@ router.get('/camera/:cameraId/continuous', async (req, res) => {
       });
     }
 
-    // Get continuous recording
-    const recording = await VideoRecording.getContinuousRecording(cameraId);
-    if (!recording) {
-      return res.status(404).json({
-        success: false,
-        message: 'No continuous recording found for this camera'
-      });
-    }
+    // Get continuous recording file path
+    const recordingDir = path.join(__dirname, '../uploads/recordings', cameraId.toString());
+    const continuousFilePath = path.join(recordingDir, 'continuous.webm'); // Updated to WebM format
 
-    // Enhanced file integrity check
-    if (!recording.filePath || !fs.existsSync(recording.filePath)) {
-      console.log(`⚠️ Continuous recording file not found: ${recording.filePath}`);
+    // Check if file exists
+    if (!fs.existsSync(continuousFilePath)) {
+      console.log(`⚠️ Continuous recording file not found: ${continuousFilePath}`);
       
       // Check if there are archived files we can use
-      const recordingDir = path.join(__dirname, '../uploads/recordings', cameraId.toString());
       const archiveDir = path.join(recordingDir, 'archive');
       
       if (fs.existsSync(archiveDir)) {
         const archivedFiles = fs.readdirSync(archiveDir)
-          .filter(file => file.endsWith('.mp4'))
+          .filter(file => file.endsWith('.webm')) // Updated to WebM format
           .sort()
           .reverse(); // Get most recent first
         
@@ -554,9 +548,39 @@ router.get('/camera/:cameraId/continuous', async (req, res) => {
           const latestArchivedFile = path.join(archiveDir, archivedFiles[0]);
           console.log(`📦 Using archived file: ${latestArchivedFile}`);
           
-          // Update recording record to point to archived file
-          recording.filePath = latestArchivedFile;
-          await recording.save();
+          // Use the archived file path
+          const filePath = latestArchivedFile;
+          const stats = fs.statSync(filePath);
+          
+          // Set appropriate headers for WebM video streaming
+          res.setHeader('Content-Type', 'video/webm');
+          res.setHeader('Content-Length', stats.size);
+          res.setHeader('Accept-Ranges', 'bytes');
+          res.setHeader('Cache-Control', 'no-cache');
+          res.setHeader('Access-Control-Allow-Origin', '*');
+          res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD');
+          res.setHeader('Access-Control-Allow-Headers', 'Range');
+
+          // Handle range requests for video seeking
+          const range = req.headers.range;
+          if (range) {
+            const parts = range.replace(/bytes=/, '').split('-');
+            const start = parseInt(parts[0], 10);
+            const end = parts[1] ? parseInt(parts[1], 10) : stats.size - 1;
+            const chunksize = (end - start) + 1;
+
+            res.status(206);
+            res.setHeader('Content-Range', `bytes ${start}-${end}/${stats.size}`);
+            res.setHeader('Content-Length', chunksize);
+
+            const stream = fs.createReadStream(filePath, { start, end });
+            stream.pipe(res);
+          } else {
+            // Stream entire file
+            const stream = fs.createReadStream(filePath);
+            stream.pipe(res);
+          }
+          return;
         } else {
           return res.status(404).json({
             success: false,
@@ -564,15 +588,15 @@ router.get('/camera/:cameraId/continuous', async (req, res) => {
           });
         }
       } else {
-        return res.status(404).json({
-          success: false,
-          message: 'Continuous recording file not found'
-        });
+      return res.status(404).json({
+        success: false,
+        message: 'Continuous recording file not found'
+      });
       }
     }
 
     // Enhanced file validation
-    const stats = fs.statSync(recording.filePath);
+    const stats = fs.statSync(continuousFilePath);
     
     // Check if file is too small (likely corrupted)
     if (stats.size < 1024) {
@@ -582,15 +606,14 @@ router.get('/camera/:cameraId/continuous', async (req, res) => {
       });
     }
 
-    // Set headers for video streaming with enhanced caching
-    res.setHeader('Content-Type', 'video/mp4');
+    // Set appropriate headers for WebM video streaming
+    res.setHeader('Content-Type', 'video/webm');
     res.setHeader('Content-Length', stats.size);
     res.setHeader('Accept-Ranges', 'bytes');
-    res.setHeader('Cache-Control', 'public, max-age=3600'); // Cache for 1 hour
-    res.setHeader('Connection', 'keep-alive');
-    res.setHeader('X-Continuous-Recording', 'true');
-    res.setHeader('X-Camera-Id', cameraId);
-    res.setHeader('X-Recording-Id', recording._id.toString());
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD');
+    res.setHeader('Access-Control-Allow-Headers', 'Range');
 
     // Handle range requests for seeking with enhanced error handling
     const range = req.headers.range;
@@ -612,7 +635,7 @@ router.get('/camera/:cameraId/continuous', async (req, res) => {
       res.setHeader('Content-Range', `bytes ${start}-${end}/${stats.size}`);
       res.setHeader('Content-Length', chunksize);
 
-      const stream = fs.createReadStream(recording.filePath, { start, end });
+      const stream = fs.createReadStream(continuousFilePath, { start, end });
       
       // Enhanced error handling for stream
       stream.on('error', (error) => {
@@ -628,7 +651,7 @@ router.get('/camera/:cameraId/continuous', async (req, res) => {
       stream.pipe(res);
     } else {
       // Stream the entire file with enhanced error handling
-      const stream = fs.createReadStream(recording.filePath);
+      const stream = fs.createReadStream(continuousFilePath);
       
       stream.on('error', (error) => {
         console.error(`❌ Stream error for camera ${cameraId}:`, error);
@@ -971,6 +994,347 @@ router.post('/camera/:cameraId/continuous/restart', auth, async (req, res) => {
     res.status(500).json({
       success: false,
       message: 'Error restarting continuous recording'
+    });
+  }
+});
+
+/**
+ * @route   GET /api/recordings/camera/:cameraId/continuous/stream
+ * @desc    Stream continuous recording for a camera with temporary token authentication
+ * @access  Private (but allows video element access)
+ */
+router.get('/camera/:cameraId/continuous/stream', async (req, res) => {
+  try {
+    const { cameraId } = req.params;
+    const { token } = req.query;
+
+    // Verify temporary token
+    if (!token) {
+      return res.status(401).json({
+        success: false,
+        message: 'Temporary token required'
+      });
+    }
+
+    // Simple token verification (in production, use proper JWT)
+    const expectedToken = process.env.TEMP_STREAM_TOKEN || 'temp-stream-token-2024';
+    if (token !== expectedToken) {
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid temporary token'
+      });
+    }
+
+    // Verify camera exists
+    const camera = await Camera.findById(cameraId);
+    if (!camera) {
+      return res.status(404).json({
+        success: false,
+        message: 'Camera not found'
+      });
+    }
+
+    // Get continuous recording
+    const recording = await VideoRecording.getContinuousRecording(cameraId);
+    if (!recording) {
+      return res.status(404).json({
+        success: false,
+        message: 'No continuous recording found for this camera'
+      });
+    }
+
+    // Enhanced file integrity check
+    if (!recording.filePath || !fs.existsSync(recording.filePath)) {
+      console.log(`⚠️ Continuous recording file not found: ${recording.filePath}`);
+      
+      // Check if there are archived files we can use
+      const recordingDir = path.join(__dirname, '../uploads/recordings', cameraId.toString());
+      const archiveDir = path.join(recordingDir, 'archive');
+      
+      if (fs.existsSync(archiveDir)) {
+        const archivedFiles = fs.readdirSync(archiveDir)
+          .filter(file => file.endsWith('.mp4'))
+          .sort()
+          .reverse(); // Get most recent first
+        
+        if (archivedFiles.length > 0) {
+          const latestArchivedFile = path.join(archiveDir, archivedFiles[0]);
+          console.log(`📦 Using archived file: ${latestArchivedFile}`);
+          
+          // Update recording record to point to archived file
+          recording.filePath = latestArchivedFile;
+          await recording.save();
+        } else {
+          return res.status(404).json({
+            success: false,
+            message: 'Continuous recording file not found and no archived files available'
+          });
+        }
+      } else {
+        return res.status(404).json({
+          success: false,
+          message: 'Continuous recording file not found'
+        });
+      }
+    }
+
+    // Enhanced file validation
+    const stats = fs.statSync(recording.filePath);
+    
+    // Check if file is too small (likely corrupted)
+    if (stats.size < 1024) {
+      return res.status(404).json({
+        success: false,
+        message: 'Continuous recording file appears to be corrupted or empty'
+      });
+    }
+
+    // Set headers for video streaming with enhanced caching
+    res.setHeader('Content-Type', 'video/mp4');
+    res.setHeader('Content-Length', stats.size);
+    res.setHeader('Accept-Ranges', 'bytes');
+    res.setHeader('Cache-Control', 'public, max-age=3600'); // Cache for 1 hour
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Continuous-Recording', 'true');
+    res.setHeader('X-Camera-Id', cameraId);
+    res.setHeader('X-Recording-Id', recording._id.toString());
+
+    // Handle range requests for seeking with enhanced error handling
+    const range = req.headers.range;
+    if (range) {
+      const parts = range.replace(/bytes=/, "").split("-");
+      const start = parseInt(parts[0], 10);
+      const end = parts[1] ? parseInt(parts[1], 10) : stats.size - 1;
+      const chunksize = (end - start) + 1;
+
+      // Validate range
+      if (start >= stats.size || end >= stats.size || start > end) {
+        return res.status(416).json({
+          success: false,
+          message: 'Requested range not satisfiable'
+        });
+      }
+
+      res.status(206);
+      res.setHeader('Content-Range', `bytes ${start}-${end}/${stats.size}`);
+      res.setHeader('Content-Length', chunksize);
+
+      const stream = fs.createReadStream(recording.filePath, { start, end });
+      
+      // Enhanced error handling for stream
+      stream.on('error', (error) => {
+        console.error(`❌ Stream error for camera ${cameraId}:`, error);
+        if (!res.headersSent) {
+          res.status(500).json({
+            success: false,
+            message: 'Error streaming continuous recording'
+          });
+        }
+      });
+      
+      stream.pipe(res);
+    } else {
+      // Stream the entire file with enhanced error handling
+      const stream = fs.createReadStream(recording.filePath);
+      
+      stream.on('error', (error) => {
+        console.error(`❌ Stream error for camera ${cameraId}:`, error);
+        if (!res.headersSent) {
+          res.status(500).json({
+            success: false,
+            message: 'Error streaming continuous recording'
+          });
+        }
+      });
+      
+      stream.pipe(res);
+    }
+
+  } catch (error) {
+    console.error('Error streaming continuous recording:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error streaming continuous recording'
+    });
+  }
+});
+
+/**
+ * @route   GET /api/recordings/camera/:cameraId/continuous/token
+ * @desc    Get temporary token for video streaming
+ * @access  Private
+ */
+router.get('/camera/:cameraId/continuous/token', async (req, res) => {
+  try {
+    const { cameraId } = req.params;
+
+    // Verify camera exists
+    const camera = await Camera.findById(cameraId);
+    if (!camera) {
+      return res.status(404).json({
+        success: false,
+        message: 'Camera not found'
+      });
+    }
+
+    // Generate temporary token (in production, use proper JWT with expiration)
+    const tempToken = process.env.TEMP_STREAM_TOKEN || 'temp-stream-token-2024';
+    
+    // Create streaming URL with token
+    const streamUrl = `/api/recordings/camera/${cameraId}/continuous/stream?token=${tempToken}`;
+
+    res.json({
+      success: true,
+      data: {
+        streamUrl,
+        token: tempToken,
+        expiresIn: 3600 // 1 hour
+      }
+    });
+
+  } catch (error) {
+    console.error('Error generating streaming token:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error generating streaming token'
+    });
+  }
+});
+
+/**
+ * @route   GET /api/recordings/camera/:cameraId/trimming/config
+ * @desc    Get auto-trimming configuration for a camera
+ * @access  Private
+ */
+router.get('/camera/:cameraId/trimming/config', auth, async (req, res) => {
+  try {
+    const { cameraId } = req.params;
+
+    // Verify camera exists
+    const camera = await Camera.findById(cameraId);
+    if (!camera) {
+      return res.status(404).json({
+        success: false,
+        message: 'Camera not found'
+      });
+    }
+
+    // Get automated recording service
+    const automatedRecordingService = require('../services/automatedRecordingService');
+    
+    // Get current recording session
+    const session = automatedRecordingService.getRecordingSession(cameraId);
+    const isCurrentlyRecording = session && session.isRecording;
+    
+    // Get current file size if recording exists
+    let currentFileSize = 0;
+    let currentFileSizeGB = 0;
+    
+    if (session && session.filePath && fs.existsSync(session.filePath)) {
+      const stats = fs.statSync(session.filePath);
+      currentFileSize = stats.size;
+      currentFileSizeGB = currentFileSize / (1024 * 1024 * 1024);
+    }
+
+    res.json({
+      success: true,
+      data: {
+        camera: {
+          id: camera._id,
+          name: camera.name,
+          type: camera.type
+        },
+        trimming: {
+          enabled: isCurrentlyRecording,
+          maxSizeGB: automatedRecordingService.MAX_RECORDING_SIZE_GB,
+          maxSizeBytes: automatedRecordingService.MAX_RECORDING_SIZE_BYTES,
+          checkIntervalMs: automatedRecordingService.TRIM_CHECK_INTERVAL,
+          keepDurationMinutes: 30
+        },
+        current: {
+          isRecording: isCurrentlyRecording,
+          fileSize: currentFileSize,
+          fileSizeGB: currentFileSizeGB,
+          lastTrimTime: session?.lastTrimTime ? new Date(session.lastTrimTime) : null
+        }
+      }
+    });
+
+  } catch (error) {
+    console.error('Error getting trimming config:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error getting trimming configuration'
+    });
+  }
+});
+
+/**
+ * @route   POST /api/recordings/camera/:cameraId/trimming/trim
+ * @desc    Manually trigger trimming for a camera
+ * @access  Private
+ */
+router.post('/camera/:cameraId/trimming/trim', auth, async (req, res) => {
+  try {
+    const { cameraId } = req.params;
+
+    // Verify camera exists
+    const camera = await Camera.findById(cameraId);
+    if (!camera) {
+      return res.status(404).json({
+        success: false,
+        message: 'Camera not found'
+      });
+    }
+
+    // Get automated recording service
+    const automatedRecordingService = require('../services/automatedRecordingService');
+    
+    // Get current recording session
+    const session = automatedRecordingService.getRecordingSession(cameraId);
+    if (!session || !session.isRecording) {
+      return res.status(400).json({
+        success: false,
+        message: 'No active recording found for this camera'
+      });
+    }
+
+    // Check if file exists and get its size
+    if (!session.filePath || !fs.existsSync(session.filePath)) {
+      return res.status(404).json({
+        success: false,
+        message: 'Recording file not found'
+      });
+    }
+
+    const stats = fs.statSync(session.filePath);
+    const fileSizeGB = stats.size / (1024 * 1024 * 1024);
+
+    // Only trim if file is larger than 1GB (to avoid unnecessary trimming)
+    if (fileSizeGB < 1) {
+      return res.status(400).json({
+        success: false,
+        message: `File is only ${fileSizeGB.toFixed(2)}GB, no trimming needed`
+      });
+    }
+
+    // Trigger manual trimming
+    await automatedRecordingService.trimRecording(cameraId, session.filePath);
+
+    res.json({
+      success: true,
+      message: 'Manual trimming completed successfully',
+      data: {
+        originalSizeGB: fileSizeGB,
+        newSizeGB: (fs.statSync(session.filePath).size / (1024 * 1024 * 1024)).toFixed(2)
+      }
+    });
+
+  } catch (error) {
+    console.error('Error during manual trimming:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error during manual trimming'
     });
   }
 });

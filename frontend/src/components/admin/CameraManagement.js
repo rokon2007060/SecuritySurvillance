@@ -253,7 +253,7 @@ const CameraManagement = () => {
     location: '',
     ipAddress: '',
     status: 'active',
-    type: 'fixed',
+    type: 'webcam', // Changed from 'fixed' to 'webcam'
     cameraType: 'webcam',
     description: '',
     streamConfig: {
@@ -489,7 +489,7 @@ const CameraManagement = () => {
       location: '',
       ipAddress: '',
       status: 'active',
-      type: 'fixed',
+      type: 'webcam', // Changed from 'fixed' to 'webcam'
       cameraType: 'webcam',
       description: '',
       streamConfig: {

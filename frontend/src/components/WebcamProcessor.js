@@ -26,6 +26,7 @@ import {
 } from '@mui/icons-material';
 import webSocketService from '../services/websocketService';
 import webcamManager from '../services/webcamManager';
+import webcamRecordingService from '../services/webcamRecordingService';
 import axios from 'axios';
 import VideoTestPlayer from './VideoTestPlayer';
 
@@ -1190,7 +1191,9 @@ const WebcamProcessor = ({
     initCamera();
     
     return () => {
-      stopCamera();
+      stopCamera().catch(error => {
+        console.warn('Error stopping camera during cleanup:', error);
+      });
     };
   }, [cameraId, type, ipAddress, JSON.stringify(streamConfig)]);
 
@@ -1360,8 +1363,11 @@ const WebcamProcessor = ({
         video.srcObject = null;
       }
       
+      // Initialize webcam recording service
+      await webcamRecordingService.initialize();
+      
       // Register with webcam manager and handle stream updates
-      webcamManagerUnsubscribe.current = webcamManager.registerListener(cameraId, (stream, isActive) => {
+      webcamManagerUnsubscribe.current = webcamManager.registerListener(cameraId, async (stream, isActive) => {
         try {
           if (isActive && stream) {
             console.log('Webcam callback: Setting stream to video element', {
@@ -1371,6 +1377,19 @@ const WebcamProcessor = ({
             });
             
             video.srcObject = stream;
+            
+            // Start browser webcam recording to send data to backend
+            try {
+              await webcamRecordingService.startBrowserWebcamRecording(cameraId, {
+                stream,
+                cameraId,
+                cameraName: cameraLocation || `Camera ${cameraId}`
+              });
+              console.log(`✅ Browser webcam recording started for camera ${cameraId}`);
+            } catch (recordingError) {
+              console.warn(`⚠️ Browser webcam recording failed for camera ${cameraId}:`, recordingError.message);
+              // Don't fail the entire webcam setup if recording fails
+            }
             
             const handleVideoReady = () => {
               console.log(`Webcam connected: ${video.videoWidth}x${video.videoHeight}`);
@@ -1449,48 +1468,32 @@ const WebcamProcessor = ({
               video.srcObject.getTracks().forEach(track => track.stop());
               video.srcObject = null;
             }
-            dispatch({ type: 'CAMERA_OFF' });
-            if (frameId) {
-              cancelAnimationFrame(frameId);
-              setFrameId(null);
+            
+            // Stop browser webcam recording
+            try {
+              await webcamRecordingService.stopBrowserWebcamRecording(cameraId);
+              console.log(`⏹️ Browser webcam recording stopped for camera ${cameraId}`);
+            } catch (recordingError) {
+              console.warn(`⚠️ Error stopping browser webcam recording for camera ${cameraId}:`, recordingError.message);
             }
+            
+            dispatch({ type: 'SET_ERROR', payload: 'Webcam stream stopped' });
           }
         } catch (error) {
-          console.error('Error in webcam manager callback:', error);
-          dispatch({ type: 'SET_ERROR', payload: `Webcam callback error: ${error.message}` });
+          console.error('Webcam callback error:', error);
+          dispatch({ type: 'SET_ERROR', payload: `Webcam error: ${error.message}` });
         }
       });
       
-      // Request webcam access through manager
-      await webcamManager.requestWebcam(cameraId, selectedCamera);
+      // Request webcam access
+      await webcamManager.requestWebcam(cameraId);
       
-    } catch (err) {
-      console.error('Error starting webcam:', err);
+      console.log(`✅ Webcam setup completed for camera ${cameraId}`);
       
-      // Provide more specific error messages
-      let errorMessage = 'Failed to start webcam';
-      if (err.name === 'NotAllowedError') {
-        errorMessage = 'Camera access denied. Please allow camera permissions and try again.';
-      } else if (err.name === 'NotFoundError') {
-        errorMessage = 'No camera found. Please connect a camera and try again.';
-      } else if (err.name === 'NotReadableError') {
-        errorMessage = 'Camera is already in use by another application.';
-      } else if (err.name === 'AbortError' || err.message.includes('interrupted') || err.message.includes('aborted')) {
-        errorMessage = 'Camera access was interrupted. This is normal in development mode.';
-        console.warn('Webcam access interrupted (normal in React Strict Mode):', err.message);
-        return; // Don't set error state for abort errors
-      } else if (err.message.includes('request already in progress')) {
-        errorMessage = 'Camera is being accessed by another component. Please wait.';
-      } else if (err.message.includes('cancelled')) {
-        console.warn('Webcam request was cancelled:', err.message);
-        return; // Don't show as error
-      } else {
-        errorMessage = `Failed to start webcam: ${err.message}`;
-      }
-      
-      dispatch({ type: 'SET_ERROR', payload: errorMessage });
-      if (onError) onError(errorMessage);
-      throw new Error(errorMessage);
+    } catch (error) {
+      console.error(`❌ Error starting webcam for camera ${cameraId}:`, error);
+      dispatch({ type: 'SET_ERROR', payload: `Webcam setup failed: ${error.message}` });
+      throw error;
     }
   };
 
@@ -1500,7 +1503,7 @@ const WebcamProcessor = ({
   };
 
   // FIXED: Stop camera with proper cleanup
-  const stopCamera = () => {
+  const stopCamera = async () => {
     if (frameId) {
       cancelAnimationFrame(frameId);
       setFrameId(null);
@@ -1524,13 +1527,21 @@ const WebcamProcessor = ({
       webcamManagerUnsubscribe.current = null;
     }
     
+    // Stop browser webcam recording
+    try {
+      await webcamRecordingService.stopBrowserWebcamRecording(cameraId);
+      console.log(`⏹️ Browser webcam recording stopped for camera ${cameraId}`);
+    } catch (recordingError) {
+      console.warn(`⚠️ Error stopping browser webcam recording for camera ${cameraId}:`, recordingError.message);
+    }
+    
     dispatch({ type: 'CAMERA_OFF' });
   };
 
   // FIXED: Toggle camera with proper fallback mechanism
   const toggleCamera = async () => {
     if (isCameraOn) {
-      stopCamera();
+      await stopCamera();
     } else {
       dispatch({ type: 'LOADING_START' });
       try {

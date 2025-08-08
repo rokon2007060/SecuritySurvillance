@@ -1,12 +1,12 @@
 const mongoose = require('mongoose');
-const config = require('./config/config');
+const config = require('./backend/config/config');
 
 async function checkRecordings() {
   try {
     await mongoose.connect(config.database.uri, config.database.options);
     console.log('✅ Connected to MongoDB');
     
-    const VideoRecording = require('./models/VideoRecording');
+    const VideoRecording = require('./backend/models/VideoRecording');
     
     // Check continuous recordings
     const continuousRecordings = await VideoRecording.find({isContinuous: true});

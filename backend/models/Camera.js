@@ -226,6 +226,28 @@ cameraSchema.methods.getStreamUrl = function() {
   return `/api/camera-management/${this._id}/stream`;
 };
 
+// Method to get the actual IP camera URL for streaming
+cameraSchema.methods.getIPCameraUrl = function() {
+  if (this.type === 'ipcam' || this.type === 'ip' || this.type === 'rtsp') {
+    if (this.ipAddress) {
+      return this.ipAddress;
+    }
+    
+    // Build URL from streamConfig if ipAddress is not set
+    if (this.streamConfig) {
+      const { protocol, username, password, port, path } = this.streamConfig;
+      const baseUrl = protocol || 'http';
+      const auth = username && password ? `${username}:${password}@` : '';
+      const portStr = port ? `:${port}` : '';
+      const pathStr = path ? `/${path}` : '';
+      
+      return `${baseUrl}://${auth}${this.ipAddress || 'localhost'}${portStr}${pathStr}`;
+    }
+  }
+  
+  return null;
+};
+
 // Method to generate proxy stream URL based on configuration
 cameraSchema.methods.getProxyStreamUrl = function() {
   return `/api/camera-management/${this._id}/stream?proxy=true`;

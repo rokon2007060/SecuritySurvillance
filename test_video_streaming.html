@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Video Streaming Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f0f0f0;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .video-container {
+            margin: 20px 0;
+            text-align: center;
+        }
+        video {
+            max-width: 100%;
+            height: auto;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+        }
+        .success { background-color: #d4edda; color: #155724; }
+        .error { background-color: #f8d7da; color: #721c24; }
+        .info { background-color: #d1ecf1; color: #0c5460; }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        .log {
+            background-color: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            padding: 10px;
+            margin: 10px 0;
+            max-height: 200px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Video Streaming Test</h1>
+        <p>Testing continuous recording playback for camera: 6894b074c444e1e0c13cc51d</p>
+        
+        <div id="status" class="status info">Initializing...</div>
+        
+        <div class="video-container">
+            <video id="testVideo" controls>
+                Your browser does not support the video tag.
+            </video>
+        </div>
+        
+        <div>
+            <button onclick="testTokenEndpoint()">Test Token Endpoint</button>
+            <button onclick="testStreamEndpoint()">Test Stream Endpoint</button>
+            <button onclick="loadVideo()">Load Video</button>
+            <button onclick="clearLog()">Clear Log</button>
+        </div>
+        
+        <div class="log" id="log"></div>
+    </div>
+
+    <script>
+        const cameraId = '6894b074c444e1e0c13cc51d';
+        const statusDiv = document.getElementById('status');
+        const logDiv = document.getElementById('log');
+        const video = document.getElementById('testVideo');
+
+        function log(message) {
+            const timestamp = new Date().toLocaleTimeString();
+            logDiv.innerHTML += `[${timestamp}] ${message}\n`;
+            logDiv.scrollTop = logDiv.scrollHeight;
+            console.log(message);
+        }
+
+        function updateStatus(message, type = 'info') {
+            statusDiv.textContent = message;
+            statusDiv.className = `status ${type}`;
+        }
+
+        function clearLog() {
+            logDiv.innerHTML = '';
+        }
+
+        async function testTokenEndpoint() {
+            try {
+                log('Testing token endpoint...');
+                updateStatus('Testing token endpoint...', 'info');
+                
+                const response = await fetch(`http://localhost:5000/api/recordings/camera/${cameraId}/continuous/token`);
+                const data = await response.json();
+                
+                log(`Token endpoint response: ${JSON.stringify(data, null, 2)}`);
+                
+                if (data.success) {
+                    updateStatus('Token endpoint working!', 'success');
+                    return data.data.streamUrl;
+                } else {
+                    updateStatus('Token endpoint failed', 'error');
+                    return null;
+                }
+            } catch (error) {
+                log(`Token endpoint error: ${error.message}`);
+                updateStatus('Token endpoint error', 'error');
+                return null;
+            }
+        }
+
+        async function testStreamEndpoint() {
+            try {
+                log('Testing stream endpoint...');
+                updateStatus('Testing stream endpoint...', 'info');
+                
+                const streamUrl = await testTokenEndpoint();
+                if (!streamUrl) {
+                    updateStatus('Cannot test stream without token', 'error');
+                    return;
+                }
+                
+                const response = await fetch(`http://localhost:5000${streamUrl}`, {
+                    method: 'HEAD'
+                });
+                
+                log(`Stream endpoint response: ${response.status} ${response.statusText}`);
+                log(`Content-Type: ${response.headers.get('Content-Type')}`);
+                log(`Content-Length: ${response.headers.get('Content-Length')}`);
+                
+                if (response.ok) {
+                    updateStatus('Stream endpoint working!', 'success');
+                } else {
+                    updateStatus('Stream endpoint failed', 'error');
+                }
+            } catch (error) {
+                log(`Stream endpoint error: ${error.message}`);
+                updateStatus('Stream endpoint error', 'error');
+            }
+        }
+
+        async function loadVideo() {
+            try {
+                log('Loading video...');
+                updateStatus('Loading video...', 'info');
+                
+                const streamUrl = await testTokenEndpoint();
+                if (!streamUrl) {
+                    updateStatus('Cannot load video without token', 'error');
+                    return;
+                }
+                
+                video.src = `http://localhost:5000${streamUrl}`;
+                video.load();
+                
+                log('Video source set, loading...');
+                updateStatus('Video loading...', 'info');
+                
+                // Add event listeners
+                video.addEventListener('loadedmetadata', () => {
+                    log('Video metadata loaded');
+                    updateStatus('Video loaded successfully!', 'success');
+                });
+                
+                video.addEventListener('error', (e) => {
+                    log(`Video error: ${e.message}`);
+                    updateStatus('Video loading failed', 'error');
+                });
+                
+                video.addEventListener('canplay', () => {
+                    log('Video can play');
+                });
+                
+                video.addEventListener('playing', () => {
+                    log('Video started playing');
+                });
+                
+            } catch (error) {
+                log(`Load video error: ${error.message}`);
+                updateStatus('Load video error', 'error');
+            }
+        }
+
+        // Initialize
+        log('Video streaming test initialized');
+        updateStatus('Ready to test', 'info');
+    </script>
+</body>
+</html> 

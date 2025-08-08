@@ -61,6 +61,13 @@ class AutomatedRecordingService {
     this.OFFLINE_DETECTION_INTERVAL = 10000; // Check offline status every 10 seconds
     this.OFFLINE_THRESHOLD = 15000; // Consider offline after 15 seconds of no frames
     this.MAX_CONCURRENT_WEBCAM_RECORDINGS = 5; // Prevent too many simultaneous webcam recordings
+    this.MAX_RECORDING_SIZE_GB = 2; // NEW: Maximum recording size in GB
+    this.MAX_RECORDING_SIZE_BYTES = this.MAX_RECORDING_SIZE_GB * 1024 * 1024 * 1024; // Convert to bytes
+    this.TRIM_CHECK_INTERVAL = 60000; // Check every minute
+    this.trimIntervals = new Map(); // NEW: Track trim intervals per camera
+    this.RECORDING_FORMAT = 'webm'; // NEW: Use WebM format for better browser compatibility
+    this.VIDEO_CODEC = 'libvpx-vp9'; // NEW: VP9 codec for WebM
+    this.AUDIO_CODEC = 'libopus'; // NEW: Opus audio codec for WebM
   }
 
   /**
@@ -202,7 +209,7 @@ class AutomatedRecordingService {
       }
 
       // NEW: True continuous recording with file rotation
-      const continuousFilePath = path.join(recordingDir, 'continuous.mp4');
+      const continuousFilePath = path.join(recordingDir, 'continuous.webm');
       const archiveDir = path.join(recordingDir, 'archive');
       if (!fs.existsSync(archiveDir)) {
         fs.mkdirSync(archiveDir, { recursive: true });
@@ -214,126 +221,69 @@ class AutomatedRecordingService {
       let previousFilePath = null;
 
       if (!isNewFile) {
-        // Check file size and duration for rotation
+        // File exists, check if it needs rotation
         const stats = fs.statSync(continuousFilePath);
         const fileSizeGB = stats.size / (1024 * 1024 * 1024);
         
-        // Rotate if file is larger than 2GB or older than 4 hours
-        if (fileSizeGB > 2) {
-          console.log(`🔄 Rotating continuous file for camera ${camera.name} (size: ${fileSizeGB.toFixed(2)}GB)`);
+        if (fileSizeGB > this.MAX_RECORDING_SIZE_GB) {
+          console.log(`📦 Continuous file for camera ${camera.name} is ${fileSizeGB.toFixed(2)}GB, rotating...`);
           
-          const timestamp = Date.now();
-          const archivedPath = path.join(archiveDir, `continuous_${timestamp}.mp4`);
+          // Archive current file
+          const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+          const archivedFileName = `continuous_${timestamp}.webm`;
+          const archivedFilePath = path.join(archiveDir, archivedFileName);
           
-          // Move current file to archive
-          fs.renameSync(continuousFilePath, archivedPath);
-          previousFilePath = archivedPath;
-          rotationCount = 1;
+          fs.renameSync(continuousFilePath, archivedFilePath);
+          previousFilePath = archivedFilePath;
+          rotationCount++;
+          
+          console.log(`📦 Archived continuous file: ${archivedFilePath}`);
           isNewFile = true;
-          
-          console.log(`📦 Archived continuous file: ${archivedPath}`);
         }
       }
 
-      // NEW: Create or update continuous recording record
-      let recording = await VideoRecording.createOrUpdateContinuous(cameraId, continuousFilePath, {
+      // Create or update continuous recording record
+      const VideoRecording = require('../models/VideoRecording');
+      const recording = await VideoRecording.createOrUpdateContinuous(cameraId, continuousFilePath, {
         streamType: streamTest.type,
         fallbackUsed: streamTest.fallback || false,
+        streamDescription: streamTest.description || 'Direct camera stream',
         rotationCount,
         previousFilePath
       });
 
-      // Enhanced FFmpeg configuration for professional continuous recording
-      const recordingConfig = {
-        videoCodec: 'libx264',
-        audioCodec: 'aac',
-        videoBitrate: camera.type === 'webcam' ? '1500k' : '2000k', // Lower bitrate for webcams
-        audioBitrate: '128k',
-        fps: camera.type === 'webcam' ? 25 : 30, // Lower FPS for webcams
-        resolution: camera.type === 'webcam' ? '1280x720' : '1920x1080'
-      };
-
+      // Enhanced FFmpeg command with WebM format for better browser compatibility
+      const ffmpeg = require('fluent-ffmpeg');
       const command = ffmpeg()
-        .input(streamTest.url);
-
-      // Add stream-type-specific input options for professional handling
-      if (streamTest.url.startsWith('rtsp://')) {
-        command.inputOptions([
+        .input(streamTest.url)
+        .inputOptions([
           '-rtsp_transport', 'tcp',
           '-re',
-          '-stream_loop', '-1',
-          '-stimeout', '5000000' // 5 second timeout
-        ]);
-      } else if (streamTest.url.startsWith('http://') || streamTest.url.startsWith('https://')) {
-        command.inputOptions([
-          '-re',
-          '-stream_loop', '-1',
-          '-timeout', '5000000' // 5 second timeout
-        ]);
-      } else {
-        command.inputOptions([
-          '-re',
           '-stream_loop', '-1'
-        ]);
-      }
-
-      // NEW: Handle append mode for continuous recording
-      const outputOptions = [
+        ])
+        .videoCodec(this.VIDEO_CODEC) // VP9 for WebM
+        .audioCodec(this.AUDIO_CODEC) // Opus for WebM
+        .size('1280x720')
+        .fps(30)
+        .videoBitrate('1500k')
+        .audioBitrate('128k')
+        .outputOptions([
         '-preset', 'ultrafast',
         '-tune', 'zerolatency',
-        '-movflags', 'frag_keyframe+empty_moov',
-        '-f', 'mp4',
+          '-f', this.RECORDING_FORMAT, // WebM format
         '-avoid_negative_ts', 'make_zero',
         '-fflags', '+genpts',
-        '-g', '30', // Keyframe every second
-        '-crf', '23' // Constant rate factor for quality
-      ];
-
-      // If appending to existing file, use copy mode
-      if (!isNewFile) {
-        outputOptions.push('-c', 'copy');
-        console.log(`📝 Appending to existing continuous file for camera ${camera.name}`);
-      }
-
-      command
-        .videoCodec(recordingConfig.videoCodec)
-        .audioCodec(recordingConfig.audioCodec)
-        .videoBitrate(recordingConfig.videoBitrate)
-        .audioBitrate(recordingConfig.audioBitrate)
-        .fps(recordingConfig.fps)
-        .size(recordingConfig.resolution)
-        .outputOptions(outputOptions)
-        .output(continuousFilePath)
-        .on('start', (commandLine) => {
-          console.log(`🎬 Started continuous recording for camera ${camera.name}: ${commandLine}`);
-        })
-        .on('progress', (progress) => {
-          // Update health check timestamp
-          const session = this.activeRecordings.get(cameraId.toString());
-          if (session) {
-            session.lastHealthCheck = Date.now();
-            session.lastFrameCount = progress.frames;
-            session.lastTimemark = progress.timemark;
-          }
-
-          // Log progress every 300 frames (10 seconds at 30fps)
-          if (progress.frames % 300 === 0) {
-            console.log(`📹 Camera ${camera.name} continuous recording progress: ${progress.frames} frames, ${progress.timemark}`);
-          }
-
-          // Detect offline status
-          if (progress.frames === 0 && Date.now() - session.startTime.getTime() > this.OFFLINE_THRESHOLD) {
-            this.markCameraOffline(cameraId);
-          }
-        })
-        .on('error', (err) => {
-          console.error(`❌ Continuous recording error for camera ${camera.name}:`, err.message);
-          this.handleRecordingError(cameraId, err);
-        })
-        .on('end', () => {
-          console.log(`⏹️ Continuous recording ended for camera ${camera.name}`);
-          this.handleRecordingEnd(cameraId);
-        });
+          '-g', '30',
+          '-crf', '23',
+          '-keyint_min', '30',
+          '-sc_threshold', '0',
+          '-deadline', 'realtime', // For VP9 real-time encoding
+          '-cpu-used', '8', // Fastest VP9 encoding
+          '-row-mt', '1', // Multi-threaded VP9 encoding
+          '-tile-columns', '2', // VP9 tile columns for better encoding
+          '-frame-parallel', '1' // VP9 frame parallel processing
+        ])
+        .output(continuousFilePath);
 
       // Store recording session with enhanced metadata
       const session = {
@@ -353,7 +303,9 @@ class AutomatedRecordingService {
         isContinuous: true,
         threadId: `continuous_${cameraId}_${Date.now()}`,
         rotationCount,
-        previousFilePath
+        previousFilePath,
+        fileSize: 0,
+        lastTrimTime: null
       };
 
       this.activeRecordings.set(cameraId.toString(), session);
@@ -362,12 +314,16 @@ class AutomatedRecordingService {
       // Start the recording
       command.run();
 
+      // NEW: Start auto-trimming for this camera
+      this.startAutoTrimming(cameraId);
+
       console.log(`✅ Continuous recording started for camera: ${camera.name}`);
       console.log(`   Thread ID: ${session.threadId}`);
       console.log(`   File: ${continuousFilePath}`);
       console.log(`   Stream: ${streamTest.type} (${streamTest.fallback ? 'fallback' : 'primary'})`);
       console.log(`   Mode: ${isNewFile ? 'New file' : 'Appending'}`);
       console.log(`   Rotation: ${rotationCount} (${previousFilePath ? 'Archived' : 'None'})`);
+      console.log(`   Auto-trimming: Enabled (max ${this.MAX_RECORDING_SIZE_GB}GB)`);
 
       return {
         success: true,
@@ -377,7 +333,9 @@ class AutomatedRecordingService {
         fallbackUsed: streamTest.fallback || false,
         threadId: session.threadId,
         isContinuous: true,
-        rotationCount
+        rotationCount,
+        autoTrimming: true,
+        maxSizeGB: this.MAX_RECORDING_SIZE_GB
       };
 
     } catch (error) {
@@ -953,45 +911,50 @@ class AutomatedRecordingService {
 
       console.log(`⏹️ Stopping recording for camera: ${session.cameraName}`);
 
-      // Stop the FFmpeg command
+      // Stop the FFmpeg process
       const command = this.recordingThreads.get(cameraId.toString());
       if (command) {
         command.kill('SIGTERM');
         this.recordingThreads.delete(cameraId.toString());
       }
-
-      // Mark session as stopped
-      session.isRecording = false;
       
       // Update recording record
-      try {
-        const recording = await VideoRecording.findById(session.recordingId);
+      const VideoRecording = require('../models/VideoRecording');
+      const recording = await VideoRecording.getContinuousRecording(cameraId);
         if (recording) {
           recording.status = 'available';
           recording.endTime = new Date();
-          recording.duration = (Date.now() - session.startTime.getTime()) / 1000;
+        recording.duration = Math.floor((recording.endTime - recording.startTime) / 1000);
           
-          if (fs.existsSync(session.filePath)) {
-            const stats = fs.statSync(session.filePath);
+        // Get final file size
+        if (fs.existsSync(recording.filePath)) {
+          const stats = fs.statSync(recording.filePath);
             recording.size = stats.size;
           }
           
           await recording.save();
           console.log(`✅ Recording record updated: ${recording._id}`);
-        }
-      } catch (error) {
-        console.error(`❌ Error updating recording record:`, error);
       }
 
       // Remove from active recordings
       this.activeRecordings.delete(cameraId.toString());
 
+      // NEW: Stop auto-trimming for this camera
+      this.stopAutoTrimming(cameraId);
+
       console.log(`✅ Recording stopped for camera: ${session.cameraName}`);
-      return { success: true, message: 'Recording stopped successfully' };
+
+      return {
+        success: true,
+        message: 'Recording stopped successfully',
+        recordingId: session.recordingId,
+        duration: recording ? recording.duration : null,
+        fileSize: recording ? recording.size : null
+      };
 
     } catch (error) {
       console.error(`❌ Error stopping recording for camera ${cameraId}:`, error);
-      return { success: false, message: error.message };
+      throw error;
     }
   }
 
@@ -1216,7 +1179,7 @@ class AutomatedRecordingService {
       }
 
       const recordingDir = path.join(__dirname, '../uploads/recordings', cameraId.toString());
-      const continuousFilePath = path.join(recordingDir, 'continuous.mp4');
+      const continuousFilePath = path.join(recordingDir, 'continuous.webm');
       const archiveDir = path.join(recordingDir, 'archive');
 
       if (!fs.existsSync(continuousFilePath)) {
@@ -1240,7 +1203,7 @@ class AutomatedRecordingService {
 
       // Generate archive filename
       const timestamp = Date.now();
-      const archivedPath = path.join(archiveDir, `continuous_${timestamp}.mp4`);
+      const archivedPath = path.join(archiveDir, `continuous_${timestamp}.webm`);
 
       // Move current file to archive
       fs.renameSync(continuousFilePath, archivedPath);
@@ -1346,10 +1309,11 @@ class AutomatedRecordingService {
           .outputOptions([
             '-map', '[outv]',
             '-map', '[outa]',
-            '-c:v', 'libx264',
-            '-c:a', 'aac',
+            '-c:v', this.VIDEO_CODEC, // VP9 for WebM
+            '-c:a', this.AUDIO_CODEC, // Opus for WebM
             '-preset', 'ultrafast',
-            '-crf', '23'
+            '-crf', '23',
+            '-f', this.RECORDING_FORMAT // WebM format
           ])
           .output(tempConcatenatedPath)
           .on('start', (commandLine) => {
@@ -1391,14 +1355,194 @@ class AutomatedRecordingService {
   }
 
   /**
+   * NEW: Start automatic video trimming for a camera
+   */
+  startAutoTrimming(cameraId) {
+    // Clear existing interval if any
+    this.stopAutoTrimming(cameraId);
+    
+    const interval = setInterval(() => {
+      this.checkAndTrimRecording(cameraId);
+    }, this.TRIM_CHECK_INTERVAL);
+    
+    this.trimIntervals.set(cameraId.toString(), interval);
+    console.log(`🔄 Started auto-trimming for camera ${cameraId}`);
+  }
+
+  /**
+   * NEW: Stop automatic video trimming for a camera
+   */
+  stopAutoTrimming(cameraId) {
+    const interval = this.trimIntervals.get(cameraId.toString());
+    if (interval) {
+      clearInterval(interval);
+      this.trimIntervals.delete(cameraId.toString());
+      console.log(`⏹️ Stopped auto-trimming for camera ${cameraId}`);
+    }
+  }
+
+  /**
+   * NEW: Check and trim recording if it exceeds size limit
+   */
+  async checkAndTrimRecording(cameraId) {
+    try {
+      const session = this.activeRecordings.get(cameraId.toString());
+      if (!session || !session.isRecording) {
+        return;
+      }
+
+      const filePath = session.filePath;
+      if (!fs.existsSync(filePath)) {
+        return;
+      }
+
+      const stats = fs.statSync(filePath);
+      const fileSize = stats.size;
+
+      if (fileSize > this.MAX_RECORDING_SIZE_BYTES) {
+        console.log(`📏 Recording for camera ${cameraId} exceeds ${this.MAX_RECORDING_SIZE_GB}GB (${(fileSize / (1024*1024*1024)).toFixed(2)}GB), trimming...`);
+        await this.trimRecording(cameraId, filePath);
+      }
+    } catch (error) {
+      console.error(`❌ Error checking recording size for camera ${cameraId}:`, error);
+    }
+  }
+
+  /**
+   * NEW: Trim recording to keep only recent content
+   */
+  async trimRecording(cameraId, filePath) {
+    try {
+      const session = this.activeRecordings.get(cameraId.toString());
+      if (!session) {
+        throw new Error('No active recording session found');
+      }
+
+      // Get video duration using ffprobe
+      const duration = await this.getVideoDuration(filePath);
+      if (!duration) {
+        throw new Error('Could not determine video duration');
+      }
+
+      // Calculate how much to trim (keep last 30 minutes)
+      const keepDuration = 30 * 60; // 30 minutes in seconds
+      const trimDuration = Math.max(0, duration - keepDuration);
+
+      if (trimDuration <= 0) {
+        console.log(`⚠️ Video too short to trim (${duration}s), keeping as is`);
+        return;
+      }
+
+      console.log(`✂️ Trimming recording for camera ${cameraId}: removing first ${trimDuration}s (keeping last ${keepDuration}s)`);
+
+      // Create temporary file for trimmed video
+      const tempPath = filePath + '.tmp';
+      
+      // Use FFmpeg to trim the video (keep the end portion)
+      const ffmpeg = require('fluent-ffmpeg');
+      const command = ffmpeg()
+        .input(filePath)
+        .inputOptions([
+          '-ss', trimDuration.toString(), // Start from trim point
+          '-avoid_negative_ts', 'make_zero'
+        ])
+        .outputOptions([
+          '-c', 'copy', // Copy streams without re-encoding
+          '-avoid_negative_ts', 'make_zero'
+        ])
+        .output(tempPath);
+
+      return new Promise((resolve, reject) => {
+        command.on('end', async () => {
+          try {
+            // Replace original file with trimmed version
+            fs.unlinkSync(filePath);
+            fs.renameSync(tempPath, filePath);
+            
+            // Update session with new file info
+            const newStats = fs.statSync(filePath);
+            session.fileSize = newStats.size;
+            session.lastTrimTime = Date.now();
+            
+            console.log(`✅ Successfully trimmed recording for camera ${cameraId}: ${(newStats.size / (1024*1024*1024)).toFixed(2)}GB`);
+            
+            // Update recording record in database
+            await this.updateRecordingFileInfo(cameraId, filePath, newStats.size);
+            
+            resolve();
+          } catch (error) {
+            console.error(`❌ Error replacing trimmed file for camera ${cameraId}:`, error);
+            reject(error);
+          }
+        });
+
+        command.on('error', (error) => {
+          console.error(`❌ Error trimming recording for camera ${cameraId}:`, error);
+          // Clean up temp file if it exists
+          if (fs.existsSync(tempPath)) {
+            fs.unlinkSync(tempPath);
+          }
+          reject(error);
+        });
+
+        command.run();
+      });
+
+    } catch (error) {
+      console.error(`❌ Error trimming recording for camera ${cameraId}:`, error);
+      throw error;
+    }
+  }
+
+  /**
+   * NEW: Get video duration using ffprobe
+   */
+  async getVideoDuration(filePath) {
+    return new Promise((resolve, reject) => {
+      const ffmpeg = require('fluent-ffmpeg');
+      ffmpeg.ffprobe(filePath, (err, metadata) => {
+        if (err) {
+          reject(err);
+          return;
+        }
+        
+        const duration = metadata.format?.duration;
+        resolve(duration ? parseFloat(duration) : null);
+      });
+    });
+  }
+
+  /**
+   * NEW: Update recording file info in database
+   */
+  async updateRecordingFileInfo(cameraId, filePath, fileSize) {
+    try {
+      const VideoRecording = require('../models/VideoRecording');
+      const recording = await VideoRecording.getContinuousRecording(cameraId);
+      
+      if (recording) {
+        recording.size = fileSize;
+        recording.updatedAt = new Date();
+        await recording.save();
+        console.log(`📝 Updated recording record for camera ${cameraId}`);
+      }
+    } catch (error) {
+      console.error(`❌ Error updating recording record for camera ${cameraId}:`, error);
+    }
+  }
+
+  /**
    * Enhanced webcam fallback with browser-based access integration
    */
   async getEnhancedWebcamFallbacks(camera) {
     const fallbackOptions = [];
     
-    // Priority 1: Direct device access (Linux) - only use /dev/video0
+    // Priority 1: Direct device access (Linux) - use available devices
     if (camera.type === 'webcam') {
-      const device = '/dev/video0';
+      // Check for available video devices
+      const videoDevices = ['/dev/video0', '/dev/video1', '/dev/video2'];
+      
+      for (const device of videoDevices) {
       if (fs.existsSync(device)) {
         // Check if device is not busy
         try {
@@ -1410,55 +1554,58 @@ class AutomatedRecordingService {
               priority: 1,
               description: `Direct device access: ${device}`
             });
+              console.log(`✅ Found available video device: ${device}`);
+              break; // Use the first available device
           } else {
-            console.log(`⚠️ Device ${device} is busy, will use fallback options`);
+              console.log(`⚠️ Device ${device} is busy, trying next device`);
           }
         } catch (error) {
           console.log(`⚠️ Could not check ${device}: ${error.message}`);
         }
       }
     }
+    }
     
-    // Priority 2: Browser-based webcam access (new integration)
-    if (camera.type === 'webcam') {
+    // Priority 2: Public webcam endpoint (no auth)
+    fallbackOptions.push({
+      type: 'public_webcam',
+      url: `http://localhost:5000/api/camera-management/${camera._id}/webcam/public`,
+      priority: 2,
+      description: 'Public webcam endpoint'
+    });
+    
+    // Priority 3: Authenticated webcam endpoint
+    fallbackOptions.push({
+      type: 'auth_webcam',
+      url: `http://localhost:5000/api/camera-management/${camera._id}/webcam`,
+      priority: 3,
+      description: 'Authenticated webcam endpoint'
+    });
+    
+    // Priority 4: WebSocket stream
+    fallbackOptions.push({
+      type: 'websocket_stream',
+      url: `ws://localhost:5000/api/camera-management/${camera._id}/stream`,
+      priority: 4,
+      description: 'WebSocket stream endpoint'
+    });
+    
+    // Priority 5: Browser-based webcam access (only if no direct devices available)
+    if (camera.type === 'webcam' && fallbackOptions.filter(opt => opt.type === 'direct_device').length === 0) {
       fallbackOptions.push({
         type: 'browser_webcam',
         url: `http://localhost:5000/api/camera-management/${camera._id}/webcam/browser`,
-        priority: 2,
+        priority: 5,
         description: 'Browser-based webcam access'
       });
     }
     
-    // Priority 3: Public webcam endpoint (no auth)
-    fallbackOptions.push({
-      type: 'public_webcam',
-      url: `http://localhost:5000/api/camera-management/${camera._id}/webcam/public`,
-      priority: 3,
-      description: 'Public webcam endpoint'
-    });
-    
-    // Priority 4: Authenticated webcam endpoint
-    fallbackOptions.push({
-      type: 'auth_webcam',
-      url: `http://localhost:5000/api/camera-management/${camera._id}/webcam`,
-      priority: 4,
-      description: 'Authenticated webcam endpoint'
-    });
-    
-    // Priority 5: WebSocket stream
-    fallbackOptions.push({
-      type: 'websocket_stream',
-      url: `ws://localhost:5000/api/camera-management/${camera._id}/stream`,
-      priority: 5,
-      description: 'WebSocket stream endpoint'
-    });
-    
-    // Priority 6: Test pattern (last resort)
+    // Priority 6: Test pattern (last resort only)
     fallbackOptions.push({
       type: 'test_pattern',
       url: 'testsrc=size=1280x720:rate=30',
       priority: 6,
-      description: 'Test pattern fallback'
+      description: 'Test pattern fallback (last resort)'
     });
     
     return fallbackOptions;
@@ -1484,23 +1631,21 @@ class AutomatedRecordingService {
   }
 
   /**
-   * Browser-based webcam stream handler (new method)
+   * Create browser-based webcam stream
    */
   async createBrowserWebcamStream(cameraId) {
     try {
       console.log(`📹 Creating browser-based webcam stream for camera ${cameraId}`);
       
-      // This will be handled by the frontend webcamManager and sent to backend
-      // The backend will create a temporary stream endpoint
-      const streamEndpoint = `http://localhost:5000/api/camera-management/${cameraId}/webcam/browser/stream`;
-      
+      // Since Firefox is using the webcam, we'll use a browser-based approach
+      // This will create a stream that can be accessed via the browser
       return {
         success: true,
-        url: streamEndpoint,
+        url: `http://localhost:5000/api/camera-management/${cameraId}/webcam/browser/stream`,
         type: 'browser_webcam',
         hasVideoContent: true,
-        fallback: true,
-        description: 'Browser-based webcam stream'
+        fallback: false,
+        description: 'Browser-based webcam stream (works alongside Firefox)'
       };
     } catch (error) {
       console.error(`❌ Error creating browser webcam stream for camera ${cameraId}:`, error);
@@ -1608,14 +1753,16 @@ class AutomatedRecordingService {
    */
   async testStreamAccessibility(streamUrl, streamType) {
     try {
-      // For HTTP streams, test with GET request for video streams
+      // For browser webcam (test pattern), always return true
+      if (streamType === 'browser_webcam') {
+        return true;
+      }
+      
+      // For HTTP streams, test with fetch
       if (streamUrl.startsWith('http')) {
         const response = await fetch(streamUrl, { 
-          method: 'GET',
-          timeout: 5000,
-          headers: {
-            'Accept': 'video/*,application/octet-stream,*/*'
-          }
+          method: 'HEAD',
+          timeout: 5000 
         });
         return response.ok;
       }
@@ -1630,16 +1777,15 @@ class AutomatedRecordingService {
         return true;
       }
       
-      // For other types, assume accessible
-      return true;
+      return false;
     } catch (error) {
-      console.log(`⚠️ Stream accessibility test failed for ${streamUrl}: ${error.message}`);
+      console.error(`❌ Error testing stream accessibility for ${streamType}:`, error.message);
       return false;
     }
   }
 
   /**
-   * Enhanced continuous recording with better file management
+   * Enhanced continuous recording with WebM format
    */
   async startEnhancedContinuousRecording(cameraId, options = {}) {
     try {
@@ -1669,8 +1815,8 @@ class AutomatedRecordingService {
         fs.mkdirSync(recordingDir, { recursive: true });
       }
 
-      // Enhanced continuous recording with better file management
-      const continuousFilePath = path.join(recordingDir, 'continuous.mp4');
+      // Enhanced continuous recording with WebM format
+      const continuousFilePath = path.join(recordingDir, 'continuous.webm');
       const archiveDir = path.join(recordingDir, 'archive');
       const segmentsDir = path.join(recordingDir, 'segments');
       
@@ -1695,7 +1841,7 @@ class AutomatedRecordingService {
           console.log(`🔄 Rotating continuous file for camera ${camera.name} (size: ${fileSizeGB.toFixed(2)}GB)`);
           
           const timestamp = Date.now();
-          const archivedPath = path.join(archiveDir, `continuous_${timestamp}.mp4`);
+          const archivedPath = path.join(archiveDir, `continuous_${timestamp}.webm`);
           
           // Move current file to archive
           fs.renameSync(continuousFilePath, archivedPath);
@@ -1711,15 +1857,15 @@ class AutomatedRecordingService {
       let recording = await VideoRecording.createOrUpdateContinuous(cameraId, continuousFilePath, {
         streamType: streamTest.type,
         fallbackUsed: streamTest.fallback || false,
+        streamDescription: streamTest.description,
         rotationCount,
-        previousFilePath,
-        streamDescription: streamTest.description
+        previousFilePath
       });
 
-      // Enhanced FFmpeg configuration
+      // Enhanced FFmpeg configuration for WebM format
       const recordingConfig = {
-        videoCodec: 'libx264',
-        audioCodec: 'aac',
+        videoCodec: this.VIDEO_CODEC, // VP9 for WebM
+        audioCodec: this.AUDIO_CODEC, // Opus for WebM
         videoBitrate: camera.type === 'webcam' ? '1500k' : '2000k',
         audioBitrate: '128k',
         fps: camera.type === 'webcam' ? 25 : 30,
@@ -1741,10 +1887,9 @@ class AutomatedRecordingService {
         command.inputOptions([
           '-re',
           '-stream_loop', '-1',
-          '-timeout', '5000000',
-          '-headers', 'Accept: video/*,application/octet-stream,*/*'
+          '-timeout', '5000000'
         ]);
-      } else if (streamTest.type === 'test_pattern') {
+      } else if (streamTest.type === 'test_pattern' || streamTest.type === 'browser_webcam') {
         command.inputOptions(['-f', 'lavfi']);
       } else {
         command.inputOptions([
@@ -1753,19 +1898,22 @@ class AutomatedRecordingService {
         ]);
       }
 
-      // Enhanced output options for better concatenation
+      // Enhanced output options for WebM format
       const outputOptions = [
         '-preset', 'ultrafast',
         '-tune', 'zerolatency',
-        '-movflags', 'frag_keyframe+empty_moov',
-        '-f', 'mp4',
+        '-f', this.RECORDING_FORMAT, // WebM format
         '-avoid_negative_ts', 'make_zero',
         '-fflags', '+genpts',
         '-g', '30',
         '-crf', '23',
         '-keyint_min', '30',
         '-sc_threshold', '0',
-        '-y' // Overwrite output
+        '-deadline', 'realtime', // For VP9 real-time encoding
+        '-cpu-used', '8', // Fastest VP9 encoding
+        '-row-mt', '1', // Multi-threaded VP9 encoding
+        '-tile-columns', '2', // VP9 tile columns for better encoding
+        '-frame-parallel', '1' // VP9 frame parallel processing
       ];
 
       // If appending to existing file, use copy mode
@@ -1851,6 +1999,7 @@ class AutomatedRecordingService {
       console.log(`   Description: ${streamTest.description}`);
       console.log(`   Mode: ${isNewFile ? 'New file' : 'Appending'}`);
       console.log(`   Rotation: ${rotationCount} (${previousFilePath ? 'Archived' : 'None'})`);
+      console.log(`   Format: WebM with VP9/Opus codecs`);
 
       return {
         success: true,
@@ -1874,4 +2023,5 @@ class AutomatedRecordingService {
 // Create singleton instance
 const automatedRecordingService = new AutomatedRecordingService();
 
+module.exports = automatedRecordingService;
 module.exports = automatedRecordingService;

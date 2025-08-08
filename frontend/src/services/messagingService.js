@@ -99,6 +99,22 @@ class MessagingService {
       this.notifyListeners('anomaly_alert', data);
     });
 
+    // Test alert events
+    this.socket.on('test_alert', (data) => {
+      console.log('🧪 Test alert received:', data);
+      this.notifyListeners('test_alert', data);
+    });
+
+    this.socket.on('camera_test_alert', (data) => {
+      console.log('🧪 Camera test alert received:', data);
+      this.notifyListeners('camera_test_alert', data);
+    });
+
+    this.socket.on('role_test_alert', (data) => {
+      console.log('🧪 Role test alert received:', data);
+      this.notifyListeners('role_test_alert', data);
+    });
+
     this.socket.on('emergency_broadcast', (data) => {
       console.log('🆘 Emergency broadcast received:', data);
       this.notifyListeners('emergency_broadcast', data);

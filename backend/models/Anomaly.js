@@ -17,7 +17,7 @@ const anomalySchema = new mongoose.Schema({
   },
   severity: {
     type: String,
-    enum: ['low', 'medium', 'high'],
+    enum: ['low', 'medium', 'high', 'critical'],
     default: 'medium'
   },
   status: {
@@ -97,7 +97,21 @@ const anomalySchema = new mongoose.Schema({
     timestamp: Date,
     acknowledged: Boolean
   }],
-  tags: [String]
+  tags: [String],
+  
+  // Test alert fields
+  isTestAlert: {
+    type: Boolean,
+    default: false
+  },
+  testMessage: {
+    type: String,
+    trim: true
+  },
+  triggeredBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User'
+  }
 });
 
 // **CRITICAL FIX: Add virtual fields for frontend compatibility**

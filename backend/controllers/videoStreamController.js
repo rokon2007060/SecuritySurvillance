@@ -59,15 +59,16 @@ const startWebcamStream = (cameraId, ws) => {
 // Function to start an IP camera stream
 const startIPCameraStream = (camera, ws) => {
   try {
-    const streamUrl = camera.getStreamUrl();
+    // Get the actual IP camera URL, not the WebSocket URL
+    const streamUrl = camera.getIPCameraUrl();
     if (!streamUrl) {
       // Send error message to client before closing
       ws.send(JSON.stringify({
         type: 'stream_error',
-        error: 'Invalid stream URL configuration',
+        error: 'Invalid IP camera URL configuration - missing ipAddress or streamConfig',
         canFallback: true
       }));
-      ws.close(4000, 'Invalid stream URL');
+      ws.close(4000, 'Invalid IP camera URL');
       return;
     }
 
@@ -160,7 +161,8 @@ const startIPCameraStream = (camera, ws) => {
       canFallback: true
     }));
     
-    ws.close(4000, 'Failed to start stream');
+    ws.close(4000, 'IP camera stream initialization failed');
+    activeStreams.delete(camera._id.toString());
   }
 };
 

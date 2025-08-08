@@ -13,12 +13,12 @@ export const UserProvider = ({ children }) => {
   useEffect(() => {
     const token = localStorage.getItem('token');
     
-    if (user && token) {
-      // Connect messaging service when user is authenticated
+    if (user && token && user.status === 'active') {
+      // Connect messaging service when user is authenticated and active
       console.log('🔗 Initializing messaging service for user:', user.username);
       messagingService.connect(token);
     } else {
-      // Disconnect messaging service when user logs out
+      // Disconnect messaging service when user logs out or is inactive
       console.log('🔌 Disconnecting messaging service');
       messagingService.disconnect();
     }

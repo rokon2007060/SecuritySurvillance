@@ -77,29 +77,30 @@ class WebcamManager {
       console.log(`WebcamManager: Stopping camera ${this.activeCamera} to start camera ${cameraId}`);
       this.stopWebcam();
       // Add small delay to ensure cleanup is complete
-      await new Promise(resolve => setTimeout(resolve, 150));
+      await new Promise(resolve => setTimeout(resolve, 300));
     }
 
     // Prevent multiple simultaneous requests with better queue management
     if (this.isRequesting) {
       console.log(`WebcamManager: Another request in progress, waiting for camera ${cameraId}`);
       
-      // Wait for current request to complete
+      // Wait for current request to complete with shorter timeout
       let attempts = 0;
-      while (this.isRequesting && attempts < 20) { // Max 6 seconds wait
+      const maxAttempts = 10; // Reduced from 20 to 10 (3 seconds max)
+      while (this.isRequesting && attempts < maxAttempts) {
         await new Promise(resolve => setTimeout(resolve, 300));
         attempts++;
       }
       
-      // If still requesting after wait, reject to prevent deadlock
-      if (this.isRequesting) {
-        throw new Error('Webcam request already in progress, please try again');
-      }
-      
-      // Check if we now have the stream we wanted
+      // If still requesting after wait, check if we have the stream we wanted
       if (this.activeCamera === cameraId && this.activeStream) {
         console.log(`WebcamManager: Found existing stream for camera ${cameraId} after wait`);
         return this.activeStream;
+      }
+      
+      // If still requesting, reject to prevent deadlock
+      if (this.isRequesting) {
+        throw new Error('Webcam request timeout - please try again');
       }
     }
 
@@ -110,7 +111,14 @@ class WebcamManager {
       const constraints = await this._getBestConstraints(deviceId);
       
       console.log(`WebcamManager: Requesting webcam access for camera ${cameraId}`, constraints);
-      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      
+      // Add timeout to the getUserMedia call
+      const streamPromise = navigator.mediaDevices.getUserMedia(constraints);
+      const timeoutPromise = new Promise((_, reject) => 
+        setTimeout(() => reject(new Error('Webcam request timeout')), 10000)
+      );
+      
+      const stream = await Promise.race([streamPromise, timeoutPromise]);
       
       // Check if we were cancelled while waiting
       if (!this.isRequesting) {
@@ -149,18 +157,17 @@ class WebcamManager {
     } catch (error) {
       console.error(`WebcamManager: Failed to get webcam for camera ${cameraId}:`, error);
       
-      // Enhanced error handling with specific error types
+      // Handle specific error types
       if (error.name === 'NotAllowedError') {
         throw new Error('Camera permission denied. Please allow camera access and try again.');
       } else if (error.name === 'NotFoundError') {
-        throw new Error('No camera device found. Please connect a camera and try again.');
+        throw new Error('No camera found. Please check your camera connection.');
       } else if (error.name === 'NotReadableError') {
-        throw new Error('Camera is already in use by another application. Please close other camera apps and try again.');
-      } else if (error.name === 'AbortError') {
-        throw new Error('Camera access was interrupted');
+        throw new Error('Camera is in use by another application. Please close other camera apps and try again.');
       } else if (error.name === 'OverconstrainedError') {
-        console.log(`WebcamManager: Camera constraints too strict, trying fallback for camera ${cameraId}`);
-        // Don't throw immediately, try fallback
+        throw new Error('Camera does not support the requested settings. Trying fallback...');
+      } else if (error.name === 'TypeError') {
+        throw new Error('Camera constraints are invalid. Please check camera settings.');
       }
       
       // Try fallback constraints if this is first attempt and not a permission issue
@@ -213,7 +220,7 @@ class WebcamManager {
           console.error(`WebcamManager: Fallback also failed for camera ${cameraId}:`, fallbackError);
           // Use the fallback error if it's more specific
           if (fallbackError.name === 'NotAllowedError') {
-            throw fallbackError;
+            throw new Error('Camera permission denied. Please allow camera access and try again.');
           }
         }
       }

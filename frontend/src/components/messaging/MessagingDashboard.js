@@ -109,11 +109,41 @@ const MessagingDashboard = () => {
       loadMessages();
     };
 
+    const handleTestAlert = (data) => {
+      setNotification({
+        open: true,
+        message: `🧪 Test Alert: ${data.message || 'Test alert triggered'}`,
+        severity: 'warning'
+      });
+      loadMessages();
+    };
+
+    const handleCameraTestAlert = (data) => {
+      setNotification({
+        open: true,
+        message: `🧪 Camera Test Alert: ${data.message || 'Camera test alert triggered'}`,
+        severity: 'warning'
+      });
+      loadMessages();
+    };
+
+    const handleRoleTestAlert = (data) => {
+      setNotification({
+        open: true,
+        message: `🧪 Role Test Alert: ${data.message || 'Role test alert triggered'}`,
+        severity: 'warning'
+      });
+      loadMessages();
+    };
+
     // Add event listeners
     messagingService.addEventListener('new_message', handleNewMessage);
     messagingService.addEventListener('broadcast_alert', handleBroadcastAlert);
     messagingService.addEventListener('emergency_broadcast', handleEmergencyBroadcast);
     messagingService.addEventListener('anomaly_alert', handleAnomalyAlert);
+    messagingService.addEventListener('test_alert', handleTestAlert);
+    messagingService.addEventListener('camera_test_alert', handleCameraTestAlert);
+    messagingService.addEventListener('role_test_alert', handleRoleTestAlert);
 
     // Cleanup listeners on unmount
     return () => {
@@ -121,6 +151,9 @@ const MessagingDashboard = () => {
       messagingService.removeEventListener('broadcast_alert', handleBroadcastAlert);
       messagingService.removeEventListener('emergency_broadcast', handleEmergencyBroadcast);
       messagingService.removeEventListener('anomaly_alert', handleAnomalyAlert);
+      messagingService.removeEventListener('test_alert', handleTestAlert);
+      messagingService.removeEventListener('camera_test_alert', handleCameraTestAlert);
+      messagingService.removeEventListener('role_test_alert', handleRoleTestAlert);
     };
   }, []); // Remove loadMessages dependency to avoid hoisting issues
 

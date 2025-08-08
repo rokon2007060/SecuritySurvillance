@@ -99,6 +99,7 @@ router.post('/', [
     username, 
     email, 
     password, 
+    confirmPassword,
     role, 
     firstName, 
     lastName, 
@@ -110,6 +111,14 @@ router.post('/', [
     escalationLevel,
     shifts
   } = req.body;
+
+  // Validate password confirmation if provided
+  if (confirmPassword && password !== confirmPassword) {
+    return res.status(400).json({ 
+      success: false, 
+      message: 'Passwords do not match' 
+    });
+  }
 
   try {
     // Check if user already exists

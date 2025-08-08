@@ -113,119 +113,151 @@ class NotificationService {
         `;
     }
 
-    async sendAnomalyAlertToUser(anomaly, user) {
-        if (!user || !anomaly) {
-            console.error('Invalid user or anomaly provided to notification service');
-            return false;
-        }
+    // Generate rich HTML email template for test alert
+    generateTestAlertEmailTemplate(anomaly, dashboardUrl) {
+        const alertType = anomaly.type.charAt(0).toUpperCase() + anomaly.type.slice(1).replace(/_/g, ' ');
+        const severityColor = {
+            low: '#28a745',
+            medium: '#ffc107',
+            high: '#dc3545',
+            critical: '#9c1106'
+        };
+
+        return `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 2px dashed #ffc107; border-radius: 5px; background-color: #fffbf0;">
+            <h2 style="color: #ffc107; margin-top: 0;">🧪 TEST ALERT: ${alertType}</h2>
+            <div style="background-color: #fff3cd; border: 1px solid #ffeaa7; border-radius: 4px; padding: 10px; margin: 10px 0;">
+                <p style="margin: 0; color: #856404; font-weight: bold;">⚠️ This is a TEST alert triggered by an administrator for testing purposes.</p>
+            </div>
+            <p><strong>Severity:</strong> <span style="color: ${severityColor[anomaly.severityLevel] || '#ffc107'}; font-weight: bold;">${anomaly.severityLevel.toUpperCase()}</span></p>
+            <p><strong>Location:</strong> ${anomaly.location}</p>
+            <p><strong>Camera:</strong> ${anomaly.cameraName}</p>
+            <p><strong>Time:</strong> ${this.formatTimestamp(anomaly.timestamp)}</p>
+            <p><strong>Confidence:</strong> ${Math.round(anomaly.confidence * 100)}%</p>
+            <p><strong>Test Message:</strong> ${anomaly.testMessage || 'No specific test message'}</p>
+            
+            <div style="margin: 20px 0;">
+                <img src="${anomaly.frameData}" alt="Test Alert Detection" style="max-width: 100%; border: 1px solid #ddd; border-radius: 4px; opacity: 0.7;">
+            </div>
+            
+            <p style="color: #856404; font-style: italic;">This test alert was triggered to verify the notification system is working correctly.</p>
+            
+            <div style="margin-top: 20px;">
+                <a href="${dashboardUrl}/anomalies/${anomaly._id}" style="background-color: #ffc107; color: #000; padding: 10px 15px; text-decoration: none; border-radius: 4px; display: inline-block;">View Test Alert Details</a>
+            </div>
+            
+            <p style="margin-top: 30px; font-size: 12px; color: #777;">
+                This is a TEST alert from your Security Surveillance System. No real security threat was detected.
+            </p>
+        </div>
+        `;
+    }
+
+    async sendAnomalyAlertToUser(anomaly, user, isTestAlert = false) {
+        try {
+            console.log(`Sending ${isTestAlert ? 'test ' : ''}anomaly alert to user: ${user.username}`);
         
-        console.log(`Sending anomaly alert to user ${user.username} (${user.email})`);
-        
-        const successfulNotifications = [];
-        const dashboardUrl = process.env.DASHBOARD_URL || 'http://localhost:3000/dashboard';
-        
-        // Build alert subject
-        const anomalyType = anomaly.type.charAt(0).toUpperCase() + anomaly.type.slice(1).replace(/_/g, ' ');
-        const subject = `Security Alert: ${anomaly.severityLevel.toUpperCase()} severity ${anomalyType} detected`;
-        
-        // Check user's notification preferences and minimum severity threshold
-        const userMinSeverity = user.preferences?.alertMinSeverity || 'medium';
-        const severityValues = { 'low': 1, 'medium': 2, 'high': 3, 'critical': 4 };
-        
-        // Only send if anomaly severity is >= user's minimum threshold
-        if (severityValues[anomaly.severityLevel] >= severityValues[userMinSeverity]) {
-            // Send email if enabled
-            if (user.notifications.email && user.email) {
-                try {
-                    // Use rich HTML template
-                    const htmlEmail = this.generateAnomalyEmailTemplate(anomaly, dashboardUrl);
-                    await this.sendEmail(user.email, subject, null, htmlEmail);
-                    successfulNotifications.push('email');
-                } catch (error) {
-                    console.error(`Email notification error for user ${user.username}:`, error);
-                }
+            // Check user notification preferences
+            const userPreferences = user.preferences || {};
+            const enableEmail = userPreferences.enableEmail !== false; // Default to true
+            const enableSMS = userPreferences.enableSMS === true;
+            const enablePush = userPreferences.enablePush !== false; // Default to true
+            
+            // Prepare alert message
+            const alertType = isTestAlert ? 'TEST ALERT' : anomaly.type.toUpperCase();
+            const severity = anomaly.severityLevel || 'medium';
+            const location = anomaly.location || 'Unknown Location';
+            const cameraName = anomaly.cameraName || 'Unknown Camera';
+            const confidence = Math.round((anomaly.confidence || 0) * 100);
+            const timestamp = this.formatTimestamp(anomaly.timestamp);
+            
+            // Create alert message
+            let subject, message;
+            if (isTestAlert) {
+                subject = `🧪 TEST ALERT: ${alertType} - ${severity.toUpperCase()}`;
+                message = `🧪 TEST ALERT\n\nType: ${alertType}\nSeverity: ${severity.toUpperCase()}\nLocation: ${location}\nCamera: ${cameraName}\nConfidence: ${confidence}%\nTime: ${timestamp}\n\nThis is a TEST alert triggered by an administrator for testing purposes.`;
+            } else {
+                subject = `🚨 Security Alert: ${alertType} - ${severity.toUpperCase()}`;
+                message = `🚨 SECURITY ALERT\n\nType: ${alertType}\nSeverity: ${severity.toUpperCase()}\nLocation: ${location}\nCamera: ${cameraName}\nConfidence: ${confidence}%\nTime: ${timestamp}\n\nPlease review this alert immediately.`;
             }
             
-            // Send SMS if enabled and phone number is available
-            if (user.notifications.sms && user.phone && this.twilioClient) {
+            // Send email notification
+            if (enableEmail && user.email) {
                 try {
-                    const smsBody = 
-                        `SECURITY ALERT: ${anomalyType} detected at ${anomaly.location}, Camera: ${anomaly.cameraName}, ` +
-                        `Severity: ${anomaly.severityLevel.toUpperCase()}. ` +
-                        `Time: ${this.formatTimestamp(anomaly.timestamp)}. ` +
-                        `View at: ${dashboardUrl}/anomalies/${anomaly._id}`;
+                    const dashboardUrl = process.env.DASHBOARD_URL || 'http://localhost:3000';
+                    const htmlBody = isTestAlert ? 
+                        this.generateTestAlertEmailTemplate(anomaly, dashboardUrl) :
+                        this.generateAnomalyEmailTemplate(anomaly, dashboardUrl);
                     
-                    await this.sendSMS(user.phone, smsBody);
-                    successfulNotifications.push('sms');
-                } catch (error) {
-                    console.error(`SMS notification error for user ${user.username}:`, error);
+                    await this.sendEmail(
+                        user.email,
+                        subject,
+                        message,
+                        htmlBody
+                    );
+                    
+                    console.log(`Email sent successfully to ${user.email}`);
+                } catch (emailError) {
+                    console.error(`Failed to send email to ${user.email}:`, emailError);
                 }
             }
             
-            // Send push notification if enabled
-            if (user.notifications.push) {
+            // Send SMS notification
+            if (enableSMS && user.phone) {
+                try {
+                    await this.sendSMS(user.phone, message);
+                    console.log(`SMS sent successfully to ${user.phone}`);
+                } catch (smsError) {
+                    console.error(`Failed to send SMS to ${user.phone}:`, smsError);
+                }
+            }
+            
+            // Send push notification
+            if (enablePush) {
                 try {
                     await this.sendPushNotification(
                         user._id,
                         subject,
-                        `${anomalyType} detected at ${anomaly.location}`,
+                        message,
                         {
-                            anomalyId: anomaly._id.toString(),
-                            severity: anomaly.severityLevel,
-                            type: anomaly.type,
-                            camera: anomaly.cameraName,
-                            location: anomaly.location
+                            type: 'anomaly_alert',
+                            anomalyId: anomaly._id,
+                            isTestAlert: isTestAlert
                         }
                     );
-                    successfulNotifications.push('push');
-                } catch (error) {
-                    console.error(`Push notification error for user ${user.username}:`, error);
+                    console.log(`Push notification sent successfully to ${user.username}`);
+                } catch (pushError) {
+                    console.error(`Failed to send push notification to ${user.username}:`, pushError);
                 }
             }
             
-            // Store notification in database for each successful method
-            for (const notificationType of successfulNotifications) {
+            // Create notification record in database
                 try {
                     const notification = new Notification({
                         recipient: user._id,
-                        type: notificationType,
-                        subject,
-                        message: `${anomalyType} detected at ${anomaly.location}`,
+                    type: 'email', // Default to email type
+                    subject: subject,
+                    message: message,
                         anomaly: anomaly._id,
                         status: 'sent',
                         metadata: {
                             timestamp: new Date(),
                             deliveryTime: new Date(),
-                            severity: anomaly.severityLevel
+                        retryCount: 0
                         }
                     });
                     
                     await notification.save();
-                    
-                    // Update anomaly to track notified users
-                    anomaly.notifiedUsers.push({
-                        user: user._id,
-                        notificationType,
-                        sentAt: new Date(),
-                        deliveryStatus: 'sent'
-                    });
+                console.log(`Notification record created for user ${user.username}`);
+                
                 } catch (dbError) {
-                    console.error(`Error saving notification record:`, dbError);
+                console.error(`Failed to create notification record for ${user.username}:`, dbError);
                 }
-            }
             
-            // Save anomaly with updated notifiedUsers
-            if (successfulNotifications.length > 0) {
-                try {
-                    await anomaly.save();
-                } catch (saveError) {
-                    console.error('Error updating anomaly with notification info:', saveError);
-                }
-            }
+            return true;
             
-            return successfulNotifications.length > 0;
-        } else {
-            console.log(`Skipping notification for user ${user.username} (threshold: ${userMinSeverity}, anomaly: ${anomaly.severityLevel})`);
+        } catch (error) {
+            console.error(`Error sending ${isTestAlert ? 'test ' : ''}anomaly alert to user ${user.username}:`, error);
             return false;
         }
     }
