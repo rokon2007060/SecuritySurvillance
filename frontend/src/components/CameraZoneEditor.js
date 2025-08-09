@@ -88,9 +88,11 @@ const CameraZoneEditor = ({ cameraId, onZonesUpdated }) => {
       canvas.width = 640;
       canvas.height = 480;
       const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#333';
+      ctx.fillStyle = '#1a202c';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = '#555';
+      
+      // Draw grid
+      ctx.fillStyle = '#4a5568';
       ctx.font = '24px Arial';
       ctx.fillText('Camera Preview', 240, 240);
       setCameraImage(canvas.toDataURL());
@@ -127,11 +129,11 @@ const CameraZoneEditor = ({ cameraId, onZonesUpdated }) => {
             ctx.closePath();
             
             // Fill with semi-transparent color
-            ctx.fillStyle = isSelected 
-              ? 'rgba(255, 165, 0, 0.3)' // Orange for selected
-              : zone.ignoreZone 
-                ? 'rgba(255, 0, 0, 0.3)' // Red for ignore zones
-                : 'rgba(0, 255, 0, 0.3)'; // Green for normal zones
+            const zoneColor = zone.type === 'selected' 
+              ? '#ed8936' // Orange for selected
+              : zone.type === 'ignore' 
+              ? '#e53e3e' // Red for ignore zones
+              : '#38a169'; // Green for normal zones
                 
             ctx.fill();
             
@@ -146,7 +148,7 @@ const CameraZoneEditor = ({ cameraId, onZonesUpdated }) => {
             ctx.stroke();
             
             // Draw zone name
-            ctx.fillStyle = '#FFFFFF';
+            ctx.fillStyle = '#ffffff';
             ctx.font = '14px Arial';
             const centerX = zone.coordinates.reduce((sum, point) => sum + point[0], 0) / zone.coordinates.length;
             const centerY = zone.coordinates.reduce((sum, point) => sum + point[1], 0) / zone.coordinates.length;
@@ -168,7 +170,7 @@ const CameraZoneEditor = ({ cameraId, onZonesUpdated }) => {
             ctx.lineTo(currentPoints[0][0], currentPoints[0][1]);
           }
           
-          ctx.strokeStyle = '#FFFF00'; // Yellow for drawing
+          ctx.strokeStyle = '#ed8936'; // Amber for drawing
           ctx.lineWidth = 2;
           ctx.stroke();
         }

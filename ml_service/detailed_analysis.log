@@ -1,0 +1,910 @@
+2025-08-08 16:45:30,600 - DetailedAnalysis - INFO - Setting up test environment...
+2025-08-08 16:45:30,600 - DetailedAnalysis - INFO - Environment variables set
+2025-08-08 16:45:30,600 - DetailedAnalysis - INFO - Initializing MoviNet violence detector...
+2025-08-08 16:45:33,215 - MoviNetViolenceDetector - INFO - Loading MoviNet A2 Stream model from TensorFlow Hub...
+2025-08-08 16:45:33,215 - MoviNetViolenceDetector - INFO - MoviNet A2 Stream Violence Detector initialized with Kinetics-600 class mapping and improvements
+2025-08-08 16:45:33,215 - absl - INFO - Using /tmp/tfhub_modules to cache modules.
+2025-08-08 16:45:34,216 - DetailedAnalysis - INFO - Waiting for model to load... (1/60)
+2025-08-08 16:45:35,220 - DetailedAnalysis - INFO - Waiting for model to load... (2/60)
+2025-08-08 16:45:36,330 - DetailedAnalysis - INFO - Waiting for model to load... (3/60)
+2025-08-08 16:45:37,337 - DetailedAnalysis - INFO - Waiting for model to load... (4/60)
+2025-08-08 16:45:38,342 - DetailedAnalysis - INFO - Waiting for model to load... (5/60)
+2025-08-08 16:45:39,348 - DetailedAnalysis - INFO - Waiting for model to load... (6/60)
+2025-08-08 16:45:40,378 - DetailedAnalysis - INFO - Waiting for model to load... (7/60)
+2025-08-08 16:45:41,393 - DetailedAnalysis - INFO - Waiting for model to load... (8/60)
+2025-08-08 16:45:42,409 - DetailedAnalysis - INFO - Waiting for model to load... (9/60)
+2025-08-08 16:45:43,420 - DetailedAnalysis - INFO - Waiting for model to load... (10/60)
+2025-08-08 16:45:44,051 - absl - WARNING - `state/b4/l2/pool_buffer` is not a valid tf.function parameter name. Sanitizing to `state_b4_l2_pool_buffer`.
+2025-08-08 16:45:44,051 - absl - WARNING - `state/b1/l2/pool_buffer` is not a valid tf.function parameter name. Sanitizing to `state_b1_l2_pool_buffer`.
+2025-08-08 16:45:44,051 - absl - WARNING - `state/b1/l1/pool_frame_count` is not a valid tf.function parameter name. Sanitizing to `state_b1_l1_pool_frame_count`.
+2025-08-08 16:45:44,051 - absl - WARNING - `state/b1/l0/pool_frame_count` is not a valid tf.function parameter name. Sanitizing to `state_b1_l0_pool_frame_count`.
+2025-08-08 16:45:44,051 - absl - WARNING - `state/b2/l2/pool_buffer` is not a valid tf.function parameter name. Sanitizing to `state_b2_l2_pool_buffer`.
+2025-08-08 16:45:44,422 - DetailedAnalysis - INFO - Waiting for model to load... (11/60)
+2025-08-08 16:45:45,432 - DetailedAnalysis - INFO - Waiting for model to load... (12/60)
+2025-08-08 16:45:46,993 - DetailedAnalysis - INFO - Waiting for model to load... (13/60)
+2025-08-08 16:45:48,025 - DetailedAnalysis - INFO - Waiting for model to load... (14/60)
+2025-08-08 16:45:49,027 - DetailedAnalysis - INFO - Waiting for model to load... (15/60)
+2025-08-08 16:45:50,044 - DetailedAnalysis - INFO - Waiting for model to load... (16/60)
+2025-08-08 16:45:51,053 - DetailedAnalysis - INFO - Waiting for model to load... (17/60)
+2025-08-08 16:45:52,064 - DetailedAnalysis - INFO - Waiting for model to load... (18/60)
+2025-08-08 16:45:53,079 - DetailedAnalysis - INFO - Waiting for model to load... (19/60)
+2025-08-08 16:45:54,658 - DetailedAnalysis - INFO - Waiting for model to load... (20/60)
+2025-08-08 16:45:55,674 - DetailedAnalysis - INFO - Waiting for model to load... (21/60)
+2025-08-08 16:45:55,849 - absl - INFO - Fingerprint not found. Saved model loading will continue.
+2025-08-08 16:45:55,849 - absl - INFO - path_and_singleprint metric could not be logged. Saved model loading will continue.
+2025-08-08 16:45:55,849 - MoviNetViolenceDetector - INFO - Available signatures: ['call', 'init_states']
+2025-08-08 16:45:55,849 - MoviNetViolenceDetector - INFO - Using 'call' signature for MoviNet A2 Stream
+2025-08-08 16:45:55,849 - MoviNetViolenceDetector - INFO - Initializing streaming state for MoviNet A2 Stream
+2025-08-08 16:45:56,173 - MoviNetViolenceDetector - INFO - MoviNet A2 Stream model loaded successfully
+2025-08-08 16:45:56,173 - MoviNetViolenceDetector - INFO - Warming up MoviNet A2 Stream model...
+2025-08-08 16:45:56,684 - DetailedAnalysis - INFO - Waiting for model to load... (22/60)
+2025-08-08 16:45:57,685 - DetailedAnalysis - INFO - Waiting for model to load... (23/60)
+2025-08-08 16:45:58,685 - DetailedAnalysis - INFO - Waiting for model to load... (24/60)
+2025-08-08 16:45:59,685 - DetailedAnalysis - INFO - Waiting for model to load... (25/60)
+2025-08-08 16:46:00,685 - DetailedAnalysis - INFO - Waiting for model to load... (26/60)
+2025-08-08 16:46:01,686 - DetailedAnalysis - INFO - Waiting for model to load... (27/60)
+2025-08-08 16:46:02,687 - DetailedAnalysis - INFO - Waiting for model to load... (28/60)
+2025-08-08 16:46:03,329 - MoviNetViolenceDetector - INFO - Model warm-up completed successfully
+2025-08-08 16:46:03,687 - DetailedAnalysis - INFO - Waiting for model to load... (29/60)
+2025-08-08 16:46:03,687 - DetailedAnalysis - INFO - ✅ Detector initialized successfully
+2025-08-08 16:46:03,687 - DetailedAnalysis - INFO - Model loaded: True
+2025-08-08 16:46:03,687 - DetailedAnalysis - INFO - Is fallback: False
+2025-08-08 16:46:03,687 - DetailedAnalysis - INFO - 
+================================================================================
+2025-08-08 16:46:03,687 - DetailedAnalysis - INFO - GENERATING COMPREHENSIVE ANALYSIS REPORT
+2025-08-08 16:46:03,687 - DetailedAnalysis - INFO - ================================================================================
+2025-08-08 16:46:03,687 - DetailedAnalysis - INFO - 
+Testing violence...
+2025-08-08 16:46:03,687 - DetailedAnalysis - INFO - 
+================================================================================
+2025-08-08 16:46:03,687 - DetailedAnalysis - INFO - Testing violence with different thresholds
+2025-08-08 16:46:03,687 - DetailedAnalysis - INFO - ================================================================================
+2025-08-08 16:46:03,726 - DetailedAnalysis - INFO - ✅ Extracted 50 frames from ../public/violence.mp4
+2025-08-08 16:46:03,727 - DetailedAnalysis - INFO - 
+--- Testing with threshold: 0.3 ---
+2025-08-08 16:46:03,727 - MoviNetViolenceDetector - INFO - Violence threshold set to 0.3
+2025-08-08 16:46:07,192 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(103, 0.4327835142612457), (146, 0.11226363480091095), (135, 0.02965208701789379), (530, 0.017293307930231094), (337, 0.01699749194085598)]
+2025-08-08 16:46:07,192 - MoviNetViolenceDetector - INFO - No violence classes detected in top predictions
+2025-08-08 16:46:07,192 - MoviNetViolenceDetector - INFO - Violence decision: score=0.000, threshold=0.300, detected=False
+2025-08-08 16:46:07,192 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.000, type: normal, severity: low, detected_class: normal
+2025-08-08 16:46:07,192 - DetailedAnalysis - INFO - ✅ No violence in batch 1: confidence=0.000, type=normal
+2025-08-08 16:46:10,409 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(537, 0.1530882716178894), (460, 0.037579670548439026), (103, 0.030477961525321007), (231, 0.03012944757938385), (146, 0.027322223410010338)]
+2025-08-08 16:46:10,409 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 427 (sword fighting) -> weapon_fighting with score 0.012783492915332317
+2025-08-08 16:46:10,409 - MoviNetViolenceDetector - INFO - Violence decision: score=0.013, threshold=0.300, detected=False
+2025-08-08 16:46:10,409 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.013, type: weapon_fighting, severity: low, detected_class: sword fighting
+2025-08-08 16:46:10,409 - DetailedAnalysis - INFO - ✅ No violence in batch 2: confidence=0.006, type=weapon_fighting
+2025-08-08 16:46:13,808 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(460, 0.11294816434383392), (361, 0.10337416082620621), (244, 0.07154303789138794), (135, 0.04547090455889702), (347, 0.043836019933223724)]
+2025-08-08 16:46:13,808 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 244 (kickboxing) -> fighting with score 0.07154303789138794
+2025-08-08 16:46:13,808 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 234 (arm wrestling) -> fighting with score 0.012711558490991592
+2025-08-08 16:46:13,808 - MoviNetViolenceDetector - INFO - Violence decision: score=0.072, threshold=0.300, detected=False
+2025-08-08 16:46:13,808 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.072, type: fighting, severity: low, detected_class: kickboxing
+2025-08-08 16:46:13,808 - DetailedAnalysis - INFO - ✅ No violence in batch 3: confidence=0.036, type=fighting
+2025-08-08 16:46:17,396 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(103, 0.3189552128314972), (146, 0.07506009936332703), (514, 0.02452910505235195), (407, 0.023986855521798134), (339, 0.01936722733080387)]
+2025-08-08 16:46:17,396 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 244 (kickboxing) -> fighting with score 0.005206376314163208
+2025-08-08 16:46:17,396 - MoviNetViolenceDetector - INFO - Violence decision: score=0.005, threshold=0.300, detected=False
+2025-08-08 16:46:17,396 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.005, type: fighting, severity: low, detected_class: kickboxing
+2025-08-08 16:46:17,396 - DetailedAnalysis - INFO - ✅ No violence in batch 4: confidence=0.003, type=fighting
+2025-08-08 16:46:17,396 - DetailedAnalysis - INFO - 📊 Results for threshold 0.3:
+2025-08-08 16:46:17,396 - DetailedAnalysis - INFO -    Violence ratio: 0.00%
+2025-08-08 16:46:17,397 - DetailedAnalysis - INFO -    Average confidence: 0.011
+2025-08-08 16:46:17,397 - DetailedAnalysis - INFO -    Max confidence: 0.036 (fighting)
+2025-08-08 16:46:17,397 - DetailedAnalysis - INFO - 
+--- Testing with threshold: 0.4 ---
+2025-08-08 16:46:17,397 - MoviNetViolenceDetector - INFO - Violence threshold set to 0.4
+2025-08-08 16:46:21,086 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(103, 0.5463180541992188), (146, 0.10364754498004913), (135, 0.016320012509822845), (337, 0.015016203746199608), (530, 0.013048782013356686)]
+2025-08-08 16:46:21,086 - MoviNetViolenceDetector - INFO - No violence classes detected in top predictions
+2025-08-08 16:46:21,086 - MoviNetViolenceDetector - INFO - Violence decision: score=0.000, threshold=0.400, detected=False
+2025-08-08 16:46:21,086 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.000, type: normal, severity: low, detected_class: normal
+2025-08-08 16:46:21,087 - DetailedAnalysis - INFO - ✅ No violence in batch 1: confidence=0.000, type=normal
+2025-08-08 16:46:24,644 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(537, 0.1119842454791069), (460, 0.03950256109237671), (103, 0.03698053956031799), (146, 0.03303886204957962), (135, 0.029884444549679756)]
+2025-08-08 16:46:24,644 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 427 (sword fighting) -> weapon_fighting with score 0.014916974119842052
+2025-08-08 16:46:24,644 - MoviNetViolenceDetector - INFO - Violence decision: score=0.015, threshold=0.400, detected=False
+2025-08-08 16:46:24,644 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.015, type: weapon_fighting, severity: low, detected_class: sword fighting
+2025-08-08 16:46:24,644 - DetailedAnalysis - INFO - ✅ No violence in batch 2: confidence=0.000, type=normal
+2025-08-08 16:46:28,227 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(460, 0.09418582171201706), (361, 0.06592254340648651), (244, 0.05107080191373825), (347, 0.03525922819972038), (135, 0.03519821539521217)]
+2025-08-08 16:46:28,227 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 244 (kickboxing) -> fighting with score 0.05107080191373825
+2025-08-08 16:46:28,227 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 234 (arm wrestling) -> fighting with score 0.015182442963123322
+2025-08-08 16:46:28,227 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 427 (sword fighting) -> weapon_fighting with score 0.008047202602028847
+2025-08-08 16:46:28,227 - MoviNetViolenceDetector - INFO - Violence decision: score=0.051, threshold=0.400, detected=False
+2025-08-08 16:46:28,227 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.051, type: fighting, severity: low, detected_class: kickboxing
+2025-08-08 16:46:28,227 - DetailedAnalysis - INFO - ✅ No violence in batch 3: confidence=0.000, type=normal
+2025-08-08 16:46:31,881 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(103, 0.32723376154899597), (146, 0.07343660295009613), (514, 0.03838749974966049), (339, 0.01892264187335968), (135, 0.01726299710571766)]
+2025-08-08 16:46:31,881 - MoviNetViolenceDetector - INFO - No violence classes detected in top predictions
+2025-08-08 16:46:31,881 - MoviNetViolenceDetector - INFO - Violence decision: score=0.000, threshold=0.400, detected=False
+2025-08-08 16:46:31,881 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.000, type: normal, severity: low, detected_class: normal
+2025-08-08 16:46:31,881 - DetailedAnalysis - INFO - ✅ No violence in batch 4: confidence=0.000, type=normal
+2025-08-08 16:46:31,881 - DetailedAnalysis - INFO - 📊 Results for threshold 0.4:
+2025-08-08 16:46:31,881 - DetailedAnalysis - INFO -    Violence ratio: 0.00%
+2025-08-08 16:46:31,881 - DetailedAnalysis - INFO -    Average confidence: 0.000
+2025-08-08 16:46:31,881 - DetailedAnalysis - INFO -    Max confidence: 0.000 (normal)
+2025-08-08 16:46:31,881 - DetailedAnalysis - INFO - 
+--- Testing with threshold: 0.5 ---
+2025-08-08 16:46:31,881 - MoviNetViolenceDetector - INFO - Violence threshold set to 0.5
+2025-08-08 16:46:35,458 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(103, 0.5066071152687073), (146, 0.10256220400333405), (135, 0.01852206327021122), (514, 0.0135820172727108), (530, 0.011430645361542702)]
+2025-08-08 16:46:35,458 - MoviNetViolenceDetector - INFO - No violence classes detected in top predictions
+2025-08-08 16:46:35,458 - MoviNetViolenceDetector - INFO - Violence decision: score=0.000, threshold=0.500, detected=False
+2025-08-08 16:46:35,458 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.000, type: normal, severity: low, detected_class: normal
+2025-08-08 16:46:35,458 - DetailedAnalysis - INFO - ✅ No violence in batch 1: confidence=0.000, type=normal
+2025-08-08 16:46:39,045 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(537, 0.1426563411951065), (460, 0.04150981456041336), (135, 0.030871329829096794), (103, 0.0235552079975605), (146, 0.02263384312391281)]
+2025-08-08 16:46:39,045 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 427 (sword fighting) -> weapon_fighting with score 0.0104088569059968
+2025-08-08 16:46:39,045 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 244 (kickboxing) -> fighting with score 0.008846301585435867
+2025-08-08 16:46:39,045 - MoviNetViolenceDetector - INFO - Violence decision: score=0.010, threshold=0.500, detected=False
+2025-08-08 16:46:39,045 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.010, type: weapon_fighting, severity: low, detected_class: sword fighting
+2025-08-08 16:46:39,045 - DetailedAnalysis - INFO - ✅ No violence in batch 2: confidence=0.000, type=normal
+2025-08-08 16:46:42,642 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(460, 0.11161506921052933), (361, 0.08428024500608444), (244, 0.06700803339481354), (135, 0.0456138551235199), (347, 0.03730178624391556)]
+2025-08-08 16:46:42,642 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 244 (kickboxing) -> fighting with score 0.06700803339481354
+2025-08-08 16:46:42,642 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 234 (arm wrestling) -> fighting with score 0.01880447007715702
+2025-08-08 16:46:42,642 - MoviNetViolenceDetector - INFO - Violence decision: score=0.067, threshold=0.500, detected=False
+2025-08-08 16:46:42,642 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.067, type: fighting, severity: low, detected_class: kickboxing
+2025-08-08 16:46:42,642 - DetailedAnalysis - INFO - ✅ No violence in batch 3: confidence=0.000, type=normal
+2025-08-08 16:46:46,261 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(103, 0.3081854283809662), (146, 0.07080110162496567), (514, 0.02650020644068718), (135, 0.022529732435941696), (524, 0.017649246379733086)]
+2025-08-08 16:46:46,261 - MoviNetViolenceDetector - INFO - No violence classes detected in top predictions
+2025-08-08 16:46:46,261 - MoviNetViolenceDetector - INFO - Violence decision: score=0.000, threshold=0.500, detected=False
+2025-08-08 16:46:46,261 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.000, type: normal, severity: low, detected_class: normal
+2025-08-08 16:46:46,262 - DetailedAnalysis - INFO - ✅ No violence in batch 4: confidence=0.000, type=normal
+2025-08-08 16:46:46,262 - DetailedAnalysis - INFO - 📊 Results for threshold 0.5:
+2025-08-08 16:46:46,262 - DetailedAnalysis - INFO -    Violence ratio: 0.00%
+2025-08-08 16:46:46,262 - DetailedAnalysis - INFO -    Average confidence: 0.000
+2025-08-08 16:46:46,262 - DetailedAnalysis - INFO -    Max confidence: 0.000 (normal)
+2025-08-08 16:46:46,262 - DetailedAnalysis - INFO - 
+--- Testing with threshold: 0.6 ---
+2025-08-08 16:46:46,262 - MoviNetViolenceDetector - INFO - Violence threshold set to 0.6
+2025-08-08 16:46:49,845 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(103, 0.506839394569397), (146, 0.11233901977539062), (135, 0.022925248369574547), (514, 0.01436018105596304), (530, 0.012356618419289589)]
+2025-08-08 16:46:49,845 - MoviNetViolenceDetector - INFO - No violence classes detected in top predictions
+2025-08-08 16:46:49,845 - MoviNetViolenceDetector - INFO - Violence decision: score=0.000, threshold=0.600, detected=False
+2025-08-08 16:46:49,845 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.000, type: normal, severity: low, detected_class: normal
+2025-08-08 16:46:49,846 - DetailedAnalysis - INFO - ✅ No violence in batch 1: confidence=0.000, type=normal
+2025-08-08 16:46:53,321 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(537, 0.14252284169197083), (460, 0.03515525162220001), (231, 0.027716971933841705), (103, 0.025643495842814445), (135, 0.025072364136576653)]
+2025-08-08 16:46:53,321 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 427 (sword fighting) -> weapon_fighting with score 0.013940365053713322
+2025-08-08 16:46:53,321 - MoviNetViolenceDetector - INFO - Violence decision: score=0.014, threshold=0.600, detected=False
+2025-08-08 16:46:53,321 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.014, type: weapon_fighting, severity: low, detected_class: sword fighting
+2025-08-08 16:46:53,321 - DetailedAnalysis - INFO - ✅ No violence in batch 2: confidence=0.000, type=normal
+2025-08-08 16:46:56,870 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(244, 0.11027860641479492), (361, 0.10495472699403763), (460, 0.09436964988708496), (347, 0.04245081916451454), (135, 0.03329799696803093)]
+2025-08-08 16:46:56,871 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 244 (kickboxing) -> fighting with score 0.11027860641479492
+2025-08-08 16:46:56,871 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 234 (arm wrestling) -> fighting with score 0.011550475843250751
+2025-08-08 16:46:56,871 - MoviNetViolenceDetector - INFO - Violence decision: score=0.110, threshold=0.600, detected=False
+2025-08-08 16:46:56,871 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.110, type: fighting, severity: low, detected_class: kickboxing
+2025-08-08 16:46:56,871 - DetailedAnalysis - INFO - ✅ No violence in batch 3: confidence=0.000, type=normal
+2025-08-08 16:47:00,385 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(103, 0.3217410147190094), (146, 0.08718745410442352), (514, 0.023966876789927483), (524, 0.019744737073779106), (339, 0.019359271973371506)]
+2025-08-08 16:47:00,385 - MoviNetViolenceDetector - INFO - No violence classes detected in top predictions
+2025-08-08 16:47:00,385 - MoviNetViolenceDetector - INFO - Violence decision: score=0.000, threshold=0.600, detected=False
+2025-08-08 16:47:00,385 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.000, type: normal, severity: low, detected_class: normal
+2025-08-08 16:47:00,385 - DetailedAnalysis - INFO - ✅ No violence in batch 4: confidence=0.000, type=normal
+2025-08-08 16:47:00,385 - DetailedAnalysis - INFO - 📊 Results for threshold 0.6:
+2025-08-08 16:47:00,386 - DetailedAnalysis - INFO -    Violence ratio: 0.00%
+2025-08-08 16:47:00,386 - DetailedAnalysis - INFO -    Average confidence: 0.000
+2025-08-08 16:47:00,386 - DetailedAnalysis - INFO -    Max confidence: 0.000 (normal)
+2025-08-08 16:47:00,386 - DetailedAnalysis - INFO - 
+--- Testing with threshold: 0.7 ---
+2025-08-08 16:47:00,386 - MoviNetViolenceDetector - INFO - Violence threshold set to 0.7
+2025-08-08 16:47:03,896 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(103, 0.4712235629558563), (146, 0.09478611499071121), (530, 0.03058735467493534), (135, 0.022030511870980263), (337, 0.018949070945382118)]
+2025-08-08 16:47:03,921 - MoviNetViolenceDetector - INFO - No violence classes detected in top predictions
+2025-08-08 16:47:03,921 - MoviNetViolenceDetector - INFO - Violence decision: score=0.000, threshold=0.700, detected=False
+2025-08-08 16:47:03,921 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.000, type: normal, severity: low, detected_class: normal
+2025-08-08 16:47:03,921 - DetailedAnalysis - INFO - ✅ No violence in batch 1: confidence=0.000, type=normal
+2025-08-08 16:47:07,510 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(537, 0.11561378836631775), (460, 0.045254118740558624), (135, 0.039291467517614365), (103, 0.029562681913375854), (146, 0.02751302905380726)]
+2025-08-08 16:47:07,510 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 427 (sword fighting) -> weapon_fighting with score 0.010732289403676987
+2025-08-08 16:47:07,510 - MoviNetViolenceDetector - INFO - Violence decision: score=0.011, threshold=0.700, detected=False
+2025-08-08 16:47:07,510 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.011, type: weapon_fighting, severity: low, detected_class: sword fighting
+2025-08-08 16:47:07,510 - DetailedAnalysis - INFO - ✅ No violence in batch 2: confidence=0.000, type=normal
+2025-08-08 16:47:11,007 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(460, 0.12746542692184448), (361, 0.0993223562836647), (244, 0.07237878441810608), (347, 0.04637560620903969), (524, 0.04179935157299042)]
+2025-08-08 16:47:11,007 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 244 (kickboxing) -> fighting with score 0.07237878441810608
+2025-08-08 16:47:11,007 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 234 (arm wrestling) -> fighting with score 0.014142059721052647
+2025-08-08 16:47:11,007 - MoviNetViolenceDetector - INFO - Violence decision: score=0.072, threshold=0.700, detected=False
+2025-08-08 16:47:11,007 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.072, type: fighting, severity: low, detected_class: kickboxing
+2025-08-08 16:47:11,007 - DetailedAnalysis - INFO - ✅ No violence in batch 3: confidence=0.000, type=normal
+2025-08-08 16:47:14,547 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(103, 0.4588206708431244), (146, 0.07431654632091522), (514, 0.015979737043380737), (339, 0.015339892357587814), (407, 0.013949885033071041)]
+2025-08-08 16:47:14,548 - MoviNetViolenceDetector - INFO - No violence classes detected in top predictions
+2025-08-08 16:47:14,548 - MoviNetViolenceDetector - INFO - Violence decision: score=0.000, threshold=0.700, detected=False
+2025-08-08 16:47:14,548 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.000, type: normal, severity: low, detected_class: normal
+2025-08-08 16:47:14,548 - DetailedAnalysis - INFO - ✅ No violence in batch 4: confidence=0.000, type=normal
+2025-08-08 16:47:14,548 - DetailedAnalysis - INFO - 📊 Results for threshold 0.7:
+2025-08-08 16:47:14,548 - DetailedAnalysis - INFO -    Violence ratio: 0.00%
+2025-08-08 16:47:14,548 - DetailedAnalysis - INFO -    Average confidence: 0.000
+2025-08-08 16:47:14,548 - DetailedAnalysis - INFO -    Max confidence: 0.000 (normal)
+2025-08-08 16:47:14,548 - DetailedAnalysis - INFO - 
+--- Testing with threshold: 0.8 ---
+2025-08-08 16:47:14,548 - MoviNetViolenceDetector - INFO - Violence threshold set to 0.8
+2025-08-08 16:47:18,102 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(103, 0.4869035482406616), (146, 0.10173793882131577), (530, 0.02488541789352894), (135, 0.020905964076519012), (514, 0.015072089619934559)]
+2025-08-08 16:47:18,102 - MoviNetViolenceDetector - INFO - No violence classes detected in top predictions
+2025-08-08 16:47:18,102 - MoviNetViolenceDetector - INFO - Violence decision: score=0.000, threshold=0.800, detected=False
+2025-08-08 16:47:18,102 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.000, type: normal, severity: low, detected_class: normal
+2025-08-08 16:47:18,102 - DetailedAnalysis - INFO - ✅ No violence in batch 1: confidence=0.000, type=normal
+2025-08-08 16:47:21,575 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(537, 0.15446950495243073), (460, 0.037501294165849686), (231, 0.029564248397946358), (146, 0.022753948345780373), (135, 0.022170433774590492)]
+2025-08-08 16:47:21,576 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 427 (sword fighting) -> weapon_fighting with score 0.010695473290979862
+2025-08-08 16:47:21,576 - MoviNetViolenceDetector - INFO - Violence decision: score=0.011, threshold=0.800, detected=False
+2025-08-08 16:47:21,576 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.011, type: weapon_fighting, severity: low, detected_class: sword fighting
+2025-08-08 16:47:21,576 - DetailedAnalysis - INFO - ✅ No violence in batch 2: confidence=0.000, type=normal
+2025-08-08 16:47:25,127 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(460, 0.12257066369056702), (244, 0.06403300166130066), (361, 0.05986851453781128), (135, 0.043596845120191574), (524, 0.035692617297172546)]
+2025-08-08 16:47:25,127 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 244 (kickboxing) -> fighting with score 0.06403300166130066
+2025-08-08 16:47:25,127 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 234 (arm wrestling) -> fighting with score 0.012700807303190231
+2025-08-08 16:47:25,127 - MoviNetViolenceDetector - INFO - Violence decision: score=0.064, threshold=0.800, detected=False
+2025-08-08 16:47:25,127 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.064, type: fighting, severity: low, detected_class: kickboxing
+2025-08-08 16:47:25,127 - DetailedAnalysis - INFO - ✅ No violence in batch 3: confidence=0.000, type=normal
+2025-08-08 16:47:28,583 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(103, 0.2811861038208008), (146, 0.06828223168849945), (407, 0.025025945156812668), (514, 0.025004951283335686), (339, 0.021052876487374306)]
+2025-08-08 16:47:28,583 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 244 (kickboxing) -> fighting with score 0.0052117640152573586
+2025-08-08 16:47:28,583 - MoviNetViolenceDetector - INFO - Violence decision: score=0.005, threshold=0.800, detected=False
+2025-08-08 16:47:28,583 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.005, type: fighting, severity: low, detected_class: kickboxing
+2025-08-08 16:47:28,583 - DetailedAnalysis - INFO - ✅ No violence in batch 4: confidence=0.000, type=normal
+2025-08-08 16:47:28,583 - DetailedAnalysis - INFO - 📊 Results for threshold 0.8:
+2025-08-08 16:47:28,583 - DetailedAnalysis - INFO -    Violence ratio: 0.00%
+2025-08-08 16:47:28,583 - DetailedAnalysis - INFO -    Average confidence: 0.000
+2025-08-08 16:47:28,584 - DetailedAnalysis - INFO -    Max confidence: 0.000 (normal)
+2025-08-08 16:47:28,587 - DetailedAnalysis - INFO - 
+Testing violence1...
+2025-08-08 16:47:28,587 - DetailedAnalysis - INFO - 
+================================================================================
+2025-08-08 16:47:28,587 - DetailedAnalysis - INFO - Testing violence1 with different thresholds
+2025-08-08 16:47:28,587 - DetailedAnalysis - INFO - ================================================================================
+2025-08-08 16:47:28,733 - DetailedAnalysis - INFO - ✅ Extracted 50 frames from ../public/violence1.mp4
+2025-08-08 16:47:28,733 - DetailedAnalysis - INFO - 
+--- Testing with threshold: 0.3 ---
+2025-08-08 16:47:28,733 - MoviNetViolenceDetector - INFO - Violence threshold set to 0.3
+2025-08-08 16:47:32,410 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(9, 0.09972714632749557), (527, 0.0348488986492157), (460, 0.03187759965658188), (514, 0.030437888577580452), (339, 0.016177158802747726)]
+2025-08-08 16:47:32,411 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 244 (kickboxing) -> fighting with score 0.01580006815493107
+2025-08-08 16:47:32,411 - MoviNetViolenceDetector - INFO - Violence decision: score=0.016, threshold=0.300, detected=False
+2025-08-08 16:47:32,411 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.016, type: fighting, severity: low, detected_class: kickboxing
+2025-08-08 16:47:32,411 - DetailedAnalysis - INFO - ✅ No violence in batch 1: confidence=0.008, type=fighting
+2025-08-08 16:47:35,951 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(527, 0.26918312907218933), (9, 0.18988634645938873), (514, 0.11901253461837769), (489, 0.04404917731881142), (515, 0.03115258552134037)]
+2025-08-08 16:47:35,951 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 244 (kickboxing) -> fighting with score 0.009368197992444038
+2025-08-08 16:47:35,951 - MoviNetViolenceDetector - INFO - Violence decision: score=0.009, threshold=0.300, detected=False
+2025-08-08 16:47:35,951 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.009, type: fighting, severity: low, detected_class: kickboxing
+2025-08-08 16:47:35,951 - DetailedAnalysis - INFO - ✅ No violence in batch 2: confidence=0.005, type=fighting
+2025-08-08 16:47:39,490 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(514, 0.09244885295629501), (244, 0.06997986137866974), (515, 0.055160097777843475), (460, 0.05054274573922157), (489, 0.0378313809633255)]
+2025-08-08 16:47:39,490 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 244 (kickboxing) -> fighting with score 0.06997986137866974
+2025-08-08 16:47:39,490 - MoviNetViolenceDetector - INFO - Violence decision: score=0.070, threshold=0.300, detected=False
+2025-08-08 16:47:39,490 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.070, type: fighting, severity: low, detected_class: kickboxing
+2025-08-08 16:47:39,490 - DetailedAnalysis - INFO - ✅ No violence in batch 3: confidence=0.035, type=fighting
+2025-08-08 16:47:43,019 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(103, 0.8002074956893921), (405, 0.007376131601631641), (146, 0.0063813854940235615), (288, 0.005576133728027344), (354, 0.0047190007753670216)]
+2025-08-08 16:47:43,019 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 242 (kickboxing) -> fighting with score 0.0017082871636375785
+2025-08-08 16:47:43,019 - MoviNetViolenceDetector - INFO - Violence decision: score=0.002, threshold=0.300, detected=False
+2025-08-08 16:47:43,019 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.002, type: fighting, severity: low, detected_class: kickboxing
+2025-08-08 16:47:43,019 - DetailedAnalysis - INFO - ✅ No violence in batch 4: confidence=0.001, type=fighting
+2025-08-08 16:47:43,019 - DetailedAnalysis - INFO - 📊 Results for threshold 0.3:
+2025-08-08 16:47:43,019 - DetailedAnalysis - INFO -    Violence ratio: 0.00%
+2025-08-08 16:47:43,019 - DetailedAnalysis - INFO -    Average confidence: 0.012
+2025-08-08 16:47:43,019 - DetailedAnalysis - INFO -    Max confidence: 0.035 (fighting)
+2025-08-08 16:47:43,019 - DetailedAnalysis - INFO - 
+--- Testing with threshold: 0.4 ---
+2025-08-08 16:47:43,019 - MoviNetViolenceDetector - INFO - Violence threshold set to 0.4
+2025-08-08 16:47:46,552 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(9, 0.13255536556243896), (527, 0.0650777816772461), (103, 0.03349236771464348), (514, 0.02866275981068611), (460, 0.025224976241588593)]
+2025-08-08 16:47:46,552 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 244 (kickboxing) -> fighting with score 0.009804652072489262
+2025-08-08 16:47:46,552 - MoviNetViolenceDetector - INFO - Violence decision: score=0.010, threshold=0.400, detected=False
+2025-08-08 16:47:46,552 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.010, type: fighting, severity: low, detected_class: kickboxing
+2025-08-08 16:47:46,553 - DetailedAnalysis - INFO - ✅ No violence in batch 1: confidence=0.000, type=normal
+2025-08-08 16:47:50,224 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(527, 0.47753092646598816), (514, 0.16005201637744904), (9, 0.08292662352323532), (530, 0.035487573593854904), (489, 0.028311530128121376)]
+2025-08-08 16:47:50,224 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 244 (kickboxing) -> fighting with score 0.0034053304698318243
+2025-08-08 16:47:50,224 - MoviNetViolenceDetector - INFO - Violence decision: score=0.003, threshold=0.400, detected=False
+2025-08-08 16:47:50,224 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.003, type: fighting, severity: low, detected_class: kickboxing
+2025-08-08 16:47:50,225 - DetailedAnalysis - INFO - ✅ No violence in batch 2: confidence=0.000, type=normal
+2025-08-08 16:47:53,876 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(514, 0.10135574638843536), (515, 0.05613866448402405), (244, 0.03806370496749878), (460, 0.03062046319246292), (1, 0.028263850137591362)]
+2025-08-08 16:47:53,876 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 244 (kickboxing) -> fighting with score 0.03806370496749878
+2025-08-08 16:47:53,876 - MoviNetViolenceDetector - INFO - Violence decision: score=0.038, threshold=0.400, detected=False
+2025-08-08 16:47:53,876 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.038, type: fighting, severity: low, detected_class: kickboxing
+2025-08-08 16:47:53,877 - DetailedAnalysis - INFO - ✅ No violence in batch 3: confidence=0.000, type=normal
+2025-08-08 16:47:57,882 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(103, 0.7675922513008118), (146, 0.009580045007169247), (288, 0.006196164060384035), (405, 0.00584894185885787), (226, 0.005734002683311701)]
+2025-08-08 16:47:57,883 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 242 (kickboxing) -> fighting with score 0.0020965589210391045
+2025-08-08 16:47:57,883 - MoviNetViolenceDetector - INFO - Violence decision: score=0.002, threshold=0.400, detected=False
+2025-08-08 16:47:57,883 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.002, type: fighting, severity: low, detected_class: kickboxing
+2025-08-08 16:47:57,883 - DetailedAnalysis - INFO - ✅ No violence in batch 4: confidence=0.000, type=normal
+2025-08-08 16:47:57,883 - DetailedAnalysis - INFO - 📊 Results for threshold 0.4:
+2025-08-08 16:47:57,883 - DetailedAnalysis - INFO -    Violence ratio: 0.00%
+2025-08-08 16:47:57,883 - DetailedAnalysis - INFO -    Average confidence: 0.000
+2025-08-08 16:47:57,883 - DetailedAnalysis - INFO -    Max confidence: 0.000 (normal)
+2025-08-08 16:47:57,883 - DetailedAnalysis - INFO - 
+--- Testing with threshold: 0.5 ---
+2025-08-08 16:47:57,883 - MoviNetViolenceDetector - INFO - Violence threshold set to 0.5
+2025-08-08 16:48:01,656 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(9, 0.09539568424224854), (103, 0.04337393492460251), (527, 0.029449233785271645), (514, 0.0279187373816967), (460, 0.022416768595576286)]
+2025-08-08 16:48:01,656 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 244 (kickboxing) -> fighting with score 0.007012700662016869
+2025-08-08 16:48:01,656 - MoviNetViolenceDetector - INFO - Violence decision: score=0.007, threshold=0.500, detected=False
+2025-08-08 16:48:01,656 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.007, type: fighting, severity: low, detected_class: kickboxing
+2025-08-08 16:48:01,656 - DetailedAnalysis - INFO - ✅ No violence in batch 1: confidence=0.000, type=normal
+2025-08-08 16:48:05,430 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(527, 0.2806096076965332), (9, 0.1680639237165451), (514, 0.14256416261196136), (489, 0.030899304896593094), (530, 0.03079739585518837)]
+2025-08-08 16:48:05,430 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 244 (kickboxing) -> fighting with score 0.005876695271581411
+2025-08-08 16:48:05,430 - MoviNetViolenceDetector - INFO - Violence decision: score=0.006, threshold=0.500, detected=False
+2025-08-08 16:48:05,430 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.006, type: fighting, severity: low, detected_class: kickboxing
+2025-08-08 16:48:05,431 - DetailedAnalysis - INFO - ✅ No violence in batch 2: confidence=0.000, type=normal
+2025-08-08 16:48:09,062 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(514, 0.0954899787902832), (244, 0.07036304473876953), (460, 0.05080491676926613), (515, 0.0499131865799427), (489, 0.030583884567022324)]
+2025-08-08 16:48:09,062 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 244 (kickboxing) -> fighting with score 0.07036304473876953
+2025-08-08 16:48:09,062 - MoviNetViolenceDetector - INFO - Violence decision: score=0.070, threshold=0.500, detected=False
+2025-08-08 16:48:09,062 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.070, type: fighting, severity: low, detected_class: kickboxing
+2025-08-08 16:48:09,062 - DetailedAnalysis - INFO - ✅ No violence in batch 3: confidence=0.000, type=normal
+2025-08-08 16:48:12,641 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(103, 0.8043534159660339), (146, 0.006465885788202286), (405, 0.0052048577927052975), (288, 0.005199708044528961), (9, 0.004222922958433628)]
+2025-08-08 16:48:12,641 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 242 (kickboxing) -> fighting with score 0.001717215869575739
+2025-08-08 16:48:12,641 - MoviNetViolenceDetector - INFO - Violence decision: score=0.002, threshold=0.500, detected=False
+2025-08-08 16:48:12,641 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.002, type: fighting, severity: low, detected_class: kickboxing
+2025-08-08 16:48:12,641 - DetailedAnalysis - INFO - ✅ No violence in batch 4: confidence=0.000, type=normal
+2025-08-08 16:48:12,642 - DetailedAnalysis - INFO - 📊 Results for threshold 0.5:
+2025-08-08 16:48:12,642 - DetailedAnalysis - INFO -    Violence ratio: 0.00%
+2025-08-08 16:48:12,642 - DetailedAnalysis - INFO -    Average confidence: 0.000
+2025-08-08 16:48:12,642 - DetailedAnalysis - INFO -    Max confidence: 0.000 (normal)
+2025-08-08 16:48:12,642 - DetailedAnalysis - INFO - 
+--- Testing with threshold: 0.6 ---
+2025-08-08 16:48:12,642 - MoviNetViolenceDetector - INFO - Violence threshold set to 0.6
+2025-08-08 16:48:16,164 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(9, 0.07024914771318436), (514, 0.033269431442022324), (460, 0.03227692097425461), (527, 0.024101121351122856), (244, 0.020387014374136925)]
+2025-08-08 16:48:16,164 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 244 (kickboxing) -> fighting with score 0.020387014374136925
+2025-08-08 16:48:16,164 - MoviNetViolenceDetector - INFO - Violence decision: score=0.020, threshold=0.600, detected=False
+2025-08-08 16:48:16,164 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.020, type: fighting, severity: low, detected_class: kickboxing
+2025-08-08 16:48:16,165 - DetailedAnalysis - INFO - ✅ No violence in batch 1: confidence=0.000, type=normal
+2025-08-08 16:48:19,818 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(527, 0.42243117094039917), (514, 0.1513269692659378), (9, 0.08613215386867523), (530, 0.0312713086605072), (489, 0.026464376598596573)]
+2025-08-08 16:48:19,818 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 244 (kickboxing) -> fighting with score 0.006788260769098997
+2025-08-08 16:48:19,818 - MoviNetViolenceDetector - INFO - Violence decision: score=0.007, threshold=0.600, detected=False
+2025-08-08 16:48:19,818 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.007, type: fighting, severity: low, detected_class: kickboxing
+2025-08-08 16:48:19,819 - DetailedAnalysis - INFO - ✅ No violence in batch 2: confidence=0.000, type=normal
+2025-08-08 16:48:23,450 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(244, 0.11089251190423965), (514, 0.05922287330031395), (515, 0.05588136613368988), (460, 0.05124117061495781), (25, 0.036639370024204254)]
+2025-08-08 16:48:23,450 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 244 (kickboxing) -> fighting with score 0.11089251190423965
+2025-08-08 16:48:23,450 - MoviNetViolenceDetector - INFO - Violence decision: score=0.111, threshold=0.600, detected=False
+2025-08-08 16:48:23,450 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.111, type: fighting, severity: low, detected_class: kickboxing
+2025-08-08 16:48:23,451 - DetailedAnalysis - INFO - ✅ No violence in batch 3: confidence=0.000, type=normal
+2025-08-08 16:48:27,160 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(103, 0.853720486164093), (146, 0.006658321712166071), (405, 0.005208215210586786), (288, 0.004018925596028566), (143, 0.00391791108995676)]
+2025-08-08 16:48:27,160 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 242 (kickboxing) -> fighting with score 0.0011500391410663724
+2025-08-08 16:48:27,160 - MoviNetViolenceDetector - INFO - Violence decision: score=0.001, threshold=0.600, detected=False
+2025-08-08 16:48:27,160 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.001, type: fighting, severity: low, detected_class: kickboxing
+2025-08-08 16:48:27,161 - DetailedAnalysis - INFO - ✅ No violence in batch 4: confidence=0.000, type=normal
+2025-08-08 16:48:27,161 - DetailedAnalysis - INFO - 📊 Results for threshold 0.6:
+2025-08-08 16:48:27,161 - DetailedAnalysis - INFO -    Violence ratio: 0.00%
+2025-08-08 16:48:27,161 - DetailedAnalysis - INFO -    Average confidence: 0.000
+2025-08-08 16:48:27,161 - DetailedAnalysis - INFO -    Max confidence: 0.000 (normal)
+2025-08-08 16:48:27,161 - DetailedAnalysis - INFO - 
+--- Testing with threshold: 0.7 ---
+2025-08-08 16:48:27,161 - MoviNetViolenceDetector - INFO - Violence threshold set to 0.7
+2025-08-08 16:48:30,772 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(9, 0.10940759629011154), (527, 0.0392037071287632), (460, 0.02891048975288868), (514, 0.02887875586748123), (103, 0.016449708491563797)]
+2025-08-08 16:48:30,773 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 244 (kickboxing) -> fighting with score 0.013638474978506565
+2025-08-08 16:48:30,773 - MoviNetViolenceDetector - INFO - Violence decision: score=0.014, threshold=0.700, detected=False
+2025-08-08 16:48:30,773 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.014, type: fighting, severity: low, detected_class: kickboxing
+2025-08-08 16:48:30,773 - DetailedAnalysis - INFO - ✅ No violence in batch 1: confidence=0.000, type=normal
+2025-08-08 16:48:34,685 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(527, 0.3027017414569855), (9, 0.21826650202274323), (514, 0.11030648648738861), (489, 0.03658667951822281), (515, 0.02659706026315689)]
+2025-08-08 16:48:34,685 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 244 (kickboxing) -> fighting with score 0.007048468105494976
+2025-08-08 16:48:34,685 - MoviNetViolenceDetector - INFO - Violence decision: score=0.007, threshold=0.700, detected=False
+2025-08-08 16:48:34,685 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.007, type: fighting, severity: low, detected_class: kickboxing
+2025-08-08 16:48:34,685 - DetailedAnalysis - INFO - ✅ No violence in batch 2: confidence=0.000, type=normal
+2025-08-08 16:48:38,062 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(514, 0.10468403249979019), (244, 0.06912056356668472), (515, 0.0558321438729763), (460, 0.04708602651953697), (489, 0.03422579541802406)]
+2025-08-08 16:48:38,062 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 244 (kickboxing) -> fighting with score 0.06912056356668472
+2025-08-08 16:48:38,062 - MoviNetViolenceDetector - INFO - Violence decision: score=0.069, threshold=0.700, detected=False
+2025-08-08 16:48:38,062 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.069, type: fighting, severity: low, detected_class: kickboxing
+2025-08-08 16:48:38,062 - DetailedAnalysis - INFO - ✅ No violence in batch 3: confidence=0.000, type=normal
+2025-08-08 16:48:41,236 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(103, 0.8228216767311096), (146, 0.007508591748774052), (405, 0.005341360345482826), (288, 0.004475387278944254), (527, 0.0042702327482402325)]
+2025-08-08 16:48:41,237 - MoviNetViolenceDetector - INFO - No violence classes detected in top predictions
+2025-08-08 16:48:41,237 - MoviNetViolenceDetector - INFO - Violence decision: score=0.000, threshold=0.700, detected=False
+2025-08-08 16:48:41,237 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.000, type: normal, severity: low, detected_class: normal
+2025-08-08 16:48:41,237 - DetailedAnalysis - INFO - ✅ No violence in batch 4: confidence=0.000, type=normal
+2025-08-08 16:48:41,237 - DetailedAnalysis - INFO - 📊 Results for threshold 0.7:
+2025-08-08 16:48:41,237 - DetailedAnalysis - INFO -    Violence ratio: 0.00%
+2025-08-08 16:48:41,237 - DetailedAnalysis - INFO -    Average confidence: 0.000
+2025-08-08 16:48:41,237 - DetailedAnalysis - INFO -    Max confidence: 0.000 (normal)
+2025-08-08 16:48:41,237 - DetailedAnalysis - INFO - 
+--- Testing with threshold: 0.8 ---
+2025-08-08 16:48:41,237 - MoviNetViolenceDetector - INFO - Violence threshold set to 0.8
+2025-08-08 16:48:44,570 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(9, 0.09438729286193848), (514, 0.03556708246469498), (103, 0.027405977249145508), (460, 0.02589508704841137), (288, 0.016708318144083023)]
+2025-08-08 16:48:44,570 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 244 (kickboxing) -> fighting with score 0.012494651600718498
+2025-08-08 16:48:44,570 - MoviNetViolenceDetector - INFO - Violence decision: score=0.012, threshold=0.800, detected=False
+2025-08-08 16:48:44,570 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.012, type: fighting, severity: low, detected_class: kickboxing
+2025-08-08 16:48:44,571 - DetailedAnalysis - INFO - ✅ No violence in batch 1: confidence=0.000, type=normal
+2025-08-08 16:48:47,802 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(527, 0.379191517829895), (9, 0.1657811850309372), (514, 0.11042649298906326), (489, 0.03965066373348236), (515, 0.038013432174921036)]
+2025-08-08 16:48:47,802 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 244 (kickboxing) -> fighting with score 0.00574085908010602
+2025-08-08 16:48:47,803 - MoviNetViolenceDetector - INFO - Violence decision: score=0.006, threshold=0.800, detected=False
+2025-08-08 16:48:47,803 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.006, type: fighting, severity: low, detected_class: kickboxing
+2025-08-08 16:48:47,803 - DetailedAnalysis - INFO - ✅ No violence in batch 2: confidence=0.000, type=normal
+2025-08-08 16:48:51,018 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(514, 0.15060390532016754), (244, 0.06533797830343246), (515, 0.058676157146692276), (489, 0.0466037280857563), (460, 0.042901214212179184)]
+2025-08-08 16:48:51,018 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 244 (kickboxing) -> fighting with score 0.06533797830343246
+2025-08-08 16:48:51,018 - MoviNetViolenceDetector - INFO - Violence decision: score=0.065, threshold=0.800, detected=False
+2025-08-08 16:48:51,018 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.065, type: fighting, severity: low, detected_class: kickboxing
+2025-08-08 16:48:51,018 - DetailedAnalysis - INFO - ✅ No violence in batch 3: confidence=0.000, type=normal
+2025-08-08 16:48:54,762 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(103, 0.7655640244483948), (146, 0.008192650973796844), (288, 0.006226383149623871), (405, 0.006100076250731945), (337, 0.005233423784375191)]
+2025-08-08 16:48:54,767 - MoviNetViolenceDetector - INFO - No violence classes detected in top predictions
+2025-08-08 16:48:54,767 - MoviNetViolenceDetector - INFO - Violence decision: score=0.000, threshold=0.800, detected=False
+2025-08-08 16:48:54,767 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.000, type: normal, severity: low, detected_class: normal
+2025-08-08 16:48:54,768 - DetailedAnalysis - INFO - ✅ No violence in batch 4: confidence=0.000, type=normal
+2025-08-08 16:48:54,768 - DetailedAnalysis - INFO - 📊 Results for threshold 0.8:
+2025-08-08 16:48:54,768 - DetailedAnalysis - INFO -    Violence ratio: 0.00%
+2025-08-08 16:48:54,768 - DetailedAnalysis - INFO -    Average confidence: 0.000
+2025-08-08 16:48:54,768 - DetailedAnalysis - INFO -    Max confidence: 0.000 (normal)
+2025-08-08 16:48:54,772 - DetailedAnalysis - INFO - 
+Testing nonViolence...
+2025-08-08 16:48:54,772 - DetailedAnalysis - INFO - 
+================================================================================
+2025-08-08 16:48:54,772 - DetailedAnalysis - INFO - Testing nonViolence with different thresholds
+2025-08-08 16:48:54,772 - DetailedAnalysis - INFO - ================================================================================
+2025-08-08 16:48:54,947 - DetailedAnalysis - INFO - ✅ Extracted 50 frames from ../public/nonViolence.mp4
+2025-08-08 16:48:54,947 - DetailedAnalysis - INFO - 
+--- Testing with threshold: 0.3 ---
+2025-08-08 16:48:54,947 - MoviNetViolenceDetector - INFO - Violence threshold set to 0.3
+2025-08-08 16:48:58,610 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(514, 0.17116397619247437), (361, 0.060021720826625824), (244, 0.03742087259888649), (421, 0.031648389995098114), (66, 0.01515658013522625)]
+2025-08-08 16:48:58,611 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 244 (kickboxing) -> fighting with score 0.03742087259888649
+2025-08-08 16:48:58,611 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 421 (sword fighting) -> weapon_fighting with score 0.031648389995098114
+2025-08-08 16:48:58,611 - MoviNetViolenceDetector - INFO - Violence decision: score=0.037, threshold=0.300, detected=False
+2025-08-08 16:48:58,611 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.037, type: fighting, severity: low, detected_class: kickboxing
+2025-08-08 16:48:58,611 - DetailedAnalysis - INFO - ✅ No violence in batch 1: confidence=0.019, type=fighting
+2025-08-08 16:49:01,869 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(316, 0.09771393984556198), (372, 0.07957947254180908), (5, 0.05810180678963661), (15, 0.05711416155099869), (9, 0.025066155940294266)]
+2025-08-08 16:49:01,869 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 445 (slamming objects) -> destructive_behavior with score 0.007148266304284334
+2025-08-08 16:49:01,869 - MoviNetViolenceDetector - INFO - Violence decision: score=0.007, threshold=0.300, detected=False
+2025-08-08 16:49:01,870 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.007, type: destructive_behavior, severity: low, detected_class: slamming objects
+2025-08-08 16:49:01,870 - DetailedAnalysis - INFO - ✅ No violence in batch 2: confidence=0.004, type=destructive_behavior
+2025-08-08 16:49:05,104 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(316, 0.27632689476013184), (198, 0.047802846878767014), (192, 0.03938198462128639), (589, 0.028773413971066475), (405, 0.024286532774567604)]
+2025-08-08 16:49:05,104 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 445 (slamming objects) -> destructive_behavior with score 0.011544293724000454
+2025-08-08 16:49:05,104 - MoviNetViolenceDetector - INFO - Violence decision: score=0.012, threshold=0.300, detected=False
+2025-08-08 16:49:05,105 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.012, type: destructive_behavior, severity: low, detected_class: slamming objects
+2025-08-08 16:49:05,105 - DetailedAnalysis - INFO - ✅ No violence in batch 3: confidence=0.006, type=destructive_behavior
+2025-08-08 16:49:08,386 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(103, 0.21993893384933472), (198, 0.04941365495324135), (405, 0.048908840864896774), (316, 0.023911215364933014), (0, 0.0159330815076828)]
+2025-08-08 16:49:08,386 - MoviNetViolenceDetector - INFO - No violence classes detected in top predictions
+2025-08-08 16:49:08,387 - MoviNetViolenceDetector - INFO - Violence decision: score=0.000, threshold=0.300, detected=False
+2025-08-08 16:49:08,387 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.000, type: normal, severity: low, detected_class: normal
+2025-08-08 16:49:08,387 - DetailedAnalysis - INFO - ✅ No violence in batch 4: confidence=0.000, type=normal
+2025-08-08 16:49:08,387 - DetailedAnalysis - INFO - 📊 Results for threshold 0.3:
+2025-08-08 16:49:08,387 - DetailedAnalysis - INFO -    Violence ratio: 0.00%
+2025-08-08 16:49:08,387 - DetailedAnalysis - INFO -    Average confidence: 0.007
+2025-08-08 16:49:08,387 - DetailedAnalysis - INFO -    Max confidence: 0.019 (fighting)
+2025-08-08 16:49:08,387 - DetailedAnalysis - INFO - 
+--- Testing with threshold: 0.4 ---
+2025-08-08 16:49:08,387 - MoviNetViolenceDetector - INFO - Violence threshold set to 0.4
+2025-08-08 16:49:11,517 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(361, 0.07154285162687302), (514, 0.06864960491657257), (244, 0.04829062521457672), (460, 0.030947061255574226), (343, 0.023072369396686554)]
+2025-08-08 16:49:11,517 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 244 (kickboxing) -> fighting with score 0.04829062521457672
+2025-08-08 16:49:11,517 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 421 (sword fighting) -> weapon_fighting with score 0.0067039490677416325
+2025-08-08 16:49:11,517 - MoviNetViolenceDetector - INFO - Violence decision: score=0.048, threshold=0.400, detected=False
+2025-08-08 16:49:11,517 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.048, type: fighting, severity: low, detected_class: kickboxing
+2025-08-08 16:49:11,517 - DetailedAnalysis - INFO - ✅ No violence in batch 1: confidence=0.000, type=normal
+2025-08-08 16:49:14,665 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(316, 0.11384189873933792), (372, 0.06263024359941483), (5, 0.04292558133602142), (177, 0.03741239383816719), (9, 0.03649718314409256)]
+2025-08-08 16:49:14,666 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 445 (slamming objects) -> destructive_behavior with score 0.008082282729446888
+2025-08-08 16:49:14,666 - MoviNetViolenceDetector - INFO - Violence decision: score=0.008, threshold=0.400, detected=False
+2025-08-08 16:49:14,666 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.008, type: destructive_behavior, severity: low, detected_class: slamming objects
+2025-08-08 16:49:14,666 - DetailedAnalysis - INFO - ✅ No violence in batch 2: confidence=0.000, type=normal
+2025-08-08 16:49:18,140 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(316, 0.3329695761203766), (198, 0.05202106386423111), (405, 0.03397079557180405), (192, 0.026056502014398575), (589, 0.02149793691933155)]
+2025-08-08 16:49:18,140 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 445 (slamming objects) -> destructive_behavior with score 0.00980224460363388
+2025-08-08 16:49:18,140 - MoviNetViolenceDetector - INFO - Violence decision: score=0.010, threshold=0.400, detected=False
+2025-08-08 16:49:18,140 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.010, type: destructive_behavior, severity: low, detected_class: slamming objects
+2025-08-08 16:49:18,140 - DetailedAnalysis - INFO - ✅ No violence in batch 3: confidence=0.000, type=normal
+2025-08-08 16:49:21,581 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(103, 0.19685989618301392), (198, 0.06302617490291595), (405, 0.04861055687069893), (509, 0.019233480095863342), (0, 0.018125483766198158)]
+2025-08-08 16:49:21,582 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 241 (karate) -> martial_arts_fighting with score 0.00622210931032896
+2025-08-08 16:49:21,582 - MoviNetViolenceDetector - INFO - Violence decision: score=0.006, threshold=0.400, detected=False
+2025-08-08 16:49:21,582 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.006, type: martial_arts_fighting, severity: low, detected_class: karate
+2025-08-08 16:49:21,582 - DetailedAnalysis - INFO - ✅ No violence in batch 4: confidence=0.000, type=normal
+2025-08-08 16:49:21,582 - DetailedAnalysis - INFO - 📊 Results for threshold 0.4:
+2025-08-08 16:49:21,582 - DetailedAnalysis - INFO -    Violence ratio: 0.00%
+2025-08-08 16:49:21,582 - DetailedAnalysis - INFO -    Average confidence: 0.000
+2025-08-08 16:49:21,582 - DetailedAnalysis - INFO -    Max confidence: 0.000 (normal)
+2025-08-08 16:49:21,582 - DetailedAnalysis - INFO - 
+--- Testing with threshold: 0.5 ---
+2025-08-08 16:49:21,582 - MoviNetViolenceDetector - INFO - Violence threshold set to 0.5
+2025-08-08 16:49:24,997 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(514, 0.07850442081689835), (244, 0.047724030911922455), (361, 0.04217521473765373), (460, 0.019549747928977013), (66, 0.0182120930403471)]
+2025-08-08 16:49:24,997 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 244 (kickboxing) -> fighting with score 0.047724030911922455
+2025-08-08 16:49:24,997 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 421 (sword fighting) -> weapon_fighting with score 0.012696046382188797
+2025-08-08 16:49:24,997 - MoviNetViolenceDetector - INFO - Violence decision: score=0.048, threshold=0.500, detected=False
+2025-08-08 16:49:24,998 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.048, type: fighting, severity: low, detected_class: kickboxing
+2025-08-08 16:49:24,998 - DetailedAnalysis - INFO - ✅ No violence in batch 1: confidence=0.000, type=normal
+2025-08-08 16:49:28,602 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(316, 0.11240580677986145), (372, 0.060011137276887894), (5, 0.044580139219760895), (177, 0.036367107182741165), (15, 0.034138865768909454)]
+2025-08-08 16:49:28,602 - MoviNetViolenceDetector - INFO - No violence classes detected in top predictions
+2025-08-08 16:49:28,602 - MoviNetViolenceDetector - INFO - Violence decision: score=0.000, threshold=0.500, detected=False
+2025-08-08 16:49:28,602 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.000, type: normal, severity: low, detected_class: normal
+2025-08-08 16:49:28,603 - DetailedAnalysis - INFO - ✅ No violence in batch 2: confidence=0.000, type=normal
+2025-08-08 16:49:32,297 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(316, 0.24939818680286407), (198, 0.0579613521695137), (192, 0.03577197343111038), (589, 0.03034084476530552), (358, 0.022753629833459854)]
+2025-08-08 16:49:32,297 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 445 (slamming objects) -> destructive_behavior with score 0.009873759932816029
+2025-08-08 16:49:32,297 - MoviNetViolenceDetector - INFO - Violence decision: score=0.010, threshold=0.500, detected=False
+2025-08-08 16:49:32,297 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.010, type: destructive_behavior, severity: low, detected_class: slamming objects
+2025-08-08 16:49:32,297 - DetailedAnalysis - INFO - ✅ No violence in batch 3: confidence=0.000, type=normal
+2025-08-08 16:49:35,894 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(103, 0.17048047482967377), (405, 0.05938371643424034), (198, 0.05801556631922722), (316, 0.02099975012242794), (407, 0.018491126596927643)]
+2025-08-08 16:49:35,894 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 241 (karate) -> martial_arts_fighting with score 0.007414837367832661
+2025-08-08 16:49:35,894 - MoviNetViolenceDetector - INFO - Violence decision: score=0.007, threshold=0.500, detected=False
+2025-08-08 16:49:35,894 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.007, type: martial_arts_fighting, severity: low, detected_class: karate
+2025-08-08 16:49:35,894 - DetailedAnalysis - INFO - ✅ No violence in batch 4: confidence=0.000, type=normal
+2025-08-08 16:49:35,895 - DetailedAnalysis - INFO - 📊 Results for threshold 0.5:
+2025-08-08 16:49:35,895 - DetailedAnalysis - INFO -    Violence ratio: 0.00%
+2025-08-08 16:49:35,895 - DetailedAnalysis - INFO -    Average confidence: 0.000
+2025-08-08 16:49:35,895 - DetailedAnalysis - INFO -    Max confidence: 0.000 (normal)
+2025-08-08 16:49:35,895 - DetailedAnalysis - INFO - 
+--- Testing with threshold: 0.6 ---
+2025-08-08 16:49:35,895 - MoviNetViolenceDetector - INFO - Violence threshold set to 0.6
+2025-08-08 16:49:39,479 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(514, 0.1146063357591629), (244, 0.029763100668787956), (361, 0.02773868851363659), (376, 0.02682928927242756), (515, 0.02670673467218876)]
+2025-08-08 16:49:39,479 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 244 (kickboxing) -> fighting with score 0.029763100668787956
+2025-08-08 16:49:39,479 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 421 (sword fighting) -> weapon_fighting with score 0.012899337336421013
+2025-08-08 16:49:39,479 - MoviNetViolenceDetector - INFO - Violence decision: score=0.030, threshold=0.600, detected=False
+2025-08-08 16:49:39,479 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.030, type: fighting, severity: low, detected_class: kickboxing
+2025-08-08 16:49:39,479 - DetailedAnalysis - INFO - ✅ No violence in batch 1: confidence=0.000, type=normal
+2025-08-08 16:49:43,244 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(316, 0.08534346520900726), (15, 0.052923087030649185), (372, 0.04926138371229172), (5, 0.04463307559490204), (9, 0.040787726640701294)]
+2025-08-08 16:49:43,244 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 445 (slamming objects) -> destructive_behavior with score 0.010783551260828972
+2025-08-08 16:49:43,244 - MoviNetViolenceDetector - INFO - Violence decision: score=0.011, threshold=0.600, detected=False
+2025-08-08 16:49:43,244 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.011, type: destructive_behavior, severity: low, detected_class: slamming objects
+2025-08-08 16:49:43,245 - DetailedAnalysis - INFO - ✅ No violence in batch 2: confidence=0.000, type=normal
+2025-08-08 16:49:47,053 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(316, 0.307283878326416), (198, 0.05290354788303375), (405, 0.032936401665210724), (192, 0.02594013884663582), (589, 0.025199318304657936)]
+2025-08-08 16:49:47,053 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 445 (slamming objects) -> destructive_behavior with score 0.008176753297448158
+2025-08-08 16:49:47,054 - MoviNetViolenceDetector - INFO - Violence decision: score=0.008, threshold=0.600, detected=False
+2025-08-08 16:49:47,054 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.008, type: destructive_behavior, severity: low, detected_class: slamming objects
+2025-08-08 16:49:47,054 - DetailedAnalysis - INFO - ✅ No violence in batch 3: confidence=0.000, type=normal
+2025-08-08 16:49:50,882 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(103, 0.1784515529870987), (405, 0.06453537195920944), (198, 0.06411632150411606), (316, 0.021872514858841896), (407, 0.016762083396315575)]
+2025-08-08 16:49:50,882 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 241 (karate) -> martial_arts_fighting with score 0.006651278119534254
+2025-08-08 16:49:50,883 - MoviNetViolenceDetector - INFO - Violence decision: score=0.007, threshold=0.600, detected=False
+2025-08-08 16:49:50,883 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.007, type: martial_arts_fighting, severity: low, detected_class: karate
+2025-08-08 16:49:50,883 - DetailedAnalysis - INFO - ✅ No violence in batch 4: confidence=0.000, type=normal
+2025-08-08 16:49:50,883 - DetailedAnalysis - INFO - 📊 Results for threshold 0.6:
+2025-08-08 16:49:50,883 - DetailedAnalysis - INFO -    Violence ratio: 0.00%
+2025-08-08 16:49:50,883 - DetailedAnalysis - INFO -    Average confidence: 0.000
+2025-08-08 16:49:50,883 - DetailedAnalysis - INFO -    Max confidence: 0.000 (normal)
+2025-08-08 16:49:50,883 - DetailedAnalysis - INFO - 
+--- Testing with threshold: 0.7 ---
+2025-08-08 16:49:50,883 - MoviNetViolenceDetector - INFO - Violence threshold set to 0.7
+2025-08-08 16:49:54,583 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(514, 0.09955915063619614), (361, 0.09493805468082428), (421, 0.022932788357138634), (66, 0.022131001576781273), (244, 0.020112093538045883)]
+2025-08-08 16:49:54,583 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 421 (sword fighting) -> weapon_fighting with score 0.022932788357138634
+2025-08-08 16:49:54,584 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 244 (kickboxing) -> fighting with score 0.020112093538045883
+2025-08-08 16:49:54,584 - MoviNetViolenceDetector - INFO - Violence decision: score=0.023, threshold=0.700, detected=False
+2025-08-08 16:49:54,584 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.023, type: weapon_fighting, severity: low, detected_class: sword fighting
+2025-08-08 16:49:54,584 - DetailedAnalysis - INFO - ✅ No violence in batch 1: confidence=0.000, type=normal
+2025-08-08 16:49:58,129 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(372, 0.07639705389738083), (316, 0.07356501370668411), (15, 0.047369688749313354), (5, 0.03853330761194229), (509, 0.025889936834573746)]
+2025-08-08 16:49:58,130 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 445 (slamming objects) -> destructive_behavior with score 0.013551910407841206
+2025-08-08 16:49:58,130 - MoviNetViolenceDetector - INFO - Violence decision: score=0.014, threshold=0.700, detected=False
+2025-08-08 16:49:58,130 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.014, type: destructive_behavior, severity: low, detected_class: slamming objects
+2025-08-08 16:49:58,130 - DetailedAnalysis - INFO - ✅ No violence in batch 2: confidence=0.000, type=normal
+2025-08-08 16:50:01,682 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(316, 0.2565527856349945), (198, 0.042320616543293), (589, 0.039414018392562866), (358, 0.02741679921746254), (405, 0.025787394493818283)]
+2025-08-08 16:50:01,683 - MoviNetViolenceDetector - INFO - No violence classes detected in top predictions
+2025-08-08 16:50:01,683 - MoviNetViolenceDetector - INFO - Violence decision: score=0.000, threshold=0.700, detected=False
+2025-08-08 16:50:01,683 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.000, type: normal, severity: low, detected_class: normal
+2025-08-08 16:50:01,683 - DetailedAnalysis - INFO - ✅ No violence in batch 3: confidence=0.000, type=normal
+2025-08-08 16:50:05,226 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(103, 0.18948595225811005), (198, 0.06311959773302078), (405, 0.046120963990688324), (316, 0.020922502502799034), (509, 0.020472532138228416)]
+2025-08-08 16:50:05,226 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 241 (karate) -> martial_arts_fighting with score 0.006501282565295696
+2025-08-08 16:50:05,226 - MoviNetViolenceDetector - INFO - Violence decision: score=0.007, threshold=0.700, detected=False
+2025-08-08 16:50:05,227 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.007, type: martial_arts_fighting, severity: low, detected_class: karate
+2025-08-08 16:50:05,227 - DetailedAnalysis - INFO - ✅ No violence in batch 4: confidence=0.000, type=normal
+2025-08-08 16:50:05,227 - DetailedAnalysis - INFO - 📊 Results for threshold 0.7:
+2025-08-08 16:50:05,227 - DetailedAnalysis - INFO -    Violence ratio: 0.00%
+2025-08-08 16:50:05,227 - DetailedAnalysis - INFO -    Average confidence: 0.000
+2025-08-08 16:50:05,227 - DetailedAnalysis - INFO -    Max confidence: 0.000 (normal)
+2025-08-08 16:50:05,227 - DetailedAnalysis - INFO - 
+--- Testing with threshold: 0.8 ---
+2025-08-08 16:50:05,227 - MoviNetViolenceDetector - INFO - Violence threshold set to 0.8
+2025-08-08 16:50:08,753 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(361, 0.13151580095291138), (514, 0.07936838269233704), (244, 0.0298958458006382), (343, 0.019740931689739227), (66, 0.01928281970322132)]
+2025-08-08 16:50:08,754 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 244 (kickboxing) -> fighting with score 0.0298958458006382
+2025-08-08 16:50:08,754 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 421 (sword fighting) -> weapon_fighting with score 0.010077868588268757
+2025-08-08 16:50:08,754 - MoviNetViolenceDetector - INFO - Violence decision: score=0.030, threshold=0.800, detected=False
+2025-08-08 16:50:08,754 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.030, type: fighting, severity: low, detected_class: kickboxing
+2025-08-08 16:50:08,754 - DetailedAnalysis - INFO - ✅ No violence in batch 1: confidence=0.000, type=normal
+2025-08-08 16:50:12,297 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(316, 0.09820784628391266), (372, 0.0705997496843338), (15, 0.06055347993969917), (5, 0.05211722105741501), (79, 0.048270147293806076)]
+2025-08-08 16:50:12,297 - MoviNetViolenceDetector - INFO - No violence classes detected in top predictions
+2025-08-08 16:50:12,297 - MoviNetViolenceDetector - INFO - Violence decision: score=0.000, threshold=0.800, detected=False
+2025-08-08 16:50:12,298 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.000, type: normal, severity: low, detected_class: normal
+2025-08-08 16:50:12,298 - DetailedAnalysis - INFO - ✅ No violence in batch 2: confidence=0.000, type=normal
+2025-08-08 16:50:15,815 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(316, 0.2522135078907013), (198, 0.05344341695308685), (589, 0.03348678722977638), (405, 0.021510455757379532), (358, 0.020368667319417)]
+2025-08-08 16:50:15,816 - MoviNetViolenceDetector - INFO - No violence classes detected in top predictions
+2025-08-08 16:50:15,816 - MoviNetViolenceDetector - INFO - Violence decision: score=0.000, threshold=0.800, detected=False
+2025-08-08 16:50:15,816 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.000, type: normal, severity: low, detected_class: normal
+2025-08-08 16:50:15,816 - DetailedAnalysis - INFO - ✅ No violence in batch 3: confidence=0.000, type=normal
+2025-08-08 16:50:19,336 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(103, 0.18995384871959686), (405, 0.052804168313741684), (198, 0.05104828253388405), (316, 0.021365074440836906), (0, 0.017135724425315857)]
+2025-08-08 16:50:19,336 - MoviNetViolenceDetector - INFO - No violence classes detected in top predictions
+2025-08-08 16:50:19,336 - MoviNetViolenceDetector - INFO - Violence decision: score=0.000, threshold=0.800, detected=False
+2025-08-08 16:50:19,336 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.000, type: normal, severity: low, detected_class: normal
+2025-08-08 16:50:19,337 - DetailedAnalysis - INFO - ✅ No violence in batch 4: confidence=0.000, type=normal
+2025-08-08 16:50:19,337 - DetailedAnalysis - INFO - 📊 Results for threshold 0.8:
+2025-08-08 16:50:19,337 - DetailedAnalysis - INFO -    Violence ratio: 0.00%
+2025-08-08 16:50:19,337 - DetailedAnalysis - INFO -    Average confidence: 0.000
+2025-08-08 16:50:19,337 - DetailedAnalysis - INFO -    Max confidence: 0.000 (normal)
+2025-08-08 16:50:19,340 - DetailedAnalysis - INFO - 
+Testing unbelieve...
+2025-08-08 16:50:19,340 - DetailedAnalysis - INFO - 
+================================================================================
+2025-08-08 16:50:19,340 - DetailedAnalysis - INFO - Testing unbelieve with different thresholds
+2025-08-08 16:50:19,340 - DetailedAnalysis - INFO - ================================================================================
+2025-08-08 16:50:19,403 - DetailedAnalysis - INFO - ✅ Extracted 50 frames from ../public/unbelieve.mp4
+2025-08-08 16:50:19,403 - DetailedAnalysis - INFO - 
+--- Testing with threshold: 0.3 ---
+2025-08-08 16:50:19,403 - MoviNetViolenceDetector - INFO - Violence threshold set to 0.3
+2025-08-08 16:50:22,874 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(488, 0.01113528199493885), (267, 0.008556817658245564), (422, 0.008206789381802082), (498, 0.007873092778027058), (129, 0.00784341525286436)]
+2025-08-08 16:50:22,874 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 422 (sword fighting) -> weapon_fighting with score 0.008206789381802082
+2025-08-08 16:50:22,874 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 423 (sword fighting) -> weapon_fighting with score 0.006434520706534386
+2025-08-08 16:50:22,874 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 440 (rushing person) -> aggressive_behavior with score 0.005752823315560818
+2025-08-08 16:50:22,874 - MoviNetViolenceDetector - INFO - Violence decision: score=0.008, threshold=0.300, detected=False
+2025-08-08 16:50:22,874 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.008, type: weapon_fighting, severity: low, detected_class: sword fighting
+2025-08-08 16:50:22,875 - DetailedAnalysis - INFO - ✅ No violence in batch 1: confidence=0.004, type=weapon_fighting
+2025-08-08 16:50:26,339 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(488, 0.011558817699551582), (267, 0.008879462257027626), (498, 0.008408241905272007), (129, 0.007931940257549286), (422, 0.007582526188343763)]
+2025-08-08 16:50:26,339 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 422 (sword fighting) -> weapon_fighting with score 0.007582526188343763
+2025-08-08 16:50:26,339 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 423 (sword fighting) -> weapon_fighting with score 0.006605863571166992
+2025-08-08 16:50:26,339 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 440 (rushing person) -> aggressive_behavior with score 0.005710100755095482
+2025-08-08 16:50:26,340 - MoviNetViolenceDetector - INFO - Violence decision: score=0.008, threshold=0.300, detected=False
+2025-08-08 16:50:26,340 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.008, type: weapon_fighting, severity: low, detected_class: sword fighting
+2025-08-08 16:50:26,340 - DetailedAnalysis - INFO - ✅ No violence in batch 2: confidence=0.004, type=weapon_fighting
+2025-08-08 16:50:29,928 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(488, 0.012012756429612637), (267, 0.009149379096925259), (129, 0.008417554199695587), (459, 0.008147506974637508), (498, 0.008083099499344826)]
+2025-08-08 16:50:29,928 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 422 (sword fighting) -> weapon_fighting with score 0.007747428026050329
+2025-08-08 16:50:29,929 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 423 (sword fighting) -> weapon_fighting with score 0.006955192424356937
+2025-08-08 16:50:29,929 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 440 (rushing person) -> aggressive_behavior with score 0.0061737969517707825
+2025-08-08 16:50:29,929 - MoviNetViolenceDetector - INFO - Violence decision: score=0.008, threshold=0.300, detected=False
+2025-08-08 16:50:29,929 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.008, type: weapon_fighting, severity: low, detected_class: sword fighting
+2025-08-08 16:50:29,929 - DetailedAnalysis - INFO - ✅ No violence in batch 3: confidence=0.004, type=weapon_fighting
+2025-08-08 16:50:33,284 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(488, 0.009932074695825577), (422, 0.009185940958559513), (498, 0.007946090772747993), (267, 0.007765898946672678), (477, 0.006749006919562817)]
+2025-08-08 16:50:33,284 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 422 (sword fighting) -> weapon_fighting with score 0.009185940958559513
+2025-08-08 16:50:33,284 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 423 (sword fighting) -> weapon_fighting with score 0.005666770506650209
+2025-08-08 16:50:33,284 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 440 (rushing person) -> aggressive_behavior with score 0.005059963092207909
+2025-08-08 16:50:33,284 - MoviNetViolenceDetector - INFO - Violence decision: score=0.009, threshold=0.300, detected=False
+2025-08-08 16:50:33,284 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.009, type: weapon_fighting, severity: low, detected_class: sword fighting
+2025-08-08 16:50:33,284 - DetailedAnalysis - INFO - ✅ No violence in batch 4: confidence=0.005, type=weapon_fighting
+2025-08-08 16:50:33,284 - DetailedAnalysis - INFO - 📊 Results for threshold 0.3:
+2025-08-08 16:50:33,284 - DetailedAnalysis - INFO -    Violence ratio: 0.00%
+2025-08-08 16:50:33,284 - DetailedAnalysis - INFO -    Average confidence: 0.004
+2025-08-08 16:50:33,284 - DetailedAnalysis - INFO -    Max confidence: 0.005 (weapon_fighting)
+2025-08-08 16:50:33,285 - DetailedAnalysis - INFO - 
+--- Testing with threshold: 0.4 ---
+2025-08-08 16:50:33,285 - MoviNetViolenceDetector - INFO - Violence threshold set to 0.4
+2025-08-08 16:50:36,387 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(488, 0.010884720832109451), (267, 0.008723462000489235), (498, 0.008032036013901234), (129, 0.007960157468914986), (422, 0.00791687797755003)]
+2025-08-08 16:50:36,387 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 422 (sword fighting) -> weapon_fighting with score 0.00791687797755003
+2025-08-08 16:50:36,387 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 423 (sword fighting) -> weapon_fighting with score 0.006598037201911211
+2025-08-08 16:50:36,388 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 440 (rushing person) -> aggressive_behavior with score 0.005766805727034807
+2025-08-08 16:50:36,388 - MoviNetViolenceDetector - INFO - Violence decision: score=0.008, threshold=0.400, detected=False
+2025-08-08 16:50:36,388 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.008, type: weapon_fighting, severity: low, detected_class: sword fighting
+2025-08-08 16:50:36,388 - DetailedAnalysis - INFO - ✅ No violence in batch 1: confidence=0.000, type=normal
+2025-08-08 16:50:39,427 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(488, 0.011680175550282001), (267, 0.009124602191150188), (498, 0.008680255152285099), (129, 0.008086009882390499), (459, 0.007958874106407166)]
+2025-08-08 16:50:39,428 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 422 (sword fighting) -> weapon_fighting with score 0.007417523302137852
+2025-08-08 16:50:39,428 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 423 (sword fighting) -> weapon_fighting with score 0.0068046641536056995
+2025-08-08 16:50:39,428 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 440 (rushing person) -> aggressive_behavior with score 0.005942375399172306
+2025-08-08 16:50:39,428 - MoviNetViolenceDetector - INFO - Violence decision: score=0.007, threshold=0.400, detected=False
+2025-08-08 16:50:39,428 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.007, type: weapon_fighting, severity: low, detected_class: sword fighting
+2025-08-08 16:50:39,428 - DetailedAnalysis - INFO - ✅ No violence in batch 2: confidence=0.000, type=normal
+2025-08-08 16:50:42,433 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(488, 0.011866002343595028), (267, 0.009467309340834618), (459, 0.008989422582089901), (498, 0.008629836142063141), (129, 0.00831271056085825)]
+2025-08-08 16:50:42,434 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 422 (sword fighting) -> weapon_fighting with score 0.007556922268122435
+2025-08-08 16:50:42,434 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 423 (sword fighting) -> weapon_fighting with score 0.007143157999962568
+2025-08-08 16:50:42,434 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 440 (rushing person) -> aggressive_behavior with score 0.006588089279830456
+2025-08-08 16:50:42,434 - MoviNetViolenceDetector - INFO - Violence decision: score=0.008, threshold=0.400, detected=False
+2025-08-08 16:50:42,434 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.008, type: weapon_fighting, severity: low, detected_class: sword fighting
+2025-08-08 16:50:42,434 - DetailedAnalysis - INFO - ✅ No violence in batch 3: confidence=0.000, type=normal
+2025-08-08 16:50:45,470 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(488, 0.009758898988366127), (422, 0.00889009702950716), (267, 0.007929526269435883), (498, 0.007708182092756033), (387, 0.0065500070340931416)]
+2025-08-08 16:50:45,470 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 422 (sword fighting) -> weapon_fighting with score 0.00889009702950716
+2025-08-08 16:50:45,470 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 423 (sword fighting) -> weapon_fighting with score 0.0057441918179392815
+2025-08-08 16:50:45,470 - MoviNetViolenceDetector - INFO - Violence decision: score=0.009, threshold=0.400, detected=False
+2025-08-08 16:50:45,470 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.009, type: weapon_fighting, severity: low, detected_class: sword fighting
+2025-08-08 16:50:45,471 - DetailedAnalysis - INFO - ✅ No violence in batch 4: confidence=0.000, type=normal
+2025-08-08 16:50:45,471 - DetailedAnalysis - INFO - 📊 Results for threshold 0.4:
+2025-08-08 16:50:45,471 - DetailedAnalysis - INFO -    Violence ratio: 0.00%
+2025-08-08 16:50:45,471 - DetailedAnalysis - INFO -    Average confidence: 0.000
+2025-08-08 16:50:45,471 - DetailedAnalysis - INFO -    Max confidence: 0.000 (normal)
+2025-08-08 16:50:45,471 - DetailedAnalysis - INFO - 
+--- Testing with threshold: 0.5 ---
+2025-08-08 16:50:45,471 - MoviNetViolenceDetector - INFO - Violence threshold set to 0.5
+2025-08-08 16:50:48,548 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(488, 0.011197777464985847), (267, 0.008424315601587296), (422, 0.008251253515481949), (498, 0.007883316837251186), (129, 0.007785124238580465)]
+2025-08-08 16:50:48,548 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 422 (sword fighting) -> weapon_fighting with score 0.008251253515481949
+2025-08-08 16:50:48,549 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 423 (sword fighting) -> weapon_fighting with score 0.006424184888601303
+2025-08-08 16:50:48,549 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 440 (rushing person) -> aggressive_behavior with score 0.0056466832756996155
+2025-08-08 16:50:48,549 - MoviNetViolenceDetector - INFO - Violence decision: score=0.008, threshold=0.500, detected=False
+2025-08-08 16:50:48,549 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.008, type: weapon_fighting, severity: low, detected_class: sword fighting
+2025-08-08 16:50:48,549 - DetailedAnalysis - INFO - ✅ No violence in batch 1: confidence=0.000, type=normal
+2025-08-08 16:50:51,589 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(488, 0.011633462272584438), (267, 0.00881949719041586), (498, 0.008294930681586266), (129, 0.007879374548792839), (422, 0.00775125389918685)]
+2025-08-08 16:50:51,589 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 422 (sword fighting) -> weapon_fighting with score 0.00775125389918685
+2025-08-08 16:50:51,589 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 423 (sword fighting) -> weapon_fighting with score 0.0066421739757061005
+2025-08-08 16:50:51,589 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 440 (rushing person) -> aggressive_behavior with score 0.00579869607463479
+2025-08-08 16:50:51,589 - MoviNetViolenceDetector - INFO - Violence decision: score=0.008, threshold=0.500, detected=False
+2025-08-08 16:50:51,590 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.008, type: weapon_fighting, severity: low, detected_class: sword fighting
+2025-08-08 16:50:51,590 - DetailedAnalysis - INFO - ✅ No violence in batch 2: confidence=0.000, type=normal
+2025-08-08 16:50:54,687 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(488, 0.012014870531857014), (267, 0.00930397305637598), (498, 0.008300422690808773), (129, 0.008120816200971603), (459, 0.008116500452160835)]
+2025-08-08 16:50:54,688 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 422 (sword fighting) -> weapon_fighting with score 0.007907926104962826
+2025-08-08 16:50:54,688 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 423 (sword fighting) -> weapon_fighting with score 0.0068880291655659676
+2025-08-08 16:50:54,688 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 440 (rushing person) -> aggressive_behavior with score 0.006108755245804787
+2025-08-08 16:50:54,688 - MoviNetViolenceDetector - INFO - Violence decision: score=0.008, threshold=0.500, detected=False
+2025-08-08 16:50:54,688 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.008, type: weapon_fighting, severity: low, detected_class: sword fighting
+2025-08-08 16:50:54,688 - DetailedAnalysis - INFO - ✅ No violence in batch 3: confidence=0.000, type=normal
+2025-08-08 16:50:57,754 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(488, 0.009977324865758419), (422, 0.008656472899019718), (498, 0.008247478865087032), (267, 0.00811755284667015), (369, 0.006616977043449879)]
+2025-08-08 16:50:57,754 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 422 (sword fighting) -> weapon_fighting with score 0.008656472899019718
+2025-08-08 16:50:57,754 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 423 (sword fighting) -> weapon_fighting with score 0.005875959526747465
+2025-08-08 16:50:57,755 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 440 (rushing person) -> aggressive_behavior with score 0.005206285044550896
+2025-08-08 16:50:57,755 - MoviNetViolenceDetector - INFO - Violence decision: score=0.009, threshold=0.500, detected=False
+2025-08-08 16:50:57,755 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.009, type: weapon_fighting, severity: low, detected_class: sword fighting
+2025-08-08 16:50:57,755 - DetailedAnalysis - INFO - ✅ No violence in batch 4: confidence=0.000, type=normal
+2025-08-08 16:50:57,755 - DetailedAnalysis - INFO - 📊 Results for threshold 0.5:
+2025-08-08 16:50:57,755 - DetailedAnalysis - INFO -    Violence ratio: 0.00%
+2025-08-08 16:50:57,755 - DetailedAnalysis - INFO -    Average confidence: 0.000
+2025-08-08 16:50:57,755 - DetailedAnalysis - INFO -    Max confidence: 0.000 (normal)
+2025-08-08 16:50:57,755 - DetailedAnalysis - INFO - 
+--- Testing with threshold: 0.6 ---
+2025-08-08 16:50:57,755 - MoviNetViolenceDetector - INFO - Violence threshold set to 0.6
+2025-08-08 16:51:00,785 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(488, 0.01137119997292757), (267, 0.008641690947115421), (498, 0.00808013416826725), (422, 0.008058946579694748), (129, 0.007819877937436104)]
+2025-08-08 16:51:00,785 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 422 (sword fighting) -> weapon_fighting with score 0.008058946579694748
+2025-08-08 16:51:00,786 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 423 (sword fighting) -> weapon_fighting with score 0.006529644131660461
+2025-08-08 16:51:00,786 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 440 (rushing person) -> aggressive_behavior with score 0.0058084335178136826
+2025-08-08 16:51:00,786 - MoviNetViolenceDetector - INFO - Violence decision: score=0.008, threshold=0.600, detected=False
+2025-08-08 16:51:00,786 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.008, type: weapon_fighting, severity: low, detected_class: sword fighting
+2025-08-08 16:51:00,786 - DetailedAnalysis - INFO - ✅ No violence in batch 1: confidence=0.000, type=normal
+2025-08-08 16:51:03,888 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(488, 0.011731136590242386), (267, 0.00875670462846756), (129, 0.008052926510572433), (498, 0.008002405054867268), (422, 0.007674186024814844)]
+2025-08-08 16:51:03,888 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 422 (sword fighting) -> weapon_fighting with score 0.007674186024814844
+2025-08-08 16:51:03,888 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 423 (sword fighting) -> weapon_fighting with score 0.0065257311798632145
+2025-08-08 16:51:03,888 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 440 (rushing person) -> aggressive_behavior with score 0.005585483741015196
+2025-08-08 16:51:03,888 - MoviNetViolenceDetector - INFO - Violence decision: score=0.008, threshold=0.600, detected=False
+2025-08-08 16:51:03,888 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.008, type: weapon_fighting, severity: low, detected_class: sword fighting
+2025-08-08 16:51:03,888 - DetailedAnalysis - INFO - ✅ No violence in batch 2: confidence=0.000, type=normal
+2025-08-08 16:51:06,976 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(488, 0.011501266621053219), (267, 0.009132474660873413), (498, 0.008168816566467285), (129, 0.008101042360067368), (477, 0.008043198846280575)]
+2025-08-08 16:51:06,976 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 422 (sword fighting) -> weapon_fighting with score 0.007959257811307907
+2025-08-08 16:51:06,976 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 423 (sword fighting) -> weapon_fighting with score 0.006937741301953793
+2025-08-08 16:51:06,976 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 440 (rushing person) -> aggressive_behavior with score 0.006254819221794605
+2025-08-08 16:51:06,976 - MoviNetViolenceDetector - INFO - Violence decision: score=0.008, threshold=0.600, detected=False
+2025-08-08 16:51:06,976 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.008, type: weapon_fighting, severity: low, detected_class: sword fighting
+2025-08-08 16:51:06,977 - DetailedAnalysis - INFO - ✅ No violence in batch 3: confidence=0.000, type=normal
+2025-08-08 16:51:10,062 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(488, 0.010010790079832077), (422, 0.009401790797710419), (267, 0.007573477923870087), (498, 0.007567937020212412), (387, 0.006667284294962883)]
+2025-08-08 16:51:10,062 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 422 (sword fighting) -> weapon_fighting with score 0.009401790797710419
+2025-08-08 16:51:10,063 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 423 (sword fighting) -> weapon_fighting with score 0.0054429820738732815
+2025-08-08 16:51:10,063 - MoviNetViolenceDetector - INFO - Violence decision: score=0.009, threshold=0.600, detected=False
+2025-08-08 16:51:10,063 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.009, type: weapon_fighting, severity: low, detected_class: sword fighting
+2025-08-08 16:51:10,063 - DetailedAnalysis - INFO - ✅ No violence in batch 4: confidence=0.000, type=normal
+2025-08-08 16:51:10,063 - DetailedAnalysis - INFO - 📊 Results for threshold 0.6:
+2025-08-08 16:51:10,063 - DetailedAnalysis - INFO -    Violence ratio: 0.00%
+2025-08-08 16:51:10,063 - DetailedAnalysis - INFO -    Average confidence: 0.000
+2025-08-08 16:51:10,063 - DetailedAnalysis - INFO -    Max confidence: 0.000 (normal)
+2025-08-08 16:51:10,063 - DetailedAnalysis - INFO - 
+--- Testing with threshold: 0.7 ---
+2025-08-08 16:51:10,063 - MoviNetViolenceDetector - INFO - Violence threshold set to 0.7
+2025-08-08 16:51:13,164 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(488, 0.011077582836151123), (267, 0.00876192469149828), (498, 0.008093047887086868), (422, 0.007990079931914806), (129, 0.007879371754825115)]
+2025-08-08 16:51:13,164 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 422 (sword fighting) -> weapon_fighting with score 0.007990079931914806
+2025-08-08 16:51:13,165 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 423 (sword fighting) -> weapon_fighting with score 0.006572165992110968
+2025-08-08 16:51:13,165 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 440 (rushing person) -> aggressive_behavior with score 0.0059710233472287655
+2025-08-08 16:51:13,165 - MoviNetViolenceDetector - INFO - Violence decision: score=0.008, threshold=0.700, detected=False
+2025-08-08 16:51:13,165 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.008, type: weapon_fighting, severity: low, detected_class: sword fighting
+2025-08-08 16:51:13,165 - DetailedAnalysis - INFO - ✅ No violence in batch 1: confidence=0.000, type=normal
+2025-08-08 16:51:16,506 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(488, 0.011737676337361336), (267, 0.008829084224998951), (498, 0.008163735270500183), (129, 0.008106710389256477), (422, 0.007637533359229565)]
+2025-08-08 16:51:16,506 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 422 (sword fighting) -> weapon_fighting with score 0.007637533359229565
+2025-08-08 16:51:16,506 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 423 (sword fighting) -> weapon_fighting with score 0.006593172904103994
+2025-08-08 16:51:16,506 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 440 (rushing person) -> aggressive_behavior with score 0.005599233787506819
+2025-08-08 16:51:16,506 - MoviNetViolenceDetector - INFO - Violence decision: score=0.008, threshold=0.700, detected=False
+2025-08-08 16:51:16,506 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.008, type: weapon_fighting, severity: low, detected_class: sword fighting
+2025-08-08 16:51:16,507 - DetailedAnalysis - INFO - ✅ No violence in batch 2: confidence=0.000, type=normal
+2025-08-08 16:51:19,893 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(488, 0.01154739037156105), (267, 0.009335721842944622), (498, 0.00835665874183178), (129, 0.008191932924091816), (459, 0.008013035170733929)]
+2025-08-08 16:51:19,893 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 422 (sword fighting) -> weapon_fighting with score 0.007666380610316992
+2025-08-08 16:51:19,893 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 423 (sword fighting) -> weapon_fighting with score 0.006815656553953886
+2025-08-08 16:51:19,893 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 440 (rushing person) -> aggressive_behavior with score 0.006223559845238924
+2025-08-08 16:51:19,893 - MoviNetViolenceDetector - INFO - Violence decision: score=0.008, threshold=0.700, detected=False
+2025-08-08 16:51:19,894 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.008, type: weapon_fighting, severity: low, detected_class: sword fighting
+2025-08-08 16:51:19,894 - DetailedAnalysis - INFO - ✅ No violence in batch 3: confidence=0.000, type=normal
+2025-08-08 16:51:23,538 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(488, 0.009751344099640846), (422, 0.009042630903422832), (267, 0.00787873100489378), (498, 0.0077899484895169735), (477, 0.00651406729593873)]
+2025-08-08 16:51:23,539 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 422 (sword fighting) -> weapon_fighting with score 0.009042630903422832
+2025-08-08 16:51:23,539 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 423 (sword fighting) -> weapon_fighting with score 0.005624081008136272
+2025-08-08 16:51:23,539 - MoviNetViolenceDetector - INFO - Violence decision: score=0.009, threshold=0.700, detected=False
+2025-08-08 16:51:23,539 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.009, type: weapon_fighting, severity: low, detected_class: sword fighting
+2025-08-08 16:51:23,539 - DetailedAnalysis - INFO - ✅ No violence in batch 4: confidence=0.000, type=normal
+2025-08-08 16:51:23,539 - DetailedAnalysis - INFO - 📊 Results for threshold 0.7:
+2025-08-08 16:51:23,539 - DetailedAnalysis - INFO -    Violence ratio: 0.00%
+2025-08-08 16:51:23,539 - DetailedAnalysis - INFO -    Average confidence: 0.000
+2025-08-08 16:51:23,539 - DetailedAnalysis - INFO -    Max confidence: 0.000 (normal)
+2025-08-08 16:51:23,539 - DetailedAnalysis - INFO - 
+--- Testing with threshold: 0.8 ---
+2025-08-08 16:51:23,539 - MoviNetViolenceDetector - INFO - Violence threshold set to 0.8
+2025-08-08 16:51:27,118 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(488, 0.010974189266562462), (267, 0.008617333136498928), (129, 0.008091491647064686), (498, 0.007965626195073128), (422, 0.007656576111912727)]
+2025-08-08 16:51:27,119 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 422 (sword fighting) -> weapon_fighting with score 0.007656576111912727
+2025-08-08 16:51:27,119 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 423 (sword fighting) -> weapon_fighting with score 0.006671616341918707
+2025-08-08 16:51:27,119 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 440 (rushing person) -> aggressive_behavior with score 0.005915436428040266
+2025-08-08 16:51:27,119 - MoviNetViolenceDetector - INFO - Violence decision: score=0.008, threshold=0.800, detected=False
+2025-08-08 16:51:27,119 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.008, type: weapon_fighting, severity: low, detected_class: sword fighting
+2025-08-08 16:51:27,119 - DetailedAnalysis - INFO - ✅ No violence in batch 1: confidence=0.000, type=normal
+2025-08-08 16:51:30,562 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(488, 0.011540759354829788), (267, 0.008897172287106514), (498, 0.00820885319262743), (129, 0.008149584755301476), (369, 0.007614430505782366)]
+2025-08-08 16:51:30,562 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 422 (sword fighting) -> weapon_fighting with score 0.007315469905734062
+2025-08-08 16:51:30,562 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 423 (sword fighting) -> weapon_fighting with score 0.0066601429134607315
+2025-08-08 16:51:30,562 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 440 (rushing person) -> aggressive_behavior with score 0.005566486623138189
+2025-08-08 16:51:30,562 - MoviNetViolenceDetector - INFO - Violence decision: score=0.007, threshold=0.800, detected=False
+2025-08-08 16:51:30,562 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.007, type: weapon_fighting, severity: low, detected_class: sword fighting
+2025-08-08 16:51:30,562 - DetailedAnalysis - INFO - ✅ No violence in batch 2: confidence=0.000, type=normal
+2025-08-08 16:51:34,068 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(488, 0.01152814645320177), (267, 0.009142649360001087), (498, 0.008354886434972286), (477, 0.008180745877325535), (459, 0.008044851943850517)]
+2025-08-08 16:51:34,068 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 422 (sword fighting) -> weapon_fighting with score 0.007821296341717243
+2025-08-08 16:51:34,068 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 423 (sword fighting) -> weapon_fighting with score 0.00689297541975975
+2025-08-08 16:51:34,068 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 440 (rushing person) -> aggressive_behavior with score 0.006382482126355171
+2025-08-08 16:51:34,068 - MoviNetViolenceDetector - INFO - Violence decision: score=0.008, threshold=0.800, detected=False
+2025-08-08 16:51:34,068 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.008, type: weapon_fighting, severity: low, detected_class: sword fighting
+2025-08-08 16:51:34,068 - DetailedAnalysis - INFO - ✅ No violence in batch 3: confidence=0.000, type=normal
+2025-08-08 16:51:37,579 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(488, 0.010190507397055626), (422, 0.008938058279454708), (267, 0.007904721423983574), (498, 0.007678987458348274), (387, 0.006545672193169594)]
+2025-08-08 16:51:37,579 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 422 (sword fighting) -> weapon_fighting with score 0.008938058279454708
+2025-08-08 16:51:37,579 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 423 (sword fighting) -> weapon_fighting with score 0.0056930286809802055
+2025-08-08 16:51:37,579 - MoviNetViolenceDetector - INFO - Violence decision: score=0.009, threshold=0.800, detected=False
+2025-08-08 16:51:37,579 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.009, type: weapon_fighting, severity: low, detected_class: sword fighting
+2025-08-08 16:51:37,580 - DetailedAnalysis - INFO - ✅ No violence in batch 4: confidence=0.000, type=normal
+2025-08-08 16:51:37,580 - DetailedAnalysis - INFO - 📊 Results for threshold 0.8:
+2025-08-08 16:51:37,580 - DetailedAnalysis - INFO -    Violence ratio: 0.00%
+2025-08-08 16:51:37,580 - DetailedAnalysis - INFO -    Average confidence: 0.000
+2025-08-08 16:51:37,580 - DetailedAnalysis - INFO -    Max confidence: 0.000 (normal)
+2025-08-08 16:51:37,583 - DetailedAnalysis - INFO - 
+================================================================================
+2025-08-08 16:51:37,583 - DetailedAnalysis - INFO - ANALYZING MODEL BEHAVIOR
+2025-08-08 16:51:37,583 - DetailedAnalysis - INFO - ================================================================================
+2025-08-08 16:51:37,584 - DetailedAnalysis - INFO - System Stats: {
+  "model_loaded": true,
+  "is_fallback": false,
+  "active_cameras": 0,
+  "violence_threshold": 0.8,
+  "detection_interval": 1.0,
+  "max_frame_rate": 8.0,
+  "temporal_smoothing_window": 5,
+  "alert_queue_size": 0,
+  "supported_violence_classes": 59,
+  "camera_list": []
+}
+2025-08-08 16:51:37,584 - DetailedAnalysis - INFO - 
+--- Testing with synthetic data ---
+2025-08-08 16:51:37,666 - DetailedAnalysis - INFO - 
+Testing black_frames...
+2025-08-08 16:51:41,308 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(422, 0.008483235724270344), (488, 0.008066435344517231), (387, 0.005877117160707712), (321, 0.005854937247931957), (529, 0.005741519387811422)]
+2025-08-08 16:51:41,308 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 422 (sword fighting) -> weapon_fighting with score 0.008483235724270344
+2025-08-08 16:51:41,308 - MoviNetViolenceDetector - INFO - Violence decision: score=0.008, threshold=0.800, detected=False
+2025-08-08 16:51:41,308 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.008, type: weapon_fighting, severity: low, detected_class: sword fighting
+2025-08-08 16:51:41,308 - DetailedAnalysis - INFO - Result: {'is_violence': False, 'confidence': 0.004241617862135172, 'type': 'weapon_fighting', 'bounding_box': None, 'severity': 'low', 'event_type': 'normal', 'smoothed': True}
+2025-08-08 16:51:41,308 - DetailedAnalysis - INFO - 
+Testing white_frames...
+2025-08-08 16:51:44,783 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(129, 0.010025214403867722), (321, 0.009806499816477299), (448, 0.008494740352034569), (267, 0.0073303463868796825), (492, 0.0066061182878911495)]
+2025-08-08 16:51:44,783 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 448 (kicking objects) -> destructive_behavior with score 0.008494740352034569
+2025-08-08 16:51:44,783 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 423 (sword fighting) -> weapon_fighting with score 0.005907158367335796
+2025-08-08 16:51:44,783 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 422 (sword fighting) -> weapon_fighting with score 0.004796893801540136
+2025-08-08 16:51:44,783 - MoviNetViolenceDetector - INFO - Violence decision: score=0.008, threshold=0.800, detected=False
+2025-08-08 16:51:44,783 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.008, type: destructive_behavior, severity: low, detected_class: kicking objects
+2025-08-08 16:51:44,784 - DetailedAnalysis - INFO - Result: {'is_violence': False, 'confidence': 0.004247370176017284, 'type': 'destructive_behavior', 'bounding_box': None, 'severity': 'low', 'event_type': 'normal', 'smoothed': True}
+2025-08-08 16:51:44,784 - DetailedAnalysis - INFO - 
+Testing random_frames...
+2025-08-08 16:51:48,374 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(230, 0.08872368186712265), (292, 0.025346258655190468), (422, 0.017930081114172935), (565, 0.01699545793235302), (86, 0.011482197791337967)]
+2025-08-08 16:51:48,374 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 422 (sword fighting) -> weapon_fighting with score 0.017930081114172935
+2025-08-08 16:51:48,374 - MoviNetViolenceDetector - INFO - Violence decision: score=0.018, threshold=0.800, detected=False
+2025-08-08 16:51:48,374 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.018, type: weapon_fighting, severity: low, detected_class: sword fighting
+2025-08-08 16:51:48,384 - DetailedAnalysis - INFO - Result: {'is_violence': False, 'confidence': 0.008965040557086468, 'type': 'weapon_fighting', 'bounding_box': None, 'severity': 'low', 'event_type': 'normal', 'smoothed': True}
+2025-08-08 16:51:48,384 - DetailedAnalysis - INFO - 
+Testing red_frames...
+2025-08-08 16:51:51,874 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(423, 0.010021659545600414), (143, 0.007689249236136675), (129, 0.007637820206582546), (475, 0.007631216663867235), (436, 0.006565553601831198)]
+2025-08-08 16:51:51,874 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 423 (sword fighting) -> weapon_fighting with score 0.010021659545600414
+2025-08-08 16:51:51,874 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 436 (dragging person) -> physical_assault with score 0.006565553601831198
+2025-08-08 16:51:51,874 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 429 (sword fighting) -> weapon_fighting with score 0.006014096084982157
+2025-08-08 16:51:51,874 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 440 (rushing person) -> aggressive_behavior with score 0.005780105944722891
+2025-08-08 16:51:51,874 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 437 (throwing person) -> physical_assault with score 0.005245349369943142
+2025-08-08 16:51:51,874 - MoviNetViolenceDetector - INFO - Violence decision: score=0.010, threshold=0.800, detected=False
+2025-08-08 16:51:51,874 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.010, type: weapon_fighting, severity: low, detected_class: sword fighting
+2025-08-08 16:51:51,875 - DetailedAnalysis - INFO - Result: {'is_violence': False, 'confidence': 0.005010829772800207, 'type': 'weapon_fighting', 'bounding_box': None, 'severity': 'low', 'event_type': 'normal', 'smoothed': True}
+2025-08-08 16:51:51,875 - DetailedAnalysis - INFO - 
+--- Testing violence class mapping ---
+2025-08-08 16:51:51,875 - DetailedAnalysis - INFO - Supported violence classes: 59
+2025-08-08 16:51:51,875 - DetailedAnalysis - INFO - Violence class names: 34
+2025-08-08 16:51:51,875 - DetailedAnalysis - INFO - Severity mappings: 11
+2025-08-08 16:51:51,875 - DetailedAnalysis - INFO - Sample violence classes: [(145, 'punching person (boxing)'), (147, 'punching person (not boxing)'), (189, 'slapping'), (233, 'wrestling'), (234, 'arm wrestling')]
+2025-08-08 16:51:51,879 - DetailedAnalysis - INFO - 
+================================================================================
+2025-08-08 16:51:51,879 - DetailedAnalysis - INFO - 📋 COMPREHENSIVE ANALYSIS SUMMARY
+2025-08-08 16:51:51,879 - DetailedAnalysis - INFO - ================================================================================
+2025-08-08 16:51:51,879 - DetailedAnalysis - INFO - 
+🎯 OVERALL ASSESSMENT:
+2025-08-08 16:51:51,879 - DetailedAnalysis - INFO - ✅ Model Status: Working
+2025-08-08 16:51:51,879 - DetailedAnalysis - INFO - 
+📊 THRESHOLD SENSITIVITY ANALYSIS:
+2025-08-08 16:51:51,879 - DetailedAnalysis - INFO - 
+VIOLENCE:
+2025-08-08 16:51:51,879 - DetailedAnalysis - INFO -   Threshold 0.3: violence_ratio=0.0%, max_conf=0.036, avg_conf=0.011
+2025-08-08 16:51:51,879 - DetailedAnalysis - INFO -   Threshold 0.4: violence_ratio=0.0%, max_conf=0.000, avg_conf=0.000
+2025-08-08 16:51:51,879 - DetailedAnalysis - INFO -   Threshold 0.5: violence_ratio=0.0%, max_conf=0.000, avg_conf=0.000
+2025-08-08 16:51:51,880 - DetailedAnalysis - INFO -   Threshold 0.6: violence_ratio=0.0%, max_conf=0.000, avg_conf=0.000
+2025-08-08 16:51:51,880 - DetailedAnalysis - INFO -   Threshold 0.7: violence_ratio=0.0%, max_conf=0.000, avg_conf=0.000
+2025-08-08 16:51:51,880 - DetailedAnalysis - INFO -   Threshold 0.8: violence_ratio=0.0%, max_conf=0.000, avg_conf=0.000
+2025-08-08 16:51:51,880 - DetailedAnalysis - INFO - 
+VIOLENCE1:
+2025-08-08 16:51:51,880 - DetailedAnalysis - INFO -   Threshold 0.3: violence_ratio=0.0%, max_conf=0.035, avg_conf=0.012
+2025-08-08 16:51:51,880 - DetailedAnalysis - INFO -   Threshold 0.4: violence_ratio=0.0%, max_conf=0.000, avg_conf=0.000
+2025-08-08 16:51:51,880 - DetailedAnalysis - INFO -   Threshold 0.5: violence_ratio=0.0%, max_conf=0.000, avg_conf=0.000
+2025-08-08 16:51:51,880 - DetailedAnalysis - INFO -   Threshold 0.6: violence_ratio=0.0%, max_conf=0.000, avg_conf=0.000
+2025-08-08 16:51:51,880 - DetailedAnalysis - INFO -   Threshold 0.7: violence_ratio=0.0%, max_conf=0.000, avg_conf=0.000
+2025-08-08 16:51:51,880 - DetailedAnalysis - INFO -   Threshold 0.8: violence_ratio=0.0%, max_conf=0.000, avg_conf=0.000
+2025-08-08 16:51:51,880 - DetailedAnalysis - INFO - 
+NONVIOLENCE:
+2025-08-08 16:51:51,880 - DetailedAnalysis - INFO -   Threshold 0.3: violence_ratio=0.0%, max_conf=0.019, avg_conf=0.007
+2025-08-08 16:51:51,880 - DetailedAnalysis - INFO -   Threshold 0.4: violence_ratio=0.0%, max_conf=0.000, avg_conf=0.000
+2025-08-08 16:51:51,880 - DetailedAnalysis - INFO -   Threshold 0.5: violence_ratio=0.0%, max_conf=0.000, avg_conf=0.000
+2025-08-08 16:51:51,880 - DetailedAnalysis - INFO -   Threshold 0.6: violence_ratio=0.0%, max_conf=0.000, avg_conf=0.000
+2025-08-08 16:51:51,880 - DetailedAnalysis - INFO -   Threshold 0.7: violence_ratio=0.0%, max_conf=0.000, avg_conf=0.000
+2025-08-08 16:51:51,881 - DetailedAnalysis - INFO -   Threshold 0.8: violence_ratio=0.0%, max_conf=0.000, avg_conf=0.000
+2025-08-08 16:51:51,881 - DetailedAnalysis - INFO - 
+UNBELIEVE:
+2025-08-08 16:51:51,881 - DetailedAnalysis - INFO -   Threshold 0.3: violence_ratio=0.0%, max_conf=0.005, avg_conf=0.004
+2025-08-08 16:51:51,881 - DetailedAnalysis - INFO -   Threshold 0.4: violence_ratio=0.0%, max_conf=0.000, avg_conf=0.000
+2025-08-08 16:51:51,881 - DetailedAnalysis - INFO -   Threshold 0.5: violence_ratio=0.0%, max_conf=0.000, avg_conf=0.000
+2025-08-08 16:51:51,881 - DetailedAnalysis - INFO -   Threshold 0.6: violence_ratio=0.0%, max_conf=0.000, avg_conf=0.000
+2025-08-08 16:51:51,881 - DetailedAnalysis - INFO -   Threshold 0.7: violence_ratio=0.0%, max_conf=0.000, avg_conf=0.000
+2025-08-08 16:51:51,881 - DetailedAnalysis - INFO -   Threshold 0.8: violence_ratio=0.0%, max_conf=0.000, avg_conf=0.000
+2025-08-08 16:51:51,881 - DetailedAnalysis - INFO - 
+🎯 OPTIMAL THRESHOLD ANALYSIS:
+2025-08-08 16:51:51,881 - DetailedAnalysis - INFO - 
+violence:
+2025-08-08 16:51:51,881 - DetailedAnalysis - INFO -   No significant violence detection found (max ratio: 0.0%)
+2025-08-08 16:51:51,881 - DetailedAnalysis - INFO - 
+violence1:
+2025-08-08 16:51:51,881 - DetailedAnalysis - INFO -   No significant violence detection found (max ratio: 0.0%)
+2025-08-08 16:51:51,881 - DetailedAnalysis - INFO - 
+nonViolence:
+2025-08-08 16:51:51,881 - DetailedAnalysis - INFO -   No significant violence detection found (max ratio: 0.0%)
+2025-08-08 16:51:51,881 - DetailedAnalysis - INFO - 
+unbelieve:
+2025-08-08 16:51:51,882 - DetailedAnalysis - INFO -   No significant violence detection found (max ratio: 0.0%)
+2025-08-08 16:51:51,882 - DetailedAnalysis - INFO - 
+⚡ MODEL PERFORMANCE ANALYSIS:
+2025-08-08 16:51:55,436 - MoviNetViolenceDetector - INFO - Top 5 predictions: [(230, 0.10529176145792007), (292, 0.032007765024900436), (422, 0.022641543298959732), (565, 0.018677083775401115), (251, 0.012545041739940643)]
+2025-08-08 16:51:55,436 - MoviNetViolenceDetector - INFO - Potential violence detected: Class 422 (sword fighting) -> weapon_fighting with score 0.022641543298959732
+2025-08-08 16:51:55,436 - MoviNetViolenceDetector - INFO - Violence decision: score=0.023, threshold=0.800, detected=False
+2025-08-08 16:51:55,436 - MoviNetViolenceDetector - INFO - Violence detection result: False, score: 0.023, type: weapon_fighting, severity: low, detected_class: sword fighting
+2025-08-08 16:51:55,437 - DetailedAnalysis - INFO - Processing speed: 3.524 seconds per batch
+2025-08-08 16:51:55,437 - DetailedAnalysis - INFO - FPS equivalent: 4.5 frames per second

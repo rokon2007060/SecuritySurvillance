@@ -44,6 +44,15 @@ class MoviNetViolenceDetector:
         self.alert_thread = threading.Thread(target=self._process_alert_queue, daemon=True)
         self.alert_thread.start()
         
+        # REFINED: Use specific violent indices for better detection
+        self.violent_indices = [
+            5, 10, 11, 12, 14, 18, 26, 27, 35, 52, 56, 57, 58, 59, 68, 69, 79, 80, 81, 82, 83, 84, 85, 86, 87, 91, 96, 97, 98, 99,
+            102, 116, 117, 118, 119, 120, 131, 132, 133, 134, 135, 136, 141, 149, 163, 168, 170, 172, 174, 181, 183, 191, 197, 214, 217,
+            218, 222, 223, 224, 225, 226, 232, 233, 234, 235, 236, 239, 244, 245, 247, 248, 285, 317, 326, 332, 334, 336, 337, 342, 347,
+            349, 350, 351, 361, 375, 376, 377, 379, 380, 381, 397, 398, 453, 455, 462, 476, 477, 479, 480, 481, 482, 483, 484, 493, 494,
+            495, 496, 497, 498, 499, 505, 516, 517, 518, 519, 520, 532, 533, 534, 535, 546, 547, 548, 572, 573, 588
+        ]
+        
         # Kinetics-600 violence-related class mappings - EXPANDED for better detection
         # IMPROVED: More comprehensive violence class mapping
         self.violence_class_indices = {
@@ -185,7 +194,7 @@ class MoviNetViolenceDetector:
         # Start model loading in background
         threading.Thread(target=self._load_model, daemon=True).start()
         
-        logger.info("MoviNet A2 Stream Violence Detector initialized with Kinetics-600 class mapping and improvements")
+        logger.info("MoviNet A2 Stream Violence Detector initialized with refined violent indices and improvements")
     
     def _load_model(self):
         """Load MoviNet A2 model from TensorFlow Hub"""
@@ -387,7 +396,7 @@ class MoviNetViolenceDetector:
             raise
     
     def detect_violence(self, frames, camera_id="default"):
-        """Detect violence in a sequence of frames using proper Kinetics-600 class mapping"""
+        """Detect violence in a sequence of frames using refined violent indices"""
         try:
             if not self.model_loaded:
                 logger.warning("Model not loaded yet")
@@ -450,23 +459,24 @@ class MoviNetViolenceDetector:
                 top_indices = top_k.indices[0].numpy()
                 top_scores = top_k.values[0].numpy()
                 
-                # Check for violence-related classes using proper mapping
+                # REFINED: Check for violence using specific violent indices
                 violence_score = 0.0
                 violence_type = "normal"
                 detected_class = "normal"
                 
                 logger.info(f"Top 5 predictions: {[(int(top_indices[i]), float(top_scores[i])) for i in range(5)]}")
                 
-                # Check each top prediction against our violence class mapping
+                # Check each top prediction against our refined violent indices
                 for i, score in enumerate(top_scores):
                     class_idx = int(top_indices[i])
                     
-                    # Check if this class index corresponds to violence
-                    if class_idx in self.violence_class_indices:
-                        kinetics_class_name = self.violence_class_indices[class_idx]
-                        violence_category = self.violence_class_names.get(kinetics_class_name, 'unknown_violence')
+                    # REFINED: Check if this class index is in our violent indices
+                    if class_idx in self.violent_indices:
+                        # Get class name if available in our mapping
+                        kinetics_class_name = self.violence_class_indices.get(class_idx, f'violent_activity_{class_idx}')
+                        violence_category = self.violence_class_names.get(kinetics_class_name, 'violent_activity')
                         
-                        logger.info(f"Potential violence detected: Class {class_idx} ({kinetics_class_name}) -> {violence_category} with score {score}")
+                        logger.info(f"🔥 Violence detected: Class {class_idx} ({kinetics_class_name}) -> {violence_category} with score {score}")
                         
                         # Use the highest scoring violence class
                         if score > violence_score:
@@ -481,17 +491,7 @@ class MoviNetViolenceDetector:
                 # If no specific violence class found but suspicious activity detected
                 if violence_score == 0.0:
                     # No violence detected in specific classes
-                    logger.info(f"No violence classes detected in top predictions")
-                
-                # NOTE: Removed problematic "improved" logic that was causing false positives
-                # The original logic was:
-                # 1. Treating any high-confidence action (>70%) as suspicious violence
-                # 2. Treating moderate confidence patterns as violence  
-                # 3. Using very low thresholds (15%) to trigger pattern-based detection
-                # 
-                # This was bypassing the user-configured threshold and causing everything
-                # to be detected as violence. Now we only rely on actual violence classes
-                # from the Kinetics-600 model and respect the configured threshold.
+                    logger.info(f"No violent activities detected in top predictions")
 
             # Determine if violence is detected - ONLY use the configured threshold
             is_violence = violence_score > self.violence_threshold
@@ -830,14 +830,14 @@ class MoviNetViolenceDetector:
             is_violence, confidence, violence_type, bounding_box, severity = self.detect_violence(frames, camera_id)
             
             # IMPROVEMENT: Apply temporal smoothing
-            smoothed_violence, smoothed_type, smoothed_confidence = self._apply_temporal_smoothing(
-                camera_id, is_violence, violence_type, confidence
-            )
+            # smoothed_violence, smoothed_type, smoothed_confidence = self._apply_temporal_smoothing(
+            #     camera_id, is_violence, violence_type, confidence
+            # )
             
             # Update results with smoothed values
-            is_violence = smoothed_violence
-            violence_type = smoothed_type
-            confidence = smoothed_confidence
+            # is_violence = smoothed_violence
+            # violence_type = smoothed_type
+            # confidence = smoothed_confidence
             
             # Recalculate severity based on smoothed results
             if is_violence:

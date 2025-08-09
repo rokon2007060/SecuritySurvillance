@@ -294,7 +294,7 @@ const Login = () => {
                     mb: 1
                   }}
                 >
-                  Security System
+                  GuardEye
                 </Typography>
         
                 <Typography 
@@ -306,7 +306,7 @@ const Login = () => {
                     letterSpacing: '1px'
                   }}
                 >
-                  ENTERPRISE LOGIN
+                  
                 </Typography>
               </Box>
               
@@ -453,7 +453,7 @@ const Login = () => {
                 <Button
                   component={Link}
                   to="/register"
-                  variant="outlined"
+                  // variant="outlined"
                   size="small"
                   sx={{
                     borderColor: '#DC2626',

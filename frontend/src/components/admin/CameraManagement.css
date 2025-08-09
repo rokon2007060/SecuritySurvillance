@@ -1,4 +1,4 @@
-/* Camera Management Grid Styles */
+/* Camera Management Grid Styles - Enhanced Professional Colors */
 
 @keyframes pulse {
   0% {
@@ -41,13 +41,13 @@
 }
 
 .camera-card:hover {
-  transform: scale(1.02);
-  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.15);
+  transform: scale(1.2);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
 }
 
 .camera-preview {
   position: relative;
-  background: linear-gradient(45deg, #0a0a0a, #1a1a1a);
+  background: linear-gradient(45deg, #1a202c, #2d3748);
   overflow: hidden;
 }
 
@@ -61,7 +61,7 @@
   background: linear-gradient(
     90deg,
     transparent,
-    rgba(255, 255, 255, 0.1),
+    rgba(255, 255, 255, 0.08),
     transparent
   );
   animation: shimmer 2s infinite;
@@ -69,17 +69,17 @@
 }
 
 .camera-offline {
-  background: radial-gradient(circle, #2a2a2a, #0a0a0a);
+  background: radial-gradient(circle, #2d3748, #1a202c);
 }
 
 .status-indicator {
   backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.15);
 }
 
 .motion-detected {
   animation: pulse 1s infinite;
-  box-shadow: 0 0 20px rgba(244, 67, 54, 0.5);
+  box-shadow: 0 0 20px rgba(229, 62, 62, 0.4);
 }
 
 .live-feed-container {
@@ -119,17 +119,17 @@
 .grid-view-header {
   margin-bottom: 24px;
   padding: 20px 0;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
 }
 
 .camera-info-chip {
   backdrop-filter: blur(4px);
-  background: rgba(255, 255, 255, 0.9);
-  border: 1px solid rgba(0, 0, 0, 0.1);
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid rgba(0, 0, 0, 0.08);
 }
 
 .loading-skeleton {
-  background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+  background: linear-gradient(90deg, #f7fafc 25%, #edf2f7 50%, #f7fafc 75%);
   background-size: 200% 100%;
   animation: shimmer 1.5s infinite;
 }
@@ -140,7 +140,7 @@
     background: linear-gradient(
       90deg,
       transparent,
-      rgba(255, 255, 255, 0.05),
+      rgba(255, 255, 255, 0.06),
       transparent
     );
   }
@@ -178,7 +178,7 @@
   align-items: center;
   justify-content: center;
   height: 200px;
-  background: linear-gradient(45deg, #f5f5f5, #e0e0e0);
+  background: linear-gradient(45deg, #f7fafc, #edf2f7);
   background-size: 400% 400%;
   animation: gradient 2s ease infinite;
 }
@@ -197,7 +197,7 @@
 
 /* Security-style borders and effects */
 .security-border {
-  border: 2px solid #1976d2;
+  border: 2px solid #1a365d;
   border-radius: 8px;
   position: relative;
 }
@@ -209,9 +209,9 @@
   left: -2px;
   right: -2px;
   bottom: -2px;
-  background: linear-gradient(45deg, #1976d2, #2196f3, #1976d2);
+  background: linear-gradient(45deg, #1a365d, #3182ce, #1a365d);
   border-radius: 8px;
   z-index: -1;
-  opacity: 0.7;
+  opacity: 0.6;
   filter: blur(1px);
 } 

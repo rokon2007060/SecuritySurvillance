@@ -354,8 +354,32 @@ const RoleCameraViewer = () => {
       ) : (
         cameras.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage).map(camera => (
           <Grid item xs={12} md={6} lg={4} key={camera._id}>
-            <Card sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-              <CardMedia sx={{ height: 200, position: 'relative' }}>
+            <Card sx={{ 
+              height: '100%', 
+              display: 'flex', 
+              flexDirection: 'column',
+              background: 'linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)',
+              border: '1px solid #e2e8f0',
+              borderRadius: '16px',
+              overflow: 'hidden',
+              boxShadow: '0 4px 20px rgba(0, 0, 0, 0.06)',
+              '&:hover': {
+                transform: 'translateY(-2px)',
+                boxShadow: '0 8px 32px rgba(0, 0, 0, 0.1)',
+              }
+            }}>
+              <CardMedia
+                component="div"
+                sx={{ 
+                  height: 200,
+                  position: 'relative',
+                  backgroundColor: '#1a202c',
+                  display: 'flex', 
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  overflow: 'hidden'
+                }}
+              >
                 {showLivePreview ? (
                   <WebcamProcessor
                     cameraId={camera._id}
@@ -367,13 +391,14 @@ const RoleCameraViewer = () => {
                   />
                 ) : (
                   <Box sx={{
+                    width: '100%',
                     height: '100%',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    backgroundColor: 'grey.100'
+                    backgroundColor: '#edf2f7'
                   }}>
-                    <VideocamIcon sx={{ fontSize: 48, color: 'grey.400' }} />
+                    <VideocamIcon sx={{ fontSize: 48, color: '#a0aec0' }} />
                   </Box>
                 )}
                 
@@ -414,28 +439,34 @@ const RoleCameraViewer = () => {
                 </Box>
               </CardMedia>
               
-              <CardContent sx={{ flexGrow: 1 }}>
-                <Typography gutterBottom variant="h6" component="h2">
+              <CardContent sx={{ flexGrow: 1, p: 2 }}>
+                <Typography gutterBottom variant="h6" component="h2" sx={{ fontWeight: 600, color: '#1a202c' }}>
                   {camera.name}
                 </Typography>
-                <Typography variant="body2" color="text.secondary" gutterBottom>
+                <Typography variant="body2" color="text.secondary" gutterBottom sx={{ color: '#4a5568' }}>
                   {camera.location}
                 </Typography>
-                <Typography variant="caption" display="block">
+                <Typography variant="caption" display="block" sx={{ color: '#64748b' }}>
                   Type: {getCameraTypeDisplayName(camera.type)}
                 </Typography>
                 {camera.description && (
-                  <Typography variant="caption" display="block" sx={{ mt: 1 }}>
+                  <Typography variant="caption" display="block" sx={{ mt: 1, color: '#64748b' }}>
                     {camera.description}
                   </Typography>
                 )}
               </CardContent>
               
-              <CardActions>
+              <CardActions sx={{ 
+                justifyContent: 'space-between', 
+                p: 2,
+                pt: 0,
+                borderTop: '1px solid #e2e8f0'
+              }}>
                 <Button
                   size="small"
                   startIcon={<VideoCallIcon />}
                   onClick={() => handleCameraSelect(camera)}
+                  sx={{ color: '#3182ce', fontWeight: 600 }}
                 >
                   View Details
                 </Button>
@@ -443,6 +474,7 @@ const RoleCameraViewer = () => {
                   size="small"
                   onClick={() => handleFullscreenToggle(camera)}
                   title="Fullscreen"
+                  sx={{ color: '#4a5568' }}
                 >
                   <FullscreenIcon />
                 </IconButton>
@@ -455,6 +487,7 @@ const RoleCameraViewer = () => {
                     }
                     title={recordingStatus[camera._id]?.recording ? 'Stop Recording' : 'Start Recording'}
                     color={recordingStatus[camera._id]?.recording ? 'error' : 'default'}
+                    sx={{ color: recordingStatus[camera._id]?.recording ? '#e53e3e' : '#4a5568' }}
                   >
                     {recordingStatus[camera._id]?.recording ? <StopIcon /> : <PlayArrowIcon />}
                   </IconButton>

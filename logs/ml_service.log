@@ -1,0 +1,48 @@
+/home/rokon/system project/SecuritySurvillance/venv/lib/python3.12/site-packages/flask/cli.py:529: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+ * Environment: production
+   WARNING: This is a development server. Do not use it in a production deployment.
+   Use a production WSGI server instead.
+ * Debug mode: off
+2025-08-08 21:42:20,119 - ML_Service - INFO - Starting Multi-threaded ML service with model path: ./models
+2025-08-08 21:42:21.193771: E external/local_xla/xla/stream_executor/cuda/cuda_fft.cc:467] Unable to register cuFFT factory: Attempting to register factory for plugin cuFFT when one has already been registered
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+E0000 00:00:1754667741.248241  125078 cuda_dnn.cc:8579] Unable to register cuDNN factory: Attempting to register factory for plugin cuDNN when one has already been registered
+E0000 00:00:1754667741.265776  125078 cuda_blas.cc:1407] Unable to register cuBLAS factory: Attempting to register factory for plugin cuBLAS when one has already been registered
+W0000 00:00:1754667741.385174  125078 computation_placer.cc:177] computation placer already registered. Please check linkage and avoid linking the same target more than once.
+W0000 00:00:1754667741.385215  125078 computation_placer.cc:177] computation placer already registered. Please check linkage and avoid linking the same target more than once.
+W0000 00:00:1754667741.385220  125078 computation_placer.cc:177] computation placer already registered. Please check linkage and avoid linking the same target more than once.
+W0000 00:00:1754667741.385223  125078 computation_placer.cc:177] computation placer already registered. Please check linkage and avoid linking the same target more than once.
+2025-08-08 21:42:24.278391: E external/local_xla/xla/stream_executor/cuda/cuda_platform.cc:51] failed call to cuInit: INTERNAL: CUDA error: Failed call to cuInit: UNKNOWN ERROR (303)
+2025-08-08 21:42:24,278 - ThreadedMoviNetDetector - INFO - No GPU detected, using CPU
+2025-08-08 21:42:24,278 - ThreadedMoviNetDetector - INFO - Alert processing thread started
+2025-08-08 21:42:24,278 - ThreadedMoviNetDetector - INFO - Loading MoviNet A2 Stream model...
+2025-08-08 21:42:24,278 - ThreadedMoviNetDetector - INFO - ThreadedMoviNetDetector initialized with 4 workers, 2 GPU slots
+2025-08-08 21:42:24,279 - absl - INFO - Using /tmp/tfhub_modules to cache modules.
+2025-08-08 21:42:24,279 - ML_Service - INFO - Threaded MoviNet Stream detector initialized
+2025-08-08 21:42:24,290 - ML_Service - INFO - Multi-threaded ML service initialization complete
+2025-08-08 21:42:24,291 - WebSocketService - INFO - WebSocket server thread started on port 5002
+2025-08-08 21:42:24,291 - ML_Service - INFO - WebSocket service started on port 5002
+2025-08-08 21:42:24,291 - WebSocketService - INFO - WebSocket manager initialized on port 5002
+2025-08-08 21:42:24,291 - WebSocketService - INFO - Starting WebSocket server on port 5002
+2025-08-08 21:42:24,291 - werkzeug - WARNING -  * Running on all addresses.
+   WARNING: This is a development server. Do not use it in a production deployment.
+2025-08-08 21:42:24,291 - werkzeug - INFO -  * Running on http://192.169.0.104:5001/ (Press CTRL+C to quit)
+2025-08-08 21:42:24,307 - websockets.server - INFO - server listening on 0.0.0.0:5002
+2025-08-08 21:42:24,307 - WebSocketService - INFO - WebSocket server started on ws://localhost:5002
+2025-08-08 21:42:34,962 - werkzeug - INFO - 127.0.0.1 - - [08/Aug/2025 21:42:34] "GET /health HTTP/1.1" 200 -
+2025-08-08 21:42:37,458 - websockets.server - INFO - connection rejected (400 Bad Request)
+2025-08-08 21:42:37,459 - websockets.server - INFO - connection closed
+2025-08-08 21:42:37,530 - absl - WARNING - `state/b4/l2/pool_buffer` is not a valid tf.function parameter name. Sanitizing to `state_b4_l2_pool_buffer`.
+2025-08-08 21:42:37,530 - absl - WARNING - `state/b1/l2/pool_buffer` is not a valid tf.function parameter name. Sanitizing to `state_b1_l2_pool_buffer`.
+2025-08-08 21:42:37,530 - absl - WARNING - `state/b1/l1/pool_frame_count` is not a valid tf.function parameter name. Sanitizing to `state_b1_l1_pool_frame_count`.
+2025-08-08 21:42:37,530 - absl - WARNING - `state/b1/l0/pool_frame_count` is not a valid tf.function parameter name. Sanitizing to `state_b1_l0_pool_frame_count`.
+2025-08-08 21:42:37,530 - absl - WARNING - `state/b2/l2/pool_buffer` is not a valid tf.function parameter name. Sanitizing to `state_b2_l2_pool_buffer`.
+2025-08-08 21:42:53,200 - absl - INFO - Fingerprint not found. Saved model loading will continue.
+2025-08-08 21:42:53,201 - absl - INFO - path_and_singleprint metric could not be logged. Saved model loading will continue.
+2025-08-08 21:42:53,201 - ThreadedMoviNetDetector - INFO - Available signatures: ['call', 'init_states']
+2025-08-08 21:42:53,201 - ThreadedMoviNetDetector - INFO - Initializing streaming state for MoviNet A2 Stream
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1754667773.464515  125277 service.cc:152] XLA service 0x7951a4006170 initialized for platform Host (this does not guarantee that XLA will be used). Devices:
+I0000 00:00:1754667773.465195  125277 service.cc:160]   StreamExecutor device (0): Host, Default Version
+I0000 00:00:1754667773.760550  125277 device_compiler.h:188] Compiled cluster using XLA!  This line is logged at most once for the lifetime of the process.

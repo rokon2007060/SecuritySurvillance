@@ -502,7 +502,7 @@ const MessagingDashboard = () => {
               </Grid>
               <Grid item xs={12} sm={3}>
                 <Button
-                  variant="outlined"
+                  // variant="outlined"
                   onClick={loadMessages}
                   size="small"
                   startIcon={<RefreshIcon />}

@@ -1,0 +1,118 @@
+2025-08-09 07:05:03,737 - ThreadedDetectorTest - INFO - 🚀 Starting threaded MoviNet detector test
+2025-08-09 07:05:03,737 - ThreadedDetectorTest - INFO - Setting up test environment...
+2025-08-09 07:05:03,737 - ThreadedDetectorTest - INFO - Environment variables set
+2025-08-09 07:05:03,737 - ThreadedDetectorTest - INFO - Initializing Threaded MoviNet detector...
+2025-08-09 07:05:09,665 - ThreadedMoviNetDetector - INFO - No GPU detected, using CPU
+2025-08-09 07:05:09,666 - ThreadedMoviNetDetector - INFO - Alert processing thread started
+2025-08-09 07:05:09,666 - ThreadedMoviNetDetector - INFO - Loading MoviNet A2 Stream model...
+2025-08-09 07:05:09,666 - ThreadedMoviNetDetector - INFO - ThreadedMoviNetDetector initialized with 2 workers, 1 GPU slots
+2025-08-09 07:05:09,666 - absl - INFO - Using /tmp/tfhub_modules to cache modules.
+2025-08-09 07:05:10,672 - ThreadedDetectorTest - INFO - Waiting for model to load... (1/60)
+2025-08-09 07:05:11,690 - ThreadedDetectorTest - INFO - Waiting for model to load... (2/60)
+2025-08-09 07:05:12,709 - ThreadedDetectorTest - INFO - Waiting for model to load... (3/60)
+2025-08-09 07:05:13,718 - ThreadedDetectorTest - INFO - Waiting for model to load... (4/60)
+2025-08-09 07:05:14,782 - ThreadedDetectorTest - INFO - Waiting for model to load... (5/60)
+2025-08-09 07:05:15,788 - ThreadedDetectorTest - INFO - Waiting for model to load... (6/60)
+2025-08-09 07:05:16,804 - ThreadedDetectorTest - INFO - Waiting for model to load... (7/60)
+2025-08-09 07:05:17,826 - ThreadedDetectorTest - INFO - Waiting for model to load... (8/60)
+2025-08-09 07:05:18,846 - ThreadedDetectorTest - INFO - Waiting for model to load... (9/60)
+2025-08-09 07:05:19,862 - ThreadedDetectorTest - INFO - Waiting for model to load... (10/60)
+2025-08-09 07:05:20,880 - ThreadedDetectorTest - INFO - Waiting for model to load... (11/60)
+2025-08-09 07:05:22,177 - ThreadedDetectorTest - INFO - Waiting for model to load... (12/60)
+2025-08-09 07:05:23,914 - ThreadedDetectorTest - INFO - Waiting for model to load... (13/60)
+2025-08-09 07:05:25,105 - ThreadedDetectorTest - INFO - Waiting for model to load... (14/60)
+2025-08-09 07:05:26,246 - ThreadedDetectorTest - INFO - Waiting for model to load... (15/60)
+2025-08-09 07:05:28,711 - ThreadedDetectorTest - INFO - Waiting for model to load... (16/60)
+2025-08-09 07:05:30,019 - ThreadedDetectorTest - INFO - Waiting for model to load... (17/60)
+2025-08-09 07:05:31,529 - ThreadedDetectorTest - INFO - Waiting for model to load... (18/60)
+2025-08-09 07:05:32,998 - ThreadedDetectorTest - INFO - Waiting for model to load... (19/60)
+2025-08-09 07:05:34,639 - ThreadedDetectorTest - INFO - Waiting for model to load... (20/60)
+2025-08-09 07:05:36,066 - ThreadedDetectorTest - INFO - Waiting for model to load... (21/60)
+2025-08-09 07:05:57,779 - ThreadedDetectorTest - INFO - Waiting for model to load... (22/60)
+2025-08-09 07:05:59,264 - ThreadedDetectorTest - INFO - Waiting for model to load... (23/60)
+2025-08-09 07:06:00,350 - ThreadedDetectorTest - INFO - Waiting for model to load... (24/60)
+2025-08-09 07:06:01,793 - ThreadedDetectorTest - INFO - Waiting for model to load... (25/60)
+2025-08-09 07:06:03,046 - ThreadedDetectorTest - INFO - Waiting for model to load... (26/60)
+2025-08-09 08:21:06,393 - ThreadedDetectorTest - INFO - 🚀 Starting threaded MoviNet detector test
+2025-08-09 08:21:06,393 - ThreadedDetectorTest - INFO - Setting up test environment...
+2025-08-09 08:21:06,393 - ThreadedDetectorTest - INFO - Environment variables set
+2025-08-09 08:21:06,393 - ThreadedDetectorTest - INFO - Initializing Threaded MoviNet detector...
+2025-08-09 08:21:06,405 - ThreadedDetectorTest - ERROR - ❌ Failed to initialize threaded detector: No module named '_ctypes'
+Traceback (most recent call last):
+  File "/home/rokon/system project/SecuritySurvillance/ml_service/test_threaded_movinet_detector.py", line 58, in initialize_detector
+    from threaded_movinet_detector import get_threaded_detector
+  File "/home/rokon/system project/SecuritySurvillance/ml_service/app/services/threaded_movinet_detector.py", line 18, in <module>
+    import tensorflow as tf
+  File "/home/rokon/.pyenv/versions/3.11.9/lib/python3.11/site-packages/tensorflow/__init__.py", line 40, in <module>
+    from tensorflow.python import pywrap_tensorflow as _pywrap_tensorflow  # pylint: disable=unused-import
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rokon/.pyenv/versions/3.11.9/lib/python3.11/site-packages/tensorflow/python/pywrap_tensorflow.py", line 17, in <module>
+    import ctypes
+  File "/home/rokon/.pyenv/versions/3.11.9/lib/python3.11/ctypes/__init__.py", line 8, in <module>
+    from _ctypes import Union, Structure, Array
+ModuleNotFoundError: No module named '_ctypes'
+2025-08-09 08:21:06,406 - ThreadedDetectorTest - ERROR - ❌ Initialization failed
+2025-08-09 08:21:22,166 - ThreadedDetectorTest - INFO - 🚀 Starting threaded MoviNet detector test
+2025-08-09 08:21:22,166 - ThreadedDetectorTest - INFO - Setting up test environment...
+2025-08-09 08:21:22,166 - ThreadedDetectorTest - INFO - Environment variables set
+2025-08-09 08:21:22,166 - ThreadedDetectorTest - INFO - Initializing Threaded MoviNet detector...
+2025-08-09 08:21:25,692 - ThreadedMoviNetDetector - INFO - No GPU detected, using CPU
+2025-08-09 08:21:25,692 - ThreadedMoviNetDetector - INFO - Alert processing thread started
+2025-08-09 08:21:25,693 - ThreadedMoviNetDetector - INFO - Loading MoviNet A2 Stream model...
+2025-08-09 08:21:25,693 - ThreadedMoviNetDetector - INFO - ThreadedMoviNetDetector initialized with 2 workers, 1 GPU slots
+2025-08-09 08:21:25,693 - absl - INFO - Using /tmp/tfhub_modules to cache modules.
+2025-08-09 08:21:26,695 - ThreadedDetectorTest - INFO - Waiting for model to load... (1/60)
+2025-08-09 08:21:27,708 - ThreadedDetectorTest - INFO - Waiting for model to load... (2/60)
+2025-08-09 08:21:28,713 - ThreadedDetectorTest - INFO - Waiting for model to load... (3/60)
+2025-08-09 08:21:29,714 - ThreadedDetectorTest - INFO - Waiting for model to load... (4/60)
+2025-08-09 08:21:30,815 - ThreadedDetectorTest - INFO - Waiting for model to load... (5/60)
+2025-08-09 08:21:31,820 - ThreadedDetectorTest - INFO - Waiting for model to load... (6/60)
+2025-08-09 08:21:32,879 - ThreadedDetectorTest - INFO - Waiting for model to load... (7/60)
+2025-08-09 08:21:33,917 - ThreadedDetectorTest - INFO - Waiting for model to load... (8/60)
+2025-08-09 08:21:34,954 - ThreadedDetectorTest - INFO - Waiting for model to load... (9/60)
+2025-08-09 08:21:36,024 - ThreadedDetectorTest - INFO - Waiting for model to load... (10/60)
+2025-08-09 08:21:36,796 - absl - WARNING - `state/b4/l2/pool_buffer` is not a valid tf.function parameter name. Sanitizing to `state_b4_l2_pool_buffer`.
+2025-08-09 08:21:36,796 - absl - WARNING - `state/b1/l2/pool_buffer` is not a valid tf.function parameter name. Sanitizing to `state_b1_l2_pool_buffer`.
+2025-08-09 08:21:36,796 - absl - WARNING - `state/b1/l1/pool_frame_count` is not a valid tf.function parameter name. Sanitizing to `state_b1_l1_pool_frame_count`.
+2025-08-09 08:21:36,796 - absl - WARNING - `state/b1/l0/pool_frame_count` is not a valid tf.function parameter name. Sanitizing to `state_b1_l0_pool_frame_count`.
+2025-08-09 08:21:36,796 - absl - WARNING - `state/b2/l2/pool_buffer` is not a valid tf.function parameter name. Sanitizing to `state_b2_l2_pool_buffer`.
+2025-08-09 08:21:37,035 - ThreadedDetectorTest - INFO - Waiting for model to load... (11/60)
+2025-08-09 08:21:38,090 - ThreadedDetectorTest - INFO - Waiting for model to load... (12/60)
+2025-08-09 08:21:39,109 - ThreadedDetectorTest - INFO - Waiting for model to load... (13/60)
+2025-08-09 08:21:40,132 - ThreadedDetectorTest - INFO - Waiting for model to load... (14/60)
+2025-08-09 08:21:41,137 - ThreadedDetectorTest - INFO - Waiting for model to load... (15/60)
+2025-08-09 08:21:42,139 - ThreadedDetectorTest - INFO - Waiting for model to load... (16/60)
+2025-08-09 08:21:43,145 - ThreadedDetectorTest - INFO - Waiting for model to load... (17/60)
+2025-08-09 08:21:44,151 - ThreadedDetectorTest - INFO - Waiting for model to load... (18/60)
+2025-08-09 08:21:45,156 - ThreadedDetectorTest - INFO - Waiting for model to load... (19/60)
+2025-08-09 08:21:46,165 - ThreadedDetectorTest - INFO - Waiting for model to load... (20/60)
+2025-08-09 08:21:47,171 - ThreadedDetectorTest - INFO - Waiting for model to load... (21/60)
+2025-08-09 08:21:48,186 - ThreadedDetectorTest - INFO - Waiting for model to load... (22/60)
+2025-08-09 08:21:49,191 - ThreadedDetectorTest - INFO - Waiting for model to load... (23/60)
+2025-08-09 08:21:49,462 - absl - INFO - Fingerprint not found. Saved model loading will continue.
+2025-08-09 08:21:49,462 - absl - INFO - path_and_singleprint metric could not be logged. Saved model loading will continue.
+2025-08-09 08:21:49,463 - ThreadedMoviNetDetector - INFO - Available signatures: ['call', 'init_states']
+2025-08-09 08:21:49,463 - ThreadedMoviNetDetector - INFO - Initializing streaming state for MoviNet A2 Stream
+2025-08-09 08:21:50,202 - ThreadedDetectorTest - INFO - Waiting for model to load... (24/60)
+2025-08-09 08:21:51,202 - ThreadedDetectorTest - INFO - Waiting for model to load... (25/60)
+2025-08-09 08:21:52,203 - ThreadedDetectorTest - INFO - Waiting for model to load... (26/60)
+2025-08-09 08:21:53,203 - ThreadedDetectorTest - INFO - Waiting for model to load... (27/60)
+2025-08-09 08:21:54,203 - ThreadedDetectorTest - INFO - Waiting for model to load... (28/60)
+2025-08-09 08:21:55,204 - ThreadedDetectorTest - INFO - Waiting for model to load... (29/60)
+2025-08-09 08:21:56,204 - ThreadedDetectorTest - INFO - Waiting for model to load... (30/60)
+2025-08-09 08:21:57,190 - ThreadedMoviNetDetector - INFO - Model warm-up completed
+2025-08-09 08:21:57,190 - ThreadedMoviNetDetector - INFO - MoviNet A2 Stream model loaded successfully
+2025-08-09 08:21:57,211 - ThreadedDetectorTest - INFO - Waiting for model to load... (31/60)
+2025-08-09 08:21:57,211 - ThreadedDetectorTest - INFO - ✅ Threaded detector initialized successfully
+2025-08-09 08:21:57,211 - ThreadedDetectorTest - INFO - Model loaded: True
+2025-08-09 08:21:57,211 - ThreadedDetectorTest - INFO - Is fallback: False
+2025-08-09 08:21:57,212 - ThreadedDetectorTest - WARNING - ❌ Video not found: ../public/violence.mp4
+2025-08-09 08:21:57,212 - ThreadedDetectorTest - WARNING - ❌ Video not found: ../public/violence1.mp4
+2025-08-09 08:21:57,212 - ThreadedDetectorTest - WARNING - ❌ Video not found: ../public/nonViolence.mp4
+2025-08-09 08:21:57,212 - ThreadedDetectorTest - INFO - 
+================================================================================
+2025-08-09 08:21:57,212 - ThreadedDetectorTest - INFO - 📋 THREADED DETECTOR TEST SUMMARY
+2025-08-09 08:21:57,212 - ThreadedDetectorTest - INFO - ================================================================================
+2025-08-09 08:21:57,212 - ThreadedDetectorTest - INFO - ================================================================================
+2025-08-09 08:21:57,212 - ThreadedMoviNetDetector - INFO - Shutting down ThreadedMoviNetDetector...
+2025-08-09 08:21:57,212 - ThreadedMoviNetDetector - INFO - ThreadedMoviNetDetector shutdown complete

@@ -23,7 +23,8 @@ import {
   Typography,
   Chip,
   Snackbar,
-  Alert
+  Alert,
+  Container
 } from '@mui/material';
 import {
   Add as AddIcon,
@@ -342,205 +343,253 @@ const CameraAssignment = () => {
   };
 
   return (
-    <Box>
-      <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
-        <Typography variant="h5" component="h1">
-          Camera Assignments
-        </Typography>
-        <Box>
-          <Button
-            variant="outlined"
-            color="primary"
-            startIcon={<RefreshIcon />}
-            onClick={fetchData}
-            sx={{ mr: 1 }}
-          >
-            Refresh
-          </Button>
-          <Button
-            variant="contained"
-            color="primary"
-            startIcon={<AddIcon />}
-            onClick={handleOpenDialog}
-            sx={{ color: '#FFFFFF' }}
-          >
-            Assign Camera
-          </Button>
+    <Container maxWidth={false}>
+      <Paper sx={{ 
+        p: 3, 
+        background: 'linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)',
+        border: '1px solid #e2e8f0',
+        borderRadius: '16px',
+        boxShadow: '0 8px 32px rgba(0, 0, 0, 0.1)'
+      }}>
+        <Box display="flex" justifyContent="space-between" alignItems="center" mb={4}>
+          <Box>
+            <Typography 
+              variant="h3" 
+              component="h1"
+              sx={{
+                fontWeight: 700,
+                background: 'linear-gradient(135deg, #1a365d 0%, #0f2444 100%)',
+                backgroundClip: 'text',
+                WebkitBackgroundClip: 'text',
+                WebkitTextFillColor: 'transparent',
+                mb: 1
+              }}
+            >
+              Camera Assignment
+            </Typography>
+            <Typography 
+              variant="subtitle1" 
+              color="text.secondary"
+              sx={{ 
+                fontWeight: 500,
+                opacity: 0.8
+              }}
+            >
+              Manage user access to camera feeds
+            </Typography>
+          </Box>
+          
+          <Box display="flex" gap={2}>
+            <Button
+              variant="outlined"
+              startIcon={<RefreshIcon />}
+              onClick={fetchData}
+              sx={{
+                borderColor: '#3182ce',
+                color: '#3182ce',
+                '&:hover': {
+                  borderColor: '#2d5a87',
+                  backgroundColor: 'rgba(49, 130, 206, 0.08)',
+                }
+              }}
+            >
+              Refresh
+            </Button>
+            
+            <Button
+              variant="contained"
+              startIcon={<AddIcon />}
+              onClick={handleOpenDialog}
+              sx={{
+                background: 'linear-gradient(135deg, #1a365d 0%, #0f2444 100%)',
+                color: '#FFFFFF',
+                '&:hover': {
+                  background: 'linear-gradient(135deg, #2d5a87 0%, #1a365d 100%)',
+                  color: '#FFFFFF',
+                  transform: 'translateY(-1px)',
+                  boxShadow: '0 4px 12px rgba(26, 54, 93, 0.3)',
+                }
+              }}
+            >
+              Assign Camera
+            </Button>
+          </Box>
         </Box>
-      </Box>
 
-      <TableContainer component={Paper}>
-        <Table>
-          <TableHead>
-            <TableRow>
-              <TableCell>User</TableCell>
-              <TableCell>Role</TableCell>
-              <TableCell>Camera</TableCell>
-              <TableCell>Location</TableCell>
-              <TableCell>Access Level</TableCell>
-              <TableCell align="right">Actions</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {loading && (!Array.isArray(assignments) || assignments.length === 0) ? (
+        <TableContainer component={Paper}>
+          <Table>
+            <TableHead>
               <TableRow>
-                <TableCell colSpan={6} align="center">Loading assignments...</TableCell>
+                <TableCell>User</TableCell>
+                <TableCell>Role</TableCell>
+                <TableCell>Camera</TableCell>
+                <TableCell>Location</TableCell>
+                <TableCell>Access Level</TableCell>
+                <TableCell align="right">Actions</TableCell>
               </TableRow>
-            ) : (!Array.isArray(assignments) || assignments.length === 0) ? (
-              <TableRow>
-                <TableCell colSpan={6} align="center">No camera assignments found</TableCell>
-              </TableRow>
-            ) : (
-              (rowsPerPage > 0
-                ? (Array.isArray(assignments) ? assignments.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage) : [])
-                : (Array.isArray(assignments) ? assignments : [])
-              ).map((assignment, index) => {
-                const accessLevel = getAccessLevelDisplay(assignment.accessLevel);
-                return (
-                  <TableRow key={`${assignment.userId}-${assignment.cameraId}-${index}`}>
-                    <TableCell>
-                      <Box display="flex" alignItems="center">
-                        <PersonIcon sx={{ mr: 1, fontSize: 16 }} />
-                        {assignment.username}
-                        <Typography variant="caption" sx={{ ml: 1, color: 'text.secondary' }}>
-                          ({assignment.email})
-                        </Typography>
-                      </Box>
-                    </TableCell>
-                    <TableCell>
-                      <Chip 
-                        size="small"
-                        label={assignment.role.charAt(0).toUpperCase() + assignment.role.slice(1)}
-                        color={assignment.role === 'admin' ? 'error' : 'primary'}
-                        variant="outlined"
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <Box display="flex" alignItems="center">
-                        <VideocamIcon sx={{ mr: 1, fontSize: 16 }} />
-                        {assignment.cameraName}
-                      </Box>
-                    </TableCell>
-                    <TableCell>{assignment.cameraLocation}</TableCell>
-                    <TableCell>
-                      <Chip 
-                        size="small"
-                        label={accessLevel.text}
-                        color={accessLevel.color}
-                      />
-                    </TableCell>
-                    <TableCell align="right">
-                      <IconButton 
-                        size="small" 
-                        color="error" 
-                        onClick={() => deleteAssignment(assignment.userId, assignment.cameraId)}
-                      >
-                        <DeleteIcon fontSize="small" />
-                      </IconButton>
-                    </TableCell>
-                  </TableRow>
-                );
-              })
-            )}
-          </TableBody>
-        </Table>
-        <TablePagination
-          rowsPerPageOptions={[5, 10, 25, { label: 'All', value: -1 }]}
-          component="div"
-          count={Array.isArray(assignments) ? assignments.length : 0}
-          rowsPerPage={rowsPerPage}
-          page={page}
-          onPageChange={handleChangePage}
-          onRowsPerPageChange={handleChangeRowsPerPage}
-        />
-      </TableContainer>
+            </TableHead>
+            <TableBody>
+              {loading && (!Array.isArray(assignments) || assignments.length === 0) ? (
+                <TableRow>
+                  <TableCell colSpan={6} align="center">Loading assignments...</TableCell>
+                </TableRow>
+              ) : (!Array.isArray(assignments) || assignments.length === 0) ? (
+                <TableRow>
+                  <TableCell colSpan={6} align="center">No camera assignments found</TableCell>
+                </TableRow>
+              ) : (
+                (rowsPerPage > 0
+                  ? (Array.isArray(assignments) ? assignments.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage) : [])
+                  : (Array.isArray(assignments) ? assignments : [])
+                ).map((assignment, index) => {
+                  const accessLevel = getAccessLevelDisplay(assignment.accessLevel);
+                  return (
+                    <TableRow key={`${assignment.userId}-${assignment.cameraId}-${index}`}>
+                      <TableCell>
+                        <Box display="flex" alignItems="center">
+                          <PersonIcon sx={{ mr: 1, fontSize: 16 }} />
+                          {assignment.username}
+                          <Typography variant="caption" sx={{ ml: 1, color: 'text.secondary' }}>
+                            ({assignment.email})
+                          </Typography>
+                        </Box>
+                      </TableCell>
+                      <TableCell>
+                        <Chip 
+                          size="small"
+                          label={assignment.role.charAt(0).toUpperCase() + assignment.role.slice(1)}
+                          color={assignment.role === 'admin' ? 'error' : 'secondary'}
+                          // color={accessLevel.color}
+                          
+                        />
+                      </TableCell>
+                      <TableCell>
+                        <Box display="flex" alignItems="center">
+                          <VideocamIcon sx={{ mr: 1, fontSize: 16 }} />
+                          {assignment.cameraName}
+                        </Box>
+                      </TableCell>
+                      <TableCell>{assignment.cameraLocation}</TableCell>
+                      <TableCell>
+                        <Chip 
+                          size="small"
+                          label={accessLevel.text}
+                          color={accessLevel.color}
+                        />
+                      </TableCell>
+                      <TableCell align="right">
+                        <IconButton 
+                          size="small" 
+                          color="error" 
+                          onClick={() => deleteAssignment(assignment.userId, assignment.cameraId)}
+                        >
+                          <DeleteIcon fontSize="small" />
+                        </IconButton>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
+              )}
+            </TableBody>
+          </Table>
+          <TablePagination
+            rowsPerPageOptions={[5, 10, 25, { label: 'All', value: -1 }]}
+            component="div"
+            count={Array.isArray(assignments) ? assignments.length : 0}
+            rowsPerPage={rowsPerPage}
+            page={page}
+            onPageChange={handleChangePage}
+            onRowsPerPageChange={handleChangeRowsPerPage}
+          />
+        </TableContainer>
 
-      {/* Assign Camera Dialog */}
-      <Dialog open={openDialog} onClose={handleCloseDialog} maxWidth="sm" fullWidth>
-        <DialogTitle>Assign Camera to User</DialogTitle>
-        <DialogContent>
-          <Grid container spacing={2} sx={{ mt: 1 }}>
-            <Grid item xs={12}>
-              <FormControl fullWidth>
-                <InputLabel>User</InputLabel>
-                <Select
-                  name="userId"
-                  value={formData.userId}
-                  label="User"
-                  onChange={handleInputChange}
-                >
-                  {Array.isArray(users) && users.map(user => (
-                    <MenuItem key={user._id} value={user._id}>
-                      {user.username} ({user.email}) - {user.role}
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
+        {/* Assign Camera Dialog */}
+        <Dialog open={openDialog} onClose={handleCloseDialog} maxWidth="sm" fullWidth>
+          <DialogTitle>Assign Camera to User</DialogTitle>
+          <DialogContent>
+            <Grid container spacing={2} sx={{ mt: 1 }}>
+              <Grid item xs={12}>
+                <FormControl fullWidth>
+                  <InputLabel>User</InputLabel>
+                  <Select
+                    name="userId"
+                    value={formData.userId}
+                    label="User"
+                    onChange={handleInputChange}
+                  >
+                    {Array.isArray(users) && users.map(user => (
+                      <MenuItem key={user._id} value={user._id}>
+                        {user.username} ({user.email}) - {user.role}
+                      </MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+              </Grid>
+              <Grid item xs={12}>
+                <FormControl fullWidth>
+                  <InputLabel>Camera</InputLabel>
+                  <Select
+                    name="cameraId"
+                    value={formData.cameraId}
+                    label="Camera"
+                    onChange={handleInputChange}
+                  >
+                    {Array.isArray(cameras) && cameras.map(camera => (
+                      <MenuItem key={camera._id} value={camera._id}>
+                        {camera.name} - {camera.location}
+                      </MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+              </Grid>
+              <Grid item xs={12}>
+                <FormControl fullWidth>
+                  <InputLabel>Access Level</InputLabel>
+                  <Select
+                    name="accessLevel"
+                    value={formData.accessLevel}
+                    label="Access Level"
+                    onChange={handleInputChange}
+                  >
+                    <MenuItem value="view">View Only</MenuItem>
+                    <MenuItem value="manage">Manage</MenuItem>
+                    <MenuItem value="admin">Admin</MenuItem>
+                  </Select>
+                </FormControl>
+              </Grid>
             </Grid>
-            <Grid item xs={12}>
-              <FormControl fullWidth>
-                <InputLabel>Camera</InputLabel>
-                <Select
-                  name="cameraId"
-                  value={formData.cameraId}
-                  label="Camera"
-                  onChange={handleInputChange}
-                >
-                  {Array.isArray(cameras) && cameras.map(camera => (
-                    <MenuItem key={camera._id} value={camera._id}>
-                      {camera.name} - {camera.location}
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-            </Grid>
-            <Grid item xs={12}>
-              <FormControl fullWidth>
-                <InputLabel>Access Level</InputLabel>
-                <Select
-                  name="accessLevel"
-                  value={formData.accessLevel}
-                  label="Access Level"
-                  onChange={handleInputChange}
-                >
-                  <MenuItem value="view">View Only</MenuItem>
-                  <MenuItem value="manage">Manage</MenuItem>
-                  <MenuItem value="admin">Admin</MenuItem>
-                </Select>
-              </FormControl>
-            </Grid>
-          </Grid>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={handleCloseDialog}>Cancel</Button>
-          <Button
-            onClick={createAssignment}
-            variant="contained"
-            color="primary"
-            disabled={loading || !formData.userId || !formData.cameraId}
-            sx={{ color: '#FFFFFF' }}
-          >
-            {loading ? 'Assigning...' : 'Assign Camera'}
-          </Button>
-        </DialogActions>
-      </Dialog>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={handleCloseDialog}>Cancel</Button>
+            <Button
+              onClick={createAssignment}
+              variant="contained"
+              color="primary"
+              disabled={loading || !formData.userId || !formData.cameraId}
+              sx={{ color: '#FFFFFF' }}
+            >
+              {loading ? 'Assigning...' : 'Assign Camera'}
+            </Button>
+          </DialogActions>
+        </Dialog>
 
-      {/* Notification Snackbar */}
-      <Snackbar
-        open={notification.open}
-        autoHideDuration={6000}
-        onClose={handleCloseNotification}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-      >
-        <Alert 
-          onClose={handleCloseNotification} 
-          severity={notification.severity} 
-          sx={{ width: '100%' }}
+        {/* Notification Snackbar */}
+        <Snackbar
+          open={notification.open}
+          autoHideDuration={6000}
+          onClose={handleCloseNotification}
+          anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
         >
-          {notification.message}
-        </Alert>
-      </Snackbar>
-    </Box>
+          <Alert 
+            onClose={handleCloseNotification} 
+            severity={notification.severity} 
+            sx={{ width: '100%' }}
+          >
+            {notification.message}
+          </Alert>
+        </Snackbar>
+      </Paper>
+    </Container>
   );
 };
 

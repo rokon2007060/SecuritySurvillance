@@ -24,10 +24,10 @@ const EnhancedVideoPlayer = ({
   
   // Style for the severity indicator
   const getSeverityColor = (level) => {
-    switch(level) {
-      case 'high': return '#dc3545'; // Red
-      case 'medium': return '#ffc107'; // Yellow
-      default: return '#28a745'; // Green
+    switch (level?.toLowerCase()) {
+      case 'high': return '#e53e3e'; // Red
+      case 'medium': return '#ed8936'; // Amber
+      default: return '#38a169'; // Green
     }
   };
 
@@ -418,7 +418,7 @@ const EnhancedVideoPlayer = ({
           position: 'absolute',
           top: 8,
           right: 8,
-          backgroundColor: 'rgba(255, 152, 0, 0.9)',
+          backgroundColor: 'rgba(237, 137, 54, 0.9)',
           color: 'white',
           padding: '4px 8px',
           borderRadius: 1,

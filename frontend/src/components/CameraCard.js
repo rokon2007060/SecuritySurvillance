@@ -32,7 +32,7 @@ const CameraCard = ({ camera, onViewStream, onEditCamera, onDeleteCamera }) => {
 
   return (
     <>
-      <Card variant="outlined" sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+      <Card variant="outlined" sx={{ height: '100%', display: 'flex', flexDirection: 'column' , bgcolor: 'darkgray'}}>
         <CardHeader
           avatar={<VideocamIcon />}
           title={camera.name}

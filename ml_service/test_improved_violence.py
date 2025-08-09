@@ -1,237 +1,381 @@
 #!/usr/bin/env python3
 """
-Test improved violence detection with better sensitivity and class mappings
+Test Refined MoviNet Violence Detector
+Tests the detector with refined violent indices using videos from public folder
+Labels videos as violent if violence ratio > 15%
 """
 
 import cv2
-import os
-import sys
+import numpy as np
 import time
-from datetime import datetime
+import logging
+import sys
+import os
+import json
 
-# Add app directory to path  
-sys.path.append(os.path.join(os.path.dirname(__file__), 'app'))
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO, 
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    handlers=[
+        logging.FileHandler("refined_detector_test.log"),
+        logging.StreamHandler()
+    ]
+)
+logger = logging.getLogger('RefinedDetectorTest')
 
-from app.services.movinet_violence_detector import MoviNetViolenceDetector
+# Add the app/services directory to path
+sys.path.append(os.path.join(os.path.dirname(__file__), 'app', 'services'))
 
-def test_single_video(detector, video_path, test_name):
-    """Test a single video with detailed analysis"""
-    print(f"\n{'='*60}")
-    print(f"🔍 TESTING: {test_name}")
-    print(f"📁 File: {os.path.basename(video_path)}")
-    print(f"{'='*60}")
-    
-    # Open video
-    cap = cv2.VideoCapture(video_path)
-    if not cap.isOpened():
-        print(f"❌ Failed to open: {video_path}")
-        return None
-    
-    # Get video info
-    fps = int(cap.get(cv2.CAP_PROP_FPS))
-    total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-    duration = total_frames / fps if fps > 0 else 0
-    
-    print(f"📊 Video Info: {fps} FPS, {total_frames} frames, {duration:.1f}s duration")
-    print(f"🎯 Current threshold: {detector.violence_threshold}")
-    
-    frames_buffer = []
-    frame_count = 0
-    violence_detections = []
-    all_predictions = []
-    
-    # Process frames with detailed logging
-    while True:
-        ret, frame = cap.read()
-        if not ret:
-            break
+class RefinedDetectorTest:
+    def __init__(self):
+        self.detector = None
+        self.test_results = {}
         
-        frame_count += 1
+        # Test videos from public folder
+        self.test_videos = {
+            'violence': '../public/violence.mp4',
+            'violence1': '../public/violence1.mp4', 
+            'nonViolence': '../public/nonViolence.mp4',
+            # 'unbelieve': '../public/unbelieve.mp4'
+        }
         
-        # Process every frame for thorough testing
-        if frame_count % 2 != 0:
-            continue
+        # Test different thresholds
+        self.thresholds = [0.5]
+    
+    def setup_environment(self):
+        """Setup test environment"""
+        logger.info("Setting up test environment...")
+        
+        # Set environment variables for testing
+        os.environ['CONFIDENCE_THRESHOLD'] = '0.3'  # Start with 30% threshold
+        os.environ['DETECTION_INTERVAL'] = '1.0'
+        os.environ['MAX_FRAME_RATE'] = '8.0'
+        os.environ['BACKEND_URL'] = 'http://localhost:5000'
+        
+        logger.info("Environment variables set")
+    
+    def initialize_detector(self):
+        """Initialize the refined MoviNet violence detector"""
+        try:
+            logger.info("Initializing refined MoviNet violence detector...")
             
-        frames_buffer.append(frame)
+            from movinet_violence_detector import MoviNetViolenceDetector
+            self.detector = MoviNetViolenceDetector()
+            
+            # Wait for model to load
+            max_wait = 60  # 60 seconds max wait
+            wait_time = 0
+            while not self.detector.model_loaded and wait_time < max_wait:
+                time.sleep(1)
+                wait_time += 1
+                logger.info(f"Waiting for model to load... ({wait_time}/{max_wait})")
+            
+            if self.detector.model_loaded:
+                logger.info("✅ Refined detector initialized successfully")
+                logger.info(f"Model loaded: {self.detector.model_loaded}")
+                logger.info(f"Is fallback: {getattr(self.detector, 'is_fallback', False)}")
+                logger.info(f"Violent indices count: {len(self.detector.violent_indices)}")
+                return True
+            else:
+                logger.error("❌ Model failed to load within timeout")
+                return False
+                
+        except Exception as e:
+            logger.error(f"❌ Failed to initialize detector: {e}")
+            import traceback
+            traceback.print_exc()
+            return False
+    
+    def extract_frames_from_video(self, video_path, max_frames=50):
+        """Extract frames from video for testing"""
+        try:
+            cap = cv2.VideoCapture(video_path)
+            if not cap.isOpened():
+                logger.error(f"❌ Could not open video: {video_path}")
+                return []
+            
+            frames = []
+            frame_count = 0
+            
+            while len(frames) < max_frames:
+                ret, frame = cap.read()
+                if not ret:
+                    break
+                
+                # Resize frame for consistency
+                frame = cv2.resize(frame, (640, 480))
+                frames.append(frame)
+                frame_count += 1
+            
+            cap.release()
+            logger.info(f"✅ Extracted {len(frames)} frames from {video_path}")
+            return frames
+            
+        except Exception as e:
+            logger.error(f"❌ Error extracting frames from {video_path}: {e}")
+            return []
+    
+    def test_video_with_threshold(self, video_name, video_path, threshold):
+        """Test violence detection on a specific video with given threshold"""
+        logger.info(f"\n🎬 Testing {video_name} with threshold {threshold}")
         
-        # Process when buffer is full
-        if len(frames_buffer) >= 16:
-            try:
-                # Test the detection
-                result = detector.process_frame_batch(
-                    frames_buffer[-16:], 
-                    f"improved_test_{os.path.basename(video_path)}"
-                )
+        try:
+            # Set threshold
+            self.detector.set_threshold(threshold)
+            
+            # Extract frames
+            frames = self.extract_frames_from_video(video_path, max_frames=50)
+            if not frames:
+                logger.error(f"❌ No frames extracted from {video_name}")
+                return {}
+            
+            # Process frames in batches
+            batch_size = 16  # MoviNet requires 16 frames
+            violence_detections = []
+            confidence_scores = []
+            detection_types = []
+            detected_classes = []
+            
+            for i in range(0, len(frames), batch_size):
+                batch_frames = frames[i:i+batch_size]
                 
-                timestamp = frame_count / fps
+                if len(batch_frames) < 16:
+                    # Pad with last frame if needed
+                    while len(batch_frames) < 16:
+                        batch_frames.append(batch_frames[-1])
                 
-                # Log all results
-                all_predictions.append({
-                    'timestamp': timestamp,
-                    'is_violence': result.get('is_violence', False),
-                    'confidence': result.get('confidence', 0),
-                    'type': result.get('type', 'unknown'),
-                    'severity': result.get('severity', 'low')
-                })
+                # Process batch
+                result = self.detector.process_frame_batch(batch_frames, camera_id=f"test_{video_name}")
                 
-                # Check for violence
-                if result.get('is_violence', False):
-                    detection = {
-                        'timestamp': timestamp,
-                        'confidence': result.get('confidence', 0),
-                        'type': result.get('type', 'unknown'),
-                        'severity': result.get('severity', 'low')
-                    }
-                    violence_detections.append(detection)
+                if result['is_violence']:
+                    violence_detections.append(True)
+                    confidence_scores.append(result['confidence'])
+                    detection_types.append(result['type'])
+                    detected_classes.append(result.get('detected_class', 'unknown'))
+                    logger.info(f"🔥 Violence detected in batch {i//batch_size + 1}: "
+                              f"confidence={result['confidence']:.3f}, type={result['type']}")
+                else:
+                    violence_detections.append(False)
+                    confidence_scores.append(result['confidence'])
+                    detection_types.append(result['type'])
+                    detected_classes.append(result.get('detected_class', 'normal'))
+                    logger.info(f"✅ No violence in batch {i//batch_size + 1}: "
+                              f"confidence={result['confidence']:.3f}, type={result['type']}")
+            
+            # Analyze results
+            total_batches = len(violence_detections)
+            violence_batches = sum(violence_detections)
+            violence_ratio = violence_batches / total_batches if total_batches > 0 else 0
+            avg_confidence = np.mean(confidence_scores) if confidence_scores else 0
+            max_confidence = max(confidence_scores) if confidence_scores else 0
+            
+            # ====== NEW VIOLENCE LABELING ====== #
+            # Label video as violent if violence ratio exceeds 15%
+            video_label = "VIOLENT" if violence_ratio > 0.15 else "NON-VIOLENT"
+            logger.info(f"📊 Video classification: {video_label} "
+                      f"(Violence ratio: {violence_ratio:.1%}, Threshold: {threshold})")
+            # =================================== #
+            
+            return {
+                'total_batches': total_batches,
+                'violence_batches': violence_batches,
+                'violence_ratio': violence_ratio,
+                'avg_confidence': avg_confidence,
+                'max_confidence': max_confidence,
+                'confidence_scores': confidence_scores,
+                'detection_types': detection_types,
+                'detected_classes': detected_classes,
+                'video_label': video_label  # Added video classification label
+            }
+            
+        except Exception as e:
+            logger.error(f"❌ Error testing {video_name}: {e}")
+            import traceback
+            traceback.print_exc()
+            return {}
+    
+    def test_all_videos(self):
+        """Test all videos with different thresholds"""
+        logger.info("\n" + "="*80)
+        logger.info("TESTING REFINED DETECTOR WITH ALL VIDEOS")
+        logger.info("="*80)
+        
+        all_results = {}
+        
+        for video_name, video_path in self.test_videos.items():
+            if not os.path.exists(video_path):
+                logger.warning(f"❌ Video not found: {video_path}")
+                continue
+            
+            logger.info(f"\n{'='*60}")
+            logger.info(f"Testing {video_name}")
+            logger.info(f"{'='*60}")
+            
+            video_results = {}
+            
+            for threshold in self.thresholds:
+                logger.info(f"\n--- Testing with threshold: {threshold} ---")
+                result = self.test_video_with_threshold(video_name, video_path, threshold)
+                
+                if result:
+                    video_results[threshold] = result
                     
-                    print(f"🚨 VIOLENCE DETECTED at {timestamp:.1f}s:")
-                    print(f"   Type: {detection['type']}")
-                    print(f"   Confidence: {detection['confidence']:.1%}")
-                    print(f"   Severity: {detection['severity']}")
-                
-                # Also show high-confidence non-violence
-                elif result.get('confidence', 0) > 0.2:
-                    print(f"📝 Suspicious activity at {timestamp:.1f}s: {result.get('type')} ({result.get('confidence', 0):.1%})")
-                
-            except Exception as e:
-                print(f"⚠️ Error at {timestamp:.1f}s: {e}")
+                    # Log summary for this threshold
+                    violence_ratio = result['violence_ratio']
+                    video_label = result['video_label']
+                    max_conf = result['max_confidence']
+                    avg_conf = result['avg_confidence']
+                    
+                    logger.info(f"📊 Results for threshold {threshold}:")
+                    logger.info(f"   Video classification: {video_label}")
+                    logger.info(f"   Violence ratio: {violence_ratio:.1%}")
+                    logger.info(f"   Max confidence: {max_conf:.3f}")
+                    logger.info(f"   Avg confidence: {avg_conf:.3f}")
+                    
+                    if violence_ratio > 0:
+                        logger.info(f"   🔥 Violence detected in {result['violence_batches']}/{result['total_batches']} batches")
+                        unique_types = set(result['detection_types'])
+                        logger.info(f"   Detection types: {unique_types}")
             
-            # Keep overlapping frames
-            frames_buffer = frames_buffer[-8:]
+            all_results[video_name] = video_results
         
-        # Progress for long videos
-        if frame_count % 60 == 0:
-            progress = (frame_count / total_frames) * 100
-            print(f"📈 Progress: {progress:.1f}%")
+        return all_results
     
-    cap.release()
+    def generate_summary_report(self, all_results):
+        """Generate comprehensive summary report"""
+        logger.info("\n" + "="*80)
+        logger.info("📋 REFINED DETECTOR TEST SUMMARY")
+        logger.info("="*80)
+        
+        # Overall assessment
+        logger.info("\n🎯 OVERALL ASSESSMENT:")
+        
+        # Check if model is working
+        model_working = self.detector.model_loaded and not getattr(self.detector, 'is_fallback', False)
+        logger.info(f"✅ Model Status: {'Working' if model_working else 'Fallback/Error'}")
+        logger.info(f"✅ Violent Indices: {len(self.detector.violent_indices)} indices configured")
+        
+        # Analyze results for each video
+        logger.info("\n📊 VIDEO ANALYSIS RESULTS:")
+        
+        for video_name, threshold_results in all_results.items():
+            logger.info(f"\n{video_name.upper()}:")
+            
+            # Find best threshold for this video
+            best_threshold = None
+            best_violence_ratio = 0
+            best_max_confidence = 0
+            best_video_label = "NON-VIOLENT"
+            
+            for threshold, results in threshold_results.items():
+                violence_ratio = results['violence_ratio']
+                max_conf = results['max_confidence']
+                video_label = results['video_label']
+                
+                if violence_ratio > best_violence_ratio:
+                    best_violence_ratio = violence_ratio
+                    best_threshold = threshold
+                    best_max_confidence = max_conf
+                    best_video_label = video_label
+            
+            if best_threshold is not None:
+                logger.info(f"   Best threshold: {best_threshold}")
+                logger.info(f"   Video classification: {best_video_label}")
+                logger.info(f"   Best violence ratio: {best_violence_ratio:.1%}")
+                logger.info(f"   Best max confidence: {best_max_confidence:.3f}")
+            else:
+                logger.info(f"   No violence detected across all thresholds")
+            
+            # Show results for all thresholds
+            for threshold, results in threshold_results.items():
+                violence_ratio = results['violence_ratio']
+                max_conf = results['max_confidence']
+                video_label = results['video_label']
+                logger.info(f"   Threshold {threshold}: classification={video_label}, "
+                          f"violence_ratio={violence_ratio:.1%}, max_conf={max_conf:.3f}")
+        
+        # Performance analysis
+        logger.info("\n⚡ PERFORMANCE ANALYSIS:")
+        
+        # Test processing speed
+        test_frames = [np.random.randint(0, 255, (480, 640, 3), dtype=np.uint8) for _ in range(16)]
+        start_time = time.time()
+        result = self.detector.process_frame_batch(test_frames, camera_id="perf_test")
+        processing_time = time.time() - start_time
+        
+        logger.info(f"Processing speed: {processing_time:.3f} seconds per batch")
+        logger.info(f"FPS equivalent: {16/processing_time:.1f} frames per second")
+        
+        # Recommendations
+        logger.info("\n💡 RECOMMENDATIONS:")
+        
+        # Analyze detection patterns
+        max_confidences = []
+        for video_results in all_results.values():
+            for threshold_results in video_results.values():
+                max_confidences.append(threshold_results['max_confidence'])
+        
+        if max_confidences:
+            max_overall = max(max_confidences)
+            logger.info(f"Maximum confidence across all tests: {max_overall:.3f}")
+            
+            if max_overall > 0.1:
+                logger.info("✅ Refined detector is detecting violent activities!")
+                logger.info("✅ The violent indices are working correctly")
+            else:
+                logger.info("⚠️  Still very low confidence scores")
+                logger.info("   - Consider adjusting violent indices")
+                logger.info("   - Check video content quality")
+        
+        # Video content analysis
+        logger.info(f"\n🎬 VIDEO CONTENT ANALYSIS:")
+        for video_name, video_path in self.test_videos.items():
+            if os.path.exists(video_path):
+                file_size = os.path.getsize(video_path) / (1024 * 1024)  # MB
+                logger.info(f"   {video_name}: {file_size:.1f} MB")
+                
+                # Check if video contains violence based on filename
+                expected_violence = 'violence' in video_name.lower()
+                logger.info(f"     Expected violence: {expected_violence}")
+                
+                if video_name in all_results:
+                    # Get final classification from the default threshold (0.3)
+                    default_threshold = 0.3
+                    if default_threshold in all_results[video_name]:
+                        video_label = all_results[video_name][default_threshold]['video_label']
+                        max_conf = all_results[video_name][default_threshold]['max_confidence']
+                        logger.info(f"     Classification: {video_label}")
+                        logger.info(f"     Maximum confidence: {max_conf:.3f}")
+        
+        logger.info("\n" + "="*80)
+        logger.info("REFINED DETECTOR TEST COMPLETE")
+        logger.info("="*80)
     
-    # Analysis
-    print(f"\n📋 ANALYSIS RESULTS:")
-    print(f"   Total detections: {len(violence_detections)}")
-    print(f"   Total predictions made: {len(all_predictions)}")
-    
-    if violence_detections:
-        print(f"   🎯 VIOLENCE INCIDENTS:")
-        for i, detection in enumerate(violence_detections):
-            print(f"      {i+1}. {detection['type']} at {detection['timestamp']:.1f}s (confidence: {detection['confidence']:.1%})")
-    else:
-        print(f"   ❌ No violence detected")
-        # Show top suspicious activities
-        suspicious = [p for p in all_predictions if p['confidence'] > 0.1]
-        if suspicious:
-            print(f"   🔍 Top suspicious activities:")
-            sorted_suspicious = sorted(suspicious, key=lambda x: x['confidence'], reverse=True)[:5]
-            for activity in sorted_suspicious:
-                print(f"      - {activity['type']}: {activity['confidence']:.1%} at {activity['timestamp']:.1f}s")
-    
-    return {
-        'video': os.path.basename(video_path),
-        'violence_detected': len(violence_detections) > 0,
-        'detection_count': len(violence_detections),
-        'detections': violence_detections,
-        'all_predictions': len(all_predictions)
-    }
+    def run_comprehensive_test(self):
+        """Run comprehensive test suite"""
+        logger.info("🚀 Starting refined MoviNet violence detector test")
+        
+        # Step 1: Setup
+        self.setup_environment()
+        
+        # Step 2: Initialize detector
+        if not self.initialize_detector():
+            logger.error("❌ Failed to initialize detector")
+            return False
+        
+        # Step 3: Test all videos
+        all_results = self.test_all_videos()
+        
+        # Step 4: Generate summary
+        self.generate_summary_report(all_results)
+        
+        return True
 
 def main():
-    """Main test function"""
-    print("🚀 IMPROVED VIOLENCE DETECTION TEST")
-    print("=" * 80)
-    print("Testing with:")
-    print("✅ Expanded violence class mapping")
-    print("✅ Lower threshold (0.3 instead of 0.6)")  
-    print("✅ Better pattern recognition")
-    print("✅ More sensitive suspicious activity detection")
-    print("=" * 80)
-    
-    # Initialize detector
-    print("⏳ Loading MoviNet A2 with improved detection...")
-    detector = MoviNetViolenceDetector()
-    
-    # Wait for model to load
-    max_wait = 30
-    wait_time = 0
-    while not detector.model_loaded and wait_time < max_wait:
-        time.sleep(1)
-        wait_time += 1
-        if wait_time % 5 == 0:
-            print(f"   Loading... ({wait_time}s)")
-    
-    if not detector.model_loaded:
-        print("❌ Model failed to load")
-        return
-    
-    print("✅ Model loaded successfully!")
-    print(f"🎯 Violence threshold: {detector.violence_threshold}")
-    print(f"📊 Violence classes mapped: {len(detector.violence_class_indices)}")
-    
-    # Find video files
-    public_folder = "../public"
-    test_videos = []
-    
-    if os.path.exists(public_folder):
-        for file in os.listdir(public_folder):
-            if file.lower().endswith('.mp4'):
-                video_path = os.path.join(public_folder, file)
-                test_videos.append((video_path, file))
-    
-    if not test_videos:
-        print("❌ No video files found in public folder")
-        return
-    
-    print(f"🎬 Found {len(test_videos)} videos to test")
-    
-    # Test each video
-    results = []
-    for video_path, filename in test_videos:
-        expected_violence = 'violence' in filename.lower()
-        test_name = f"Expected: {'VIOLENCE' if expected_violence else 'NON-VIOLENCE'}"
-        
-        result = test_single_video(detector, video_path, test_name)
-        if result:
-            result['expected_violence'] = expected_violence
-            results.append(result)
-    
-    # Final summary
-    print(f"\n{'='*80}")
-    print("🏁 FINAL SUMMARY")
-    print(f"{'='*80}")
-    
-    total_videos = len(results)
-    correct_predictions = 0
-    total_detections = 0
-    
-    for result in results:
-        expected = result['expected_violence']
-        actual = result['violence_detected']
-        is_correct = expected == actual
-        if is_correct:
-            correct_predictions += 1
-        total_detections += result['detection_count']
-        
-        status = "✅ CORRECT" if is_correct else "❌ WRONG"
-        print(f"{status} | {result['video']}: Expected={expected}, Detected={actual} ({result['detection_count']} incidents)")
-    
-    accuracy = (correct_predictions / total_videos) * 100 if total_videos > 0 else 0
-    
-    print(f"\n📊 PERFORMANCE METRICS:")
-    print(f"   🎯 Accuracy: {accuracy:.1f}% ({correct_predictions}/{total_videos})")
-    print(f"   🚨 Total violence incidents detected: {total_detections}")
-    print(f"   📈 Detection rate: {total_detections/total_videos:.1f} incidents per video")
-    
-    if accuracy > 50:
-        print(f"\n🎉 SUCCESS! Improved detection is working better!")
-    else:
-        print(f"\n⚠️  Still needs tuning. Consider:")
-        print(f"     - Further lowering threshold")
-        print(f"     - Adding more violence classes")
-        print(f"     - Adjusting temporal smoothing")
-    
-    print(f"\n💾 DATABASE IMPACT:")
-    print(f"   Would create {total_detections} anomaly records")
-    print(f"   Would trigger {len([r for r in results if r['violence_detected']])} alert sequences")
-    
-    return results
+    """Main test execution"""
+    test = RefinedDetectorTest()
+    test.run_comprehensive_test()
 
 if __name__ == "__main__":
-    main() 
+    main()

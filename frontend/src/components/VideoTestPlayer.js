@@ -210,13 +210,13 @@ const VideoTestPlayer = ({ open, onClose, testVideo = 'violence.mp4' }) => {
                       backgroundColor: 'rgba(0, 0, 0, 0.8)',
                       color: 'white',
                       borderRadius: 1,
-                      border: activeDetection.severity === 'high' ? '2px solid #ff0000' : 
-                             activeDetection.severity === 'medium' ? '2px solid #ff9900' : 
-                             '2px solid #ffff00',
+                      border: activeDetection.severity === 'high' ? '2px solid #e53e3e' : 
+                             activeDetection.severity === 'medium' ? '2px solid #ed8936' : 
+                             '2px solid #38a169',
                       zIndex: 10
                     }}
                   >
-                    <Typography variant="h6" sx={{ fontWeight: 'bold', color: '#ff4444' }}>
+                    <Typography variant="h6" sx={{ fontWeight: 'bold', color: '#e53e3e' }}>
                       🚨 {activeDetection.type.toUpperCase()} DETECTED!
                     </Typography>
                     <Typography variant="body2">
@@ -254,7 +254,7 @@ const VideoTestPlayer = ({ open, onClose, testVideo = 'violence.mp4' }) => {
             </Box>
             
             {/* Video Controls */}
-            <Box sx={{ p: 2, backgroundColor: '#f5f5f5' }}>
+            <Paper variant="outlined" sx={{ p: 2, backgroundColor: '#f7fafc' }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
                 <Button
                   variant="contained"
@@ -267,7 +267,7 @@ const VideoTestPlayer = ({ open, onClose, testVideo = 'violence.mp4' }) => {
                 </Button>
                 
                 <Button
-                  variant="outlined"
+                  // variant="outlined"
                   startIcon={<ReplayIcon />}
                   onClick={handleRestart}
                   disabled={!videoLoaded || loading}
@@ -281,13 +281,12 @@ const VideoTestPlayer = ({ open, onClose, testVideo = 'violence.mp4' }) => {
                 </Typography>
               </Box>
               
-              {/* Progress bar */}
               <LinearProgress 
                 variant="determinate" 
-                value={duration > 0 ? (currentTime / duration) * 100 : 0}
+                value={(currentTime / duration) * 100} 
                 sx={{ height: 6, borderRadius: 3 }}
               />
-            </Box>
+            </Paper>
           </Paper>
         </Box>
         
@@ -342,7 +341,7 @@ const VideoTestPlayer = ({ open, onClose, testVideo = 'violence.mp4' }) => {
                             <Chip 
                               label={detection.severity}
                               size="small"
-                              variant="outlined"
+                              // variant="outlined"
                             />
                           </Box>
                         }

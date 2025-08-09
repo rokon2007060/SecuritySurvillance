@@ -36,7 +36,8 @@ import {
   Message as MessageIcon,
   VideoCall as VideoCallIcon,
   Videocam as VideocamIcon,
-  Security as SecurityIcon
+  Security as SecurityIcon,
+  Add as AddIcon
 } from '@mui/icons-material';
 import axios from 'axios';
 import { useUser } from '../contexts/UserContext';
@@ -209,118 +210,147 @@ const GatekeeperDashboard = () => {
   };
 
   return (
-    <Container maxWidth="xl" sx={{ mt: 4, mb: 4 }}>
-      <Box sx={{ mb: 3, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Box>
-          <Typography variant="h4" gutterBottom display="flex" alignItems="center">
-            <MeetingRoomIcon sx={{ mr: 1 }} />
-            Gatekeeper Dashboard
-          </Typography>
-          
-          <Typography variant="subtitle1" color="textSecondary" gutterBottom>
-            Welcome, {user?.firstName || user?.username || 'Gatekeeper'} | Current Time: {currentTime.toLocaleString()}
-          </Typography>
+    <Container maxWidth={false}>
+      <Paper sx={{ 
+        background: 'linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)',
+        border: '1px solid #e2e8f0',
+        borderRadius: '16px',
+        boxShadow: '0 8px 32px rgba(0, 0, 0, 0.1)',
+        overflow: 'hidden'
+      }}>
+        <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
+          <Tabs 
+            value={selectedTab} 
+            onChange={handleTabChange} 
+            sx={{
+              '& .MuiTab-root': {
+                fontWeight: 600,
+                color: '#4a5568',
+                '&.Mui-selected': {
+                  color: '#1a365d',
+                }
+              },
+              '& .MuiTabs-indicator': {
+                backgroundColor: '#1a365d',
+              }
+            }}
+          >
+            <Tab label="Entrance Monitoring" />
+            <Tab label="Access Requests" />
+            <Tab label="Live Cameras" />
+            <Tab label="Messaging" />
+          </Tabs>
         </Box>
-        
-        <Button
-          variant="contained"
-          color="primary"
-          onClick={handleNewAccessRequest}
-          startIcon={<SecurityIcon />}
-        >
-          New Access Request
-        </Button>
-      </Box>
-      
-      <Box sx={{ mb: 4 }}>
-        <Tabs value={selectedTab} onChange={handleTabChange}>
-          <Tab label="Gate Cameras" icon={<VideocamIcon />} iconPosition="start" />
-          <Tab 
-            label={`Entrance Alerts (${entranceAlerts.length})`} 
-            icon={<WarningIcon />} 
-            iconPosition="start" 
-          />
-          <Tab label="Messages" icon={<MessageIcon />} iconPosition="start" />
-        </Tabs>
-      </Box>
-      
-      {error && (
-        <Alert severity="warning" sx={{ mb: 2 }}>
-          {error}
-        </Alert>
-      )}
 
-      {/* Gate Cameras Tab */}
-      <TabPanel value={selectedTab} index={0}>
-        <RoleCameraViewer />
-      </TabPanel>
-
-      {/* Entrance Alerts Tab */}
-      <TabPanel value={selectedTab} index={1}>
-        <Typography variant="h6" gutterBottom>
-          Entrance Security Alerts
-        </Typography>
-        
-        {loading ? (
-          <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-            <CircularProgress />
+        {selectedTab === 0 && (
+          <Box sx={{ p: 3 }}>
+            <Typography variant="h6" gutterBottom sx={{ fontWeight: 600, color: '#1a202c' }}>
+              Entrance Alerts
+            </Typography>
+            
+            {entranceAlerts.length === 0 ? (
+              <Alert severity="info" sx={{ mt: 2 }}>
+                No entrance alerts at this time.
+              </Alert>
+            ) : (
+              <List>
+                {entranceAlerts.map((alert, index) => (
+                  <Paper 
+                    key={alert._id || index} 
+                    sx={{ 
+                      mb: 2, 
+                      p: 2,
+                      background: 'linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: '12px',
+                      boxShadow: '0 2px 8px rgba(0, 0, 0, 0.06)'
+                    }}
+                  >
+                    <Box display="flex" justifyContent="space-between" alignItems="flex-start">
+                      <Box flex={1}>
+                        <Box display="flex" alignItems="center" mb={1}>
+                          <MeetingRoomIcon sx={{ mr: 1, color: '#e53e3e' }} />
+                          <Typography variant="h6" sx={{ fontWeight: 600, color: '#1a202c' }}>
+                            {alert.type}
+                          </Typography>
+                          <Chip 
+                            label={alert.status} 
+                            size="small" 
+                            color={getAlertStatusColor(alert.status)}
+                            sx={{ ml: 1 }}
+                          />
+                        </Box>
+                        <Typography variant="body2" color="text.secondary" gutterBottom>
+                          Location: {alert.location} | Time: {new Date(alert.timestamp).toLocaleString()}
+                        </Typography>
+                        {alert.description && (
+                          <Typography variant="body2" sx={{ mt: 1, color: '#64748b' }}>
+                            {alert.description}
+                          </Typography>
+                        )}
+                      </Box>
+                      <Button
+                        // variant="outlined"
+                        size="small"
+                        onClick={() => handleAcknowledgeAlert(alert._id)}
+                        sx={{
+                          borderColor: '#3182ce',
+                          color: '#3182ce',
+                          '&:hover': {
+                            borderColor: '#2d5a87',
+                            backgroundColor: 'rgba(49, 130, 206, 0.08)',
+                          }
+                        }}
+                      >
+                        Acknowledge
+                      </Button>
+                    </Box>
+                  </Paper>
+                ))}
+              </List>
+            )}
           </Box>
-        ) : entranceAlerts.length === 0 ? (
-          <Alert severity="success">
-            No entrance alerts at this time. All entries are secure.
-          </Alert>
-        ) : (
-          <Grid container spacing={2}>
-            {entranceAlerts.map((alert) => (
-              <Grid item xs={12} md={6} key={alert._id}>
-                <Paper sx={{ p: 2 }}>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
-                    <Typography variant="h6">
-                      {alert.type || 'Entrance Alert'}
-                    </Typography>
-                    <Chip
-                      label={alert.status || 'new'}
-                      color={getAlertStatusColor(alert.status)}
-                      size="small"
-                    />
-                  </Box>
-                  
-                  <Typography variant="body2" color="text.secondary" gutterBottom>
-                    Location: {alert.location || 'Main Gate'}
-                  </Typography>
-                  
-                  <Typography variant="body2" color="text.secondary" gutterBottom>
-                    Time: {new Date(alert.timestamp || alert.createdAt).toLocaleString()}
-                  </Typography>
-                  
-                  {alert.description && (
-                    <Typography variant="body2" sx={{ mb: 2 }}>
-                      {alert.description}
-                    </Typography>
-                  )}
-                  
-                  {alert.status === 'new' && (
-                    <Button
-                      variant="contained"
-                      color="primary"
-                      size="small"
-                      onClick={() => handleAcknowledgeAlert(alert._id)}
-                      startIcon={<CheckCircleIcon />}
-                    >
-                      Acknowledge
-                    </Button>
-                  )}
-                </Paper>
-              </Grid>
-            ))}
-          </Grid>
         )}
-      </TabPanel>
 
-      {/* Messages Tab */}
-      <TabPanel value={selectedTab} index={2}>
-        <Messaging />
-      </TabPanel>
+        {selectedTab === 1 && (
+          <Box sx={{ p: 3 }}>
+            <Box display="flex" justifyContent="space-between" alignItems="center" mb={3}>
+              <Typography variant="h6" sx={{ fontWeight: 600, color: '#1a202c' }}>
+                Access Requests
+              </Typography>
+              <Button
+                variant="contained"
+                startIcon={<AddIcon />}
+                onClick={handleNewAccessRequest}
+                sx={{
+                  background: 'linear-gradient(135deg, #1a365d 0%, #0f2444 100%)',
+                  color: '#FFFFFF',
+                  '&:hover': {
+                    background: 'linear-gradient(135deg, #2d5a87 0%, #1a365d 100%)',
+                    color: '#FFFFFF',
+                    transform: 'translateY(-1px)',
+                    boxShadow: '0 4px 12px rgba(26, 54, 93, 0.3)',
+                  }
+                }}
+              >
+                New Request
+              </Button>
+            </Box>
+          </Box>
+        )}
+
+        {selectedTab === 2 && (
+          <Box sx={{ p: 3 }}>
+            <RoleCameraViewer />
+          </Box>
+        )}
+
+        {selectedTab === 3 && (
+          <Box sx={{ p: 3 }}>
+            <Messaging />
+          </Box>
+        )}
+      </Paper>
 
       {/* Access Request Dialog */}
       <Dialog open={accessRequestDialogOpen} onClose={() => setAccessRequestDialogOpen(false)} maxWidth="sm" fullWidth>
@@ -337,7 +367,7 @@ const GatekeeperDashboard = () => {
             label="Visitor Name"
             type="text"
             fullWidth
-            variant="outlined"
+            // variant="outlined"
             value={accessRequest.name}
             onChange={handleInputChange}
             sx={{ mb: 2 }}
@@ -349,7 +379,7 @@ const GatekeeperDashboard = () => {
             label="ID Number / Badge"
             type="text"
             fullWidth
-            variant="outlined"
+            // variant="outlined"
             value={accessRequest.id}
             onChange={handleInputChange}
             sx={{ mb: 2 }}
@@ -363,7 +393,7 @@ const GatekeeperDashboard = () => {
             fullWidth
             multiline
             rows={3}
-            variant="outlined"
+            // variant="outlined"
             value={accessRequest.reason}
             onChange={handleInputChange}
             sx={{ mb: 2 }}

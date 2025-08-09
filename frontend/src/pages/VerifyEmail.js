@@ -104,7 +104,7 @@ const VerifyEmail = () => {
         </Typography>
         {email && (
           <Button
-            variant="outlined"
+            // variant="outlined"
             color="primary"
             startIcon={<Email />}
             onClick={handleResendVerification}

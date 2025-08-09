@@ -315,6 +315,9 @@ function Layout({ children }) {
               backgroundClip: 'text',
               WebkitBackgroundClip: 'text',
               WebkitTextFillColor: 'transparent',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1,
               '&:hover': {
                 background: 'linear-gradient(135deg, #3B82F6 0%, #2563EB 100%)',
                 backgroundClip: 'text',
@@ -323,7 +326,14 @@ function Layout({ children }) {
             }}
             onClick={() => navigate('/')}
           >
-            Anomaly Detection System
+            <VideocamIcon sx={{ 
+              fontSize: '2rem',
+              background: 'linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)',
+              backgroundClip: 'text',
+              WebkitBackgroundClip: 'text',
+              WebkitTextFillColor: 'transparent',
+            }} />
+            GuardEye
           </Typography>
           
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -365,7 +375,7 @@ function Layout({ children }) {
                   TransitionComponent={Fade}
                   PaperProps={{
                     sx: {
-                      background: 'linear-gradient(145deg, #1E293B 0%, #334155 100%)',
+                      background: 'linear-gradient(145deg,rgb(204, 209, 218) 0%,rgb(197, 206, 218) 100%)',
                       border: '1px solid #475569',
                       borderRadius: '12px',
                       boxShadow: '0 8px 32px rgba(0, 0, 0, 0.4)',
@@ -381,7 +391,7 @@ function Layout({ children }) {
                   <Divider sx={{ borderColor: '#475569' }} />
                   <MenuItem onClick={handleLogout} sx={{ 
                     '&:hover': {
-                      backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                      backgroundColor: 'rgba(255, 255, 68, 0.1)',
                     }
                   }}>
                     <ListItemIcon>

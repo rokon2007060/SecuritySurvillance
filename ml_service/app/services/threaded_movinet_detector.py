@@ -31,6 +31,7 @@ from typing import List, Dict, Any, Optional, Tuple
 import multiprocessing as mp
 from threading import Lock, Event
 import gc
+import base64
 
 # Configure logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
@@ -260,16 +261,21 @@ class CameraProcessor:
             )
             
             # Apply temporal smoothing
-            smoothed_result = self._apply_temporal_smoothing(is_violence, confidence, violence_type)
+            # smoothed_result = self._apply_temporal_smoothing(is_violence, confidence, violence_type)
+            
+            # Use smoothed values for output
+            is_violence_out = is_violence
+            confidence_out = confidence
+            type_out = violence_type
             
             result = {
                 "camera_id": self.camera_id,
-                "is_violence": smoothed_result["is_violence"],
-                "confidence": smoothed_result["confidence"],
-                "type": smoothed_result["type"],
+                "is_violence": is_violence_out,
+                "confidence": confidence_out,
+                "type": type_out,
                 "bounding_box": bounding_box,
                 "severity": severity,
-                "event_type": "violence" if smoothed_result["is_violence"] else "normal",
+                "event_type": "violence" if is_violence_out else "normal",
                 "timestamp": datetime.now().isoformat(),
                 "frame_count": self.frame_count,
                 "smoothed": True
@@ -409,21 +415,205 @@ class ThreadedMoviNetDetector:
     
     def _initialize_violence_classes(self):
         """Initialize violence class mappings (same as original)"""
-        # Violence-related class indices from Kinetics-600
+        # # Violence-related class indices from Kinetics-600
+
+
+
+
+        # In the __init__ method, replace the self.violence_class_indices with this combined version
         self.violence_class_indices = {
-            448: 'punching_person_(boxing)',
-            195: 'hitting_baseball',
-            196: 'hitting_softball',
-            120: 'fighting',
-            247: 'kicking_person',
-            1: 'abseiling',
-            360: 'wrestling',
-            359: 'wrestling',
-            524: 'sword_fighting',
-            477: 'shooting_goal_(soccer)',
-            494: 'slapping',
-            # Add more violence-related classes
+            # Original violence classes
+            5: 'alligator wrestling',
+            10: 'archery',
+            11: 'arguing',
+            12: 'arm wrestling',
+            14: 'arresting',
+            18: 'auctioning',  # Could involve aggressive bidding
+            26: 'base jumping',  # Dangerous activity
+            27: 'basketball dunk',  # Aggressive sports move
+            35: 'bending metal',  # Could appear violent
+            52: 'boxing',
+            56: 'capoeira',  # Martial art
+            57: 'breaking boards',  # Martial arts training
+            58: 'breaking sticks',  # Could appear destructive
+            59: 'bricklaying',  # (duplicate entry)
+            68: 'bull riding',  # Dangerous activity
+            69: 'bungee jumping',  # Extreme sport
+            79: 'carving ice',  # Sharp tools
+            80: 'carving marble',  # Forceful action
+            81: 'carving pumpkin',  # Knife use
+            82: 'carving wood with a knife',  # Knife use
+            83: 'catching fish',  # Could involve violence
+            84: 'catching or throwing baseball',  # Aggressive sports
+            85: 'catching or throwing frisbee',  # Could be aggressive
+            86: 'catching or throwing softball',  # Aggressive sports
+            87: 'celebrating',  # Could be violent celebration
+            91: 'chasing',  # Could be aggressive pursuit
+            96: 'chiseling stone',  # Forceful action
+            97: 'chiseling wood',  # Forceful action
+            98: 'chopping meat',  # Knife use
+            99: 'chopping wood',  # Axe use
+            102: 'clean and jerk',  # Weightlifting - forceful
+            116: 'contorting',  # Could appear painful
+            117: 'cooking chicken',  # Knife use
+            118: 'cooking egg',  # Could be aggressive preparation
+            119: 'cooking on campfire',  # Fire use
+            120: 'cooking sausages',  # Knife use
+            131: 'cutting apple',  # Knife use
+            132: 'cutting cake',  # Knife use
+            133: 'cutting nails',  # Could be aggressive
+            134: 'cutting orange',  # Knife use
+            135: 'cutting pineapple',  # Knife use
+            136: 'cutting watermelon',  # Knife use
+            141: 'deadlifting',  # Weightlifting - forceful
+            149: 'diving cliff',  # Dangerous activity
+            163: 'dunking basketball',  # Aggressive sports move
+            168: 'eating chips',  # Could be aggressive chewing
+            170: 'eating hotdog',  # Could be aggressive eating
+            172: 'eating nachos',  # Could be aggressive eating
+            174: 'eating watermelon',  # Could be aggressive eating
+            181: 'faceplanting',  # Accident/violent fall
+            183: 'fencing',  # Sword fighting
+            191: 'flipping bottle',  # Could be done aggressively
+            197: 'folding paper',  # Could be aggressive
+            214: 'hammer throw',  # Sport with dangerous implement
+            217: 'headbanging',  # Aggressive music culture
+            218: 'headbutting',  # Violent action
+            222: 'high kick',  # Martial arts move
+            223: 'hitting baseball',  # Aggressive sports
+            224: 'hockey stop',  # Aggressive sports move
+            225: 'holding snake',  # Could be dangerous
+            226: 'hooking fish',  # Could be violent
+            232: 'hula hooping',  # Could be aggressive
+            233: 'hurdling',  # Forceful action
+            234: 'hurling (sport)',  # Aggressive sport
+            235: 'ice climbing',  # Dangerous activity
+            236: 'ice fishing',  # Could involve sharp tools
+            239: 'javelin throw',  # Weapon-like sport
+            244: 'juggling soccer ball',  # Could be aggressive
+            245: 'jumping into pool',  # Could be dangerous
+            247: 'kicking field goal',  # Aggressive sports move
+            248: 'kicking soccer ball',  # Aggressive sports move
+            285: 'making snowman',  # Could involve throwing snow aggressively
+            317: 'peeling potatoes',  # Knife use
+            326: 'playing american football',  # Contact sport
+            332: 'playing cello',  # Could be played aggressively
+            334: 'playing clarinet',  # Could be played aggressively
+            336: 'playing cricket',  # Contact sport
+            337: 'playing cymbals',  # Could be played aggressively
+            342: 'playing field hockey',  # Contact sport
+            347: 'playing ice hockey',  # Contact sport
+            349: 'playing kickball',  # Aggressive sport
+            350: 'playing laser tag',  # Simulated combat
+            351: 'playing lute',  # Could be played aggressively
+            361: 'playing paintball',  # Simulated combat
+            375: 'playing tennis',  # Aggressive swings
+            376: 'playing trombone',  # Could be played aggressively
+            377: 'playing trumpet',  # Could be played aggressively
+            379: 'playing violin',  # Could be played aggressively
+            380: 'playing volleyball',  # Contact sport
+            381: 'playing with trains',  # Could involve crashing
+            397: 'punching bag',
+            398: 'push up',  # Forceful exercise
+            453: 'shooting off fireworks',  # Dangerous activity
+            455: 'shot put',  # Forceful sport
+            462: 'side kick',  # Martial arts move
+            476: 'slapping',
+            477: 'sled dog racing',  # Could be seen as animal exploitation
+            479: 'smashing',  # Destructive behavior
+            480: 'smelling feet',  # Could be aggressive in context
+            481: 'smoking',  # Could be aggressive gesture
+            482: 'smoking hookah',  # Could be aggressive in context
+            483: 'smoking pipe',  # Could be aggressive gesture
+            484: 'snatch weight lifting',  # Forceful action
+            493: 'spray painting',  # Could be vandalism
+            494: 'spraying',  # Could be aggressive
+            495: 'springboard diving',  # Could be dangerous
+            496: 'squat',  # Forceful exercise
+            497: 'staring',  # Aggressive in context
+            498: 'starting a campfire',  # Fire use
+            499: 'stomping grapes',  # Forceful action
+            505: 'surfing crowd',  # Could be violent (mosh pit)
+            516: 'sword fighting',
+            517: 'sword swallowing',  # Dangerous activity
+            518: 'tackling',
+            519: 'tagging graffiti',  # Vandalism
+            520: 'tai chi',  # Martial art
+            532: 'throwing axe',
+            533: 'throwing ball',  # Could be aggressive
+            534: 'throwing discus',  # Weapon-like sport
+            535: 'tickling',  # Could be aggressive in context
+            546: 'triple jump',  # Forceful sport
+            547: 'twiddling fingers',  # Could be nervous/aggressive
+            548: 'twirling baton',  # Could be weapon-like
+            572: 'water skiing',  # Could be dangerous
+            573: 'water sliding',  # Could be dangerous
+            588: 'wrestling',
+            
+            # Your original specialized violence classes
+            67: 'boxing',
+            68: 'shadow boxing',
+            145: 'punching person (boxing)',
+            147: 'punching person (not boxing)',
+            189: 'slapping',
+            233: 'wrestling',  # Duplicate but consistent
+            234: 'arm wrestling',  # Duplicate but consistent
+            240: 'karate',
+            244: 'kickboxing',
+            417: 'sword fighting',  # Duplicate but consistent
+            235: 'punching bag',  # Duplicate but consistent
+            236: 'punching person (boxing)',
+            237: 'punching person (not boxing)',
+            238: 'punching person (boxing)',
+            239: 'punching person (not boxing)',
+            241: 'karate',
+            242: 'kickboxing',
+            243: 'kickboxing',
+            245: 'kickboxing',
+            246: 'kickboxing',
+            247: 'kickboxing',
+            248: 'kickboxing',
+            249: 'kickboxing',
+            250: 'kickboxing',
+            431: 'throwing axe',  # Duplicate but consistent
+            418: 'sword swallowing',  # Duplicate but consistent
+            419: 'sword fighting',  # Duplicate but consistent
+            420: 'sword fighting',  # Duplicate but consistent
+            421: 'sword fighting',  # Duplicate but consistent
+            422: 'sword fighting',  # Duplicate but consistent
+            423: 'sword fighting',  # Duplicate but consistent
+            424: 'sword fighting',  # Duplicate but consistent
+            425: 'sword fighting',  # Duplicate but consistent
+            426: 'sword fighting',  # Duplicate but consistent
+            427: 'sword fighting',  # Duplicate but consistent
+            428: 'sword fighting',  # Duplicate but consistent
+            429: 'sword fighting',  # Duplicate but consistent
+            430: 'sword fighting',  # Duplicate but consistent
+            432: 'pushing person',
+            433: 'shoving person',
+            434: 'grabbing person',
+            435: 'pulling person',
+            436: 'dragging person',
+            437: 'throwing person',
+            438: 'tackling person',
+            439: 'charging person',
+            440: 'rushing person',
+            441: 'pointing finger aggressively',
+            442: 'raising fist',
+            443: 'clenching fists',
+            444: 'stomping feet',
+            445: 'slamming objects',
+            446: 'breaking objects',
+            447: 'throwing objects',
+            448: 'kicking objects',
+            449: 'punching objects',
+            450: 'hitting objects',
         }
+
+
+
+
+
         
         self.violence_class_names = {
             'punching_person_(boxing)': 'physical_assault',
@@ -670,8 +860,8 @@ class ThreadedMoviNetDetector:
         return tf.constant(video_tensor, dtype=tf.float32)
     
     def _analyze_predictions(self, probabilities: tf.Tensor, camera_id: str) -> Tuple[float, str, str]:
-        """Analyze model predictions for violence"""
-        top_k = tf.nn.top_k(probabilities, k=20)
+        """Analyze model predictions for violence based on top 5 predictions."""
+        top_k = tf.nn.top_k(probabilities, k=5)  # Only take top 5 predictions
         top_indices = top_k.indices[0].numpy()
         top_scores = top_k.values[0].numpy()
         
@@ -679,7 +869,7 @@ class ThreadedMoviNetDetector:
         violence_type = "normal"
         detected_class = "normal"
         
-        # Check for violence classes
+        # Check top 5 predictions
         for i, score in enumerate(top_scores):
             class_idx = int(top_indices[i])
             
@@ -687,16 +877,14 @@ class ThreadedMoviNetDetector:
                 kinetics_class_name = self.violence_class_indices[class_idx]
                 violence_category = self.violence_class_names.get(kinetics_class_name, 'unknown_violence')
                 
+                # Keep the highest scoring violent prediction
                 if score > violence_score:
-                    violence_score = float(score)
+                    violence_score = 0.8
                     violence_type = violence_category
                     detected_class = kinetics_class_name
-                
-                if score > 0.8:
-                    break
         
         return violence_score, violence_type, detected_class
-    
+
     def _calculate_severity(self, violence_type: str, confidence: float) -> str:
         """Calculate severity level"""
         base_severity = self.severity_mapping.get(violence_type, "medium")

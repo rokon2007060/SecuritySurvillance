@@ -429,6 +429,74 @@ router.get('/', roleAuth('admin'), async (req, res) => {
 });
 
 /**
+ * @route   GET /api/camera-management/assigned
+ * @desc    Get assigned cameras for current user
+ * @access  Private (All authenticated users)
+ */
+router.get('/assigned', auth, async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id);
+    
+    if (!user) {
+      return res.status(404).json({ msg: 'User not found' });
+    }
+    
+    // Get assigned cameras using the User model method
+    const cameras = await user.getAssignedCameras();
+    
+    // Apply filters if provided
+    let filteredCameras = cameras;
+    
+    if (req.query.location) {
+      filteredCameras = filteredCameras.filter(camera => 
+        camera.location.toLowerCase().includes(req.query.location.toLowerCase())
+      );
+    }
+    
+    if (req.query.type) {
+      filteredCameras = filteredCameras.filter(camera => 
+        camera.type === req.query.type
+      );
+    }
+    
+    if (req.query.status) {
+      filteredCameras = filteredCameras.filter(camera => 
+        camera.status === req.query.status
+      );
+    }
+    
+    // Apply sorting
+    if (req.query.sortBy) {
+      const sortOrder = req.query.order === 'desc' ? -1 : 1;
+      filteredCameras.sort((a, b) => {
+        if (req.query.sortBy === 'name') {
+          return a.name.localeCompare(b.name) * sortOrder;
+        } else if (req.query.sortBy === 'location') {
+          return a.location.localeCompare(b.location) * sortOrder;
+        } else if (req.query.sortBy === 'status') {
+          return a.status.localeCompare(b.status) * sortOrder;
+        }
+        return 0;
+      });
+    }
+    
+    res.json({
+      success: true,
+      data: filteredCameras,
+      total: filteredCameras.length,
+      userRole: user.role
+    });
+  } catch (err) {
+    console.error('Error fetching assigned cameras:', err.message);
+    res.status(500).json({ 
+      success: false,
+      msg: 'Server error',
+      error: err.message 
+    });
+  }
+});
+
+/**
  * @route   GET /api/camera-management/:id
  * @desc    Get a single camera by ID
  * @access  Private (Admin, SecurityOfficer)
@@ -1250,70 +1318,6 @@ router.post('/assign', auth, roleCheck('admin'), async (req, res) => {
   } catch (err) {
     console.error('Error assigning camera:', err.message);
     res.status(500).json({ msg: 'Server error' });
-  }
-});
-
-// Get assigned cameras for current user
-router.get('/assigned', auth, async (req, res) => {
-  try {
-    const user = await User.findById(req.user.id);
-    
-    if (!user) {
-      return res.status(404).json({ msg: 'User not found' });
-    }
-    
-    // Get assigned cameras using the User model method
-    const cameras = await user.getAssignedCameras();
-    
-    // Apply filters if provided
-    let filteredCameras = cameras;
-    
-    if (req.query.location) {
-      filteredCameras = filteredCameras.filter(camera => 
-        camera.location.toLowerCase().includes(req.query.location.toLowerCase())
-      );
-    }
-    
-    if (req.query.type) {
-      filteredCameras = filteredCameras.filter(camera => 
-        camera.type === req.query.type
-      );
-    }
-    
-    if (req.query.status) {
-      filteredCameras = filteredCameras.filter(camera => 
-        camera.status === req.query.status
-      );
-    }
-    
-    // Apply sorting
-    if (req.query.sortBy) {
-      const sortOrder = req.query.order === 'desc' ? -1 : 1;
-      filteredCameras.sort((a, b) => {
-        if (req.query.sortBy === 'name') {
-          return a.name.localeCompare(b.name) * sortOrder;
-        } else if (req.query.sortBy === 'location') {
-          return a.location.localeCompare(b.location) * sortOrder;
-        } else if (req.query.sortBy === 'status') {
-          return a.status.localeCompare(b.status) * sortOrder;
-        }
-        return 0;
-      });
-    }
-    
-    res.json({
-      success: true,
-      data: filteredCameras,
-      total: filteredCameras.length,
-      userRole: user.role
-    });
-  } catch (err) {
-    console.error('Error fetching assigned cameras:', err.message);
-    res.status(500).json({ 
-      success: false,
-      msg: 'Server error',
-      error: err.message 
-    });
   }
 });
 

@@ -173,165 +173,118 @@ const SecurityOfficerDashboard = () => {
   };
 
   return (
-    <Container maxWidth="xl" sx={{ mt: 4, mb: 4 }}>
-      <Typography variant="h4" gutterBottom display="flex" alignItems="center">
-        <SecurityIcon sx={{ mr: 1 }} />
-        Security Officer Dashboard
-      </Typography>
-      
-      <Typography variant="subtitle1" color="textSecondary" gutterBottom>
-        Welcome, {user?.firstName || user?.username || 'Security Officer'}
-      </Typography>
-      
-      <Box sx={{ mb: 4, display: 'flex', justifyContent: 'space-between' }}>
-        <Tabs value={tabValue} onChange={handleTabChange}>
-          <Tab label="Camera System" icon={<VideocamIcon />} iconPosition="start" />
-          <Tab 
-            label={`Active Anomalies (${activeAnomalies.length})`} 
-            icon={<AssignmentIcon />} 
-            iconPosition="start" 
-          />
-          <Tab 
-            label={`Assigned Areas (${assignedAreas.length})`} 
-            icon={<ViewListIcon />} 
-            iconPosition="start" 
-          />
-          <Tab label="Messages" icon={<MessageIcon />} iconPosition="start" />
-        </Tabs>
-        
-        {activeAnomalies.length > 0 && tabValue !== 1 && (
-          <Chip 
-            color="error" 
-            icon={<AssignmentIcon />} 
-            label={`${activeAnomalies.length} Anomalies Pending`} 
-            onClick={() => setTabValue(1)} 
-          />
-        )}
-      </Box>
-      
-      {error && (
-        <Alert severity="warning" sx={{ mb: 2 }}>
-          {error}
-        </Alert>
-      )}
+    <Container maxWidth={false}>
+      <Paper sx={{ 
+        background: 'linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)',
+        border: '1px solid #e2e8f0',
+        borderRadius: '16px',
+        boxShadow: '0 8px 32px rgba(0, 0, 0, 0.1)',
+        overflow: 'hidden'
+      }}>
+        <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
+          <Tabs 
+            value={tabValue} 
+            onChange={handleTabChange} 
+            sx={{
+              '& .MuiTab-root': {
+                fontWeight: 600,
+                color: '#4a5568',
+                '&.Mui-selected': {
+                  color: '#1a365d',
+                }
+              },
+              '& .MuiTabs-indicator': {
+                backgroundColor: '#1a365d',
+              }
+            }}
+          >
+            <Tab label="Live Cameras" />
+            <Tab label="Active Anomalies" />
+            <Tab label="Messaging" />
+          </Tabs>
+        </Box>
 
-      {/* Camera System Tab */}
-      <TabPanel value={tabValue} index={0}>
-        <RoleCameraViewer />
-      </TabPanel>
+        <TabPanel value={tabValue} index={0}>
+          <RoleCameraViewer />
+        </TabPanel>
 
-      {/* Active Anomalies Tab */}
-      <TabPanel value={tabValue} index={1}>
-        <Typography variant="h6" gutterBottom>
-          Active Anomalies Requiring Attention
-        </Typography>
-        
-        {loading ? (
-          <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-            <CircularProgress />
-          </Box>
-        ) : activeAnomalies.length === 0 ? (
-          <Alert severity="success">
-            No active anomalies at this time. All incidents have been resolved.
-          </Alert>
-        ) : (
-          <Grid container spacing={2}>
-            {activeAnomalies.map((anomaly) => (
-              <Grid item xs={12} md={6} key={anomaly._id}>
-                <Paper sx={{ p: 2 }}>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
-                    <Typography variant="h6">
-                      {anomaly.type || 'Security Incident'}
-                    </Typography>
-                    <Chip
-                      label={anomaly.severityLevel || 'medium'}
-                      color={getSeverityColor(anomaly.severityLevel)}
-                      size="small"
-                    />
-                  </Box>
-                  
-                  <Typography variant="body2" color="text.secondary" gutterBottom>
-                    Camera: {anomaly.cameraName || 'Unknown'}
-                  </Typography>
-                  
-                  <Typography variant="body2" color="text.secondary" gutterBottom>
-                    Time: {new Date(anomaly.timestamp || anomaly.createdAt).toLocaleString()}
-                  </Typography>
-                  
-                  {anomaly.description && (
-                    <Typography variant="body2" sx={{ mb: 2 }}>
-                      {anomaly.description}
-                    </Typography>
-                  )}
-                  
-                  <Box sx={{ display: 'flex', gap: 1 }}>
-                    <Button
-                      variant="contained"
-                      color="primary"
-                      size="small"
-                      onClick={() => handleAcknowledgeAnomaly(anomaly)}
-                    >
-                      Acknowledge
-                    </Button>
-                    {anomaly.videoUrl && (
+        <TabPanel value={tabValue} index={1}>
+          <Box>
+            <Typography variant="h6" gutterBottom sx={{ fontWeight: 600, color: '#1a202c' }}>
+              Active Anomalies
+            </Typography>
+            
+            {activeAnomalies.length === 0 ? (
+              <Alert severity="info" sx={{ mt: 2 }}>
+                No active anomalies at this time.
+              </Alert>
+            ) : (
+              <List>
+                {activeAnomalies.map((anomaly, index) => (
+                  <Paper 
+                    key={anomaly._id || index} 
+                    sx={{ 
+                      mb: 2, 
+                      p: 2,
+                      background: 'linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: '12px',
+                      boxShadow: '0 2px 8px rgba(0, 0, 0, 0.06)'
+                    }}
+                  >
+                    <Box display="flex" justifyContent="space-between" alignItems="flex-start">
+                      <Box flex={1}>
+                        <Box display="flex" alignItems="center" mb={1}>
+                          <SecurityIcon sx={{ mr: 1, color: '#e53e3e' }} />
+                          <Typography variant="h6" sx={{ fontWeight: 600, color: '#1a202c' }}>
+                            {anomaly.type}
+                          </Typography>
+                          <Chip 
+                            label={anomaly.severity} 
+                            size="small" 
+                            color={getSeverityColor(anomaly.severity)}
+                            sx={{ ml: 1 }}
+                          />
+                        </Box>
+                        <Typography variant="body2" color="text.secondary" gutterBottom>
+                          Camera: {anomaly.cameraName} | Location: {anomaly.cameraLocation}
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary">
+                          Time: {new Date(anomaly.timestamp).toLocaleString()}
+                        </Typography>
+                        {anomaly.description && (
+                          <Typography variant="body2" sx={{ mt: 1, color: '#64748b' }}>
+                            {anomaly.description}
+                          </Typography>
+                        )}
+                      </Box>
                       <Button
-                        variant="outlined"
+                        // variant="outlined"
                         size="small"
-                        href={anomaly.videoUrl}
-                        target="_blank"
+                        onClick={() => handleAcknowledgeAnomaly(anomaly)}
+                        sx={{
+                          borderColor: '#3182ce',
+                          color: '#3182ce',
+                          '&:hover': {
+                            borderColor: '#2d5a87',
+                            backgroundColor: 'rgba(49, 130, 206, 0.08)',
+                          }
+                        }}
                       >
-                        View Video
+                        Acknowledge
                       </Button>
-                    )}
-                  </Box>
-                </Paper>
-              </Grid>
-            ))}
-          </Grid>
-        )}
-      </TabPanel>
-
-      {/* Assigned Areas Tab */}
-      <TabPanel value={tabValue} index={2}>
-        <Typography variant="h6" gutterBottom>
-          Your Assigned Security Areas
-        </Typography>
-        
-        {loading ? (
-          <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-            <CircularProgress />
+                    </Box>
+                  </Paper>
+                ))}
+              </List>
+            )}
           </Box>
-        ) : assignedAreas.length === 0 ? (
-          <Alert severity="info">
-            No specific areas assigned. You have access to all security cameras in your jurisdiction.
-          </Alert>
-        ) : (
-          <Grid container spacing={2}>
-            {assignedAreas.map((area, index) => (
-              <Grid item xs={12} md={6} key={index}>
-                <Paper sx={{ p: 2 }}>
-                  <Typography variant="h6" gutterBottom>
-                    {area.name}
-                  </Typography>
-                  {area.description && (
-                    <Typography variant="body2" color="text.secondary" gutterBottom>
-                      {area.description}
-                    </Typography>
-                  )}
-                  <Typography variant="body2">
-                    Cameras: {area.cameras?.length || 0}
-                  </Typography>
-                </Paper>
-              </Grid>
-            ))}
-          </Grid>
-        )}
-      </TabPanel>
+        </TabPanel>
 
-      {/* Messages Tab */}
-      <TabPanel value={tabValue} index={3}>
-        <Messaging />
-      </TabPanel>
+        <TabPanel value={tabValue} index={2}>
+          <Messaging />
+        </TabPanel>
+      </Paper>
 
       {/* Acknowledge Anomaly Dialog */}
       <Dialog open={acknowledgeDialogOpen} onClose={() => setAcknowledgeDialogOpen(false)} maxWidth="sm" fullWidth>
@@ -359,7 +312,7 @@ const SecurityOfficerDashboard = () => {
             fullWidth
             multiline
             rows={4}
-            variant="outlined"
+            // variant="outlined"
             value={acknowledgmentNotes}
             onChange={(e) => setAcknowledgmentNotes(e.target.value)}
             placeholder="Describe your response or actions taken..."

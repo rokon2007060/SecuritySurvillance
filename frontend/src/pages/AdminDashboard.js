@@ -289,7 +289,11 @@ const AdminDashboard = () => {
   // Dashboard overview with key stats
   const DashboardOverview = () => (
     <Box p={3}>
-      <Typography variant="h5" gutterBottom>
+      <Typography variant="h5" gutterBottom sx={{ 
+        fontWeight: 700, 
+        color: '#1a202c',
+        mb: 3
+      }}>
         Admin Dashboard
       </Typography>
       
@@ -300,18 +304,26 @@ const AdminDashboard = () => {
       <Grid container spacing={3}>
         {/* User Stats */}
         <Grid item xs={12} sm={6} md={3}>
-          <Card>
+          <Card sx={{ 
+            background: 'linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)',
+            border: '1px solid #e2e8f0',
+            boxShadow: '0 4px 20px rgba(0, 0, 0, 0.06)',
+            '&:hover': {
+              transform: 'translateY(-2px)',
+              boxShadow: '0 8px 32px rgba(0, 0, 0, 0.1)',
+            }
+          }}>
             <CardContent>
               <Box display="flex" justifyContent="space-between">
                 <Box>
-                  <Typography color="textSecondary" gutterBottom>
+                  <Typography color="textSecondary" gutterBottom sx={{ fontWeight: 500 }}>
                     Users
                   </Typography>
-                  <Typography variant="h4">
+                  <Typography variant="h4" sx={{ fontWeight: 700, color: '#1a202c' }}>
                     {systemStats.counts?.users || 0}
                   </Typography>
                 </Box>
-                <PersonIcon color="primary" sx={{ fontSize: 48 }} />
+                <PersonIcon sx={{ fontSize: 48, color: '#1a365d' }} />
               </Box>
               <Divider sx={{ my: 1 }} />
               <Box display="flex" justifyContent="space-between">
@@ -319,7 +331,7 @@ const AdminDashboard = () => {
                   label={`${systemStats.counts?.users || 0} Active`} 
                   size="small" 
                   color="success" 
-                  variant="outlined" 
+                  // variant="outlined" 
                 />
               </Box>
             </CardContent>
@@ -327,6 +339,7 @@ const AdminDashboard = () => {
               <Button 
                 size="small" 
                 onClick={() => navigateTo('users')}
+                sx={{ color: '#1a365d', fontWeight: 600 }}
               >
                 Manage Users
               </Button>
@@ -336,18 +349,26 @@ const AdminDashboard = () => {
         
         {/* Camera Stats */}
         <Grid item xs={12} sm={6} md={3}>
-          <Card>
+          <Card sx={{ 
+            background: 'linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)',
+            border: '1px solid #e2e8f0',
+            boxShadow: '0 4px 20px rgba(0, 0, 0, 0.06)',
+            '&:hover': {
+              transform: 'translateY(-2px)',
+              boxShadow: '0 8px 32px rgba(0, 0, 0, 0.1)',
+            }
+          }}>
             <CardContent>
               <Box display="flex" justifyContent="space-between">
                 <Box>
-                  <Typography color="textSecondary" gutterBottom>
+                  <Typography color="textSecondary" gutterBottom sx={{ fontWeight: 500 }}>
                     Cameras
                   </Typography>
-                  <Typography variant="h4">
+                  <Typography variant="h4" sx={{ fontWeight: 700, color: '#1a202c' }}>
                     {systemStats.counts?.cameras || 0}
                   </Typography>
                 </Box>
-                <VideocamIcon color="primary" sx={{ fontSize: 48 }} />
+                <VideocamIcon sx={{ fontSize: 48, color: '#1a365d' }} />
               </Box>
               <Divider sx={{ my: 1 }} />
               <Box display="flex" justifyContent="space-between">
@@ -355,7 +376,7 @@ const AdminDashboard = () => {
                   label={`${systemStats.counts?.cameras || 0} Online`} 
                   size="small" 
                   color="success" 
-                  variant="outlined" 
+                  // variant="outlined" 
                 />
               </Box>
             </CardContent>
@@ -363,6 +384,7 @@ const AdminDashboard = () => {
               <Button 
                 size="small" 
                 onClick={() => navigateTo('cameras')}
+                sx={{ color: '#1a365d', fontWeight: 600 }}
               >
                 Manage Cameras
               </Button>
@@ -372,18 +394,26 @@ const AdminDashboard = () => {
         
         {/* Anomaly Stats */}
         <Grid item xs={12} sm={6} md={3}>
-          <Card>
+          <Card sx={{ 
+            background: 'linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)',
+            border: '1px solid #e2e8f0',
+            boxShadow: '0 4px 20px rgba(0, 0, 0, 0.06)',
+            '&:hover': {
+              transform: 'translateY(-2px)',
+              boxShadow: '0 8px 32px rgba(0, 0, 0, 0.1)',
+            }
+          }}>
             <CardContent>
               <Box display="flex" justifyContent="space-between">
                 <Box>
-                  <Typography color="textSecondary" gutterBottom>
+                  <Typography color="textSecondary" gutterBottom sx={{ fontWeight: 500 }}>
                     Anomalies
                   </Typography>
-                  <Typography variant="h4">
+                  <Typography variant="h4" sx={{ fontWeight: 700, color: '#1a202c' }}>
                     {systemStats.counts?.anomalies || 0}
                   </Typography>
                 </Box>
-                <NotificationsIcon color="primary" sx={{ fontSize: 48 }} />
+                <NotificationsIcon sx={{ fontSize: 48, color: '#e53e3e' }} />
               </Box>
               <Divider sx={{ my: 1 }} />
               <Box display="flex" justifyContent="space-between">
@@ -391,7 +421,7 @@ const AdminDashboard = () => {
                   label={`${systemStats.counts?.anomalies || 0} Today`} 
                   size="small" 
                   color="warning" 
-                  variant="outlined" 
+                  // variant="outlined" 
                 />
               </Box>
             </CardContent>
@@ -399,6 +429,7 @@ const AdminDashboard = () => {
               <Button 
                 size="small" 
                 onClick={() => navigateTo('analytics')}
+                sx={{ color: '#1a365d', fontWeight: 600 }}
               >
                 View Analytics
               </Button>
@@ -408,18 +439,26 @@ const AdminDashboard = () => {
         
         {/* System Status */}
         <Grid item xs={12} sm={6} md={3}>
-          <Card>
+          <Card sx={{ 
+            background: 'linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)',
+            border: '1px solid #e2e8f0',
+            boxShadow: '0 4px 20px rgba(0, 0, 0, 0.06)',
+            '&:hover': {
+              transform: 'translateY(-2px)',
+              boxShadow: '0 8px 32px rgba(0, 0, 0, 0.1)',
+            }
+          }}>
             <CardContent>
               <Box display="flex" justifyContent="space-between">
                 <Box>
-                  <Typography color="textSecondary" gutterBottom>
+                  <Typography color="textSecondary" gutterBottom sx={{ fontWeight: 500 }}>
                     System
                   </Typography>
-                  <Typography variant="h6" noWrap>
+                  <Typography variant="h6" noWrap sx={{ fontWeight: 600, color: '#1a202c' }}>
                     {systemStats.system?.status || 'Online'}
                   </Typography>
                 </Box>
-                <SettingsIcon color="primary" sx={{ fontSize: 48 }} />
+                <SettingsIcon sx={{ fontSize: 48, color: '#1a365d' }} />
               </Box>
               <Divider sx={{ my: 1 }} />
               <Box display="flex" justifyContent="space-between">
@@ -427,12 +466,12 @@ const AdminDashboard = () => {
                   label={`Uptime: ${systemStats.system?.uptime || '0h 0m'}`} 
                   size="small" 
                   color="primary" 
-                  variant="outlined" 
+                  // variant="outlined" 
                 />
                 <Chip 
                   label={`v${systemStats.system?.version || '1.0.0'}`} 
                   size="small" 
-                  variant="outlined" 
+                  // variant="outlined" 
                 />
               </Box>
             </CardContent>
@@ -440,6 +479,7 @@ const AdminDashboard = () => {
               <Button 
                 size="small" 
                 onClick={() => navigateTo('settings')}
+                sx={{ color: '#1a365d', fontWeight: 600 }}
               >
                 System Settings
               </Button>
@@ -448,7 +488,7 @@ const AdminDashboard = () => {
         </Grid>
       </Grid>
       
-      <Typography variant="h6" sx={{ mt: 4, mb: 2 }}>
+      <Typography variant="h6" sx={{ mt: 4, mb: 2, fontWeight: 600, color: '#1a202c' }}>
         Quick Actions
       </Typography>
       
@@ -461,11 +501,11 @@ const AdminDashboard = () => {
             startIcon={<PersonIcon />}
             onClick={() => navigateTo('users')}
             sx={{
-              background: 'linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)',
+              background: 'linear-gradient(135deg, #1a365d 0%, #0f2444 100%)',
               '&:hover': {
-                background: 'linear-gradient(135deg, #3B82F6 0%, #2563EB 100%)',
+                background: 'linear-gradient(135deg, #2d5a87 0%, #1a365d 100%)',
                 transform: 'translateY(-1px)',
-                boxShadow: '0 4px 12px rgba(37, 99, 235, 0.3)',
+                boxShadow: '0 4px 12px rgba(26, 54, 93, 0.3)',
               }
             }}
           >
@@ -480,11 +520,11 @@ const AdminDashboard = () => {
             startIcon={<VideocamIcon />}
             onClick={() => navigateTo('cameras')}
             sx={{
-              background: 'linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)',
+              background: 'linear-gradient(135deg, #1a365d 0%, #0f2444 100%)',
               '&:hover': {
-                background: 'linear-gradient(135deg, #3B82F6 0%, #2563EB 100%)',
+                background: 'linear-gradient(135deg, #2d5a87 0%, #1a365d 100%)',
                 transform: 'translateY(-1px)',
-                boxShadow: '0 4px 12px rgba(37, 99, 235, 0.3)',
+                boxShadow: '0 4px 12px rgba(26, 54, 93, 0.3)',
               }
             }}
           >
@@ -499,15 +539,15 @@ const AdminDashboard = () => {
             startIcon={<TimelineIcon />}
             onClick={() => navigateTo('analytics')}
             sx={{
-              background: 'linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)',
+              background: 'linear-gradient(135deg, #1a365d 0%, #0f2444 100%)',
               '&:hover': {
-                background: 'linear-gradient(135deg, #3B82F6 0%, #2563EB 100%)',
+                background: 'linear-gradient(135deg, #2d5a87 0%, #1a365d 100%)',
                 transform: 'translateY(-1px)',
-                boxShadow: '0 4px 12px rgba(37, 99, 235, 0.3)',
+                boxShadow: '0 4px 12px rgba(26, 54, 93, 0.3)',
               }
             }}
           >
-            Reports
+            Analytics
           </Button>
         </Grid>
         <Grid item xs={12} sm={6} md={4} lg={2}>

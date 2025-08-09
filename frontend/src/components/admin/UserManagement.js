@@ -454,29 +454,90 @@ const UserManagement = () => {
   };
 
   return (
-    <Container maxWidth="lg">
-      <Box mb={4}>
-        <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
-          <Typography variant="h5" component="h1">
-            User Management
-          </Typography>
+    <Container maxWidth={false}>
+      <Paper sx={{ 
+        p: 3, 
+        background: 'linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)',
+        border: '1px solid #e2e8f0',
+        borderRadius: '16px',
+        boxShadow: '0 8px 32px rgba(0, 0, 0, 0.1)'
+      }}>
+        {/* Enhanced Header */}
+        <Box display="flex" justifyContent="space-between" alignItems="center" mb={4}>
           <Box>
-            <Tooltip title="Filter users">
-              <IconButton color="primary" onClick={() => setOpenFilterDialog(true)}>
-                <FilterListIcon />
-              </IconButton>
-            </Tooltip>
-            <Tooltip title="Refresh users">
-              <IconButton color="primary" onClick={fetchUsers}>
-                <RefreshIcon />
-              </IconButton>
-            </Tooltip>
+            <Typography 
+              variant="h3" 
+              component="h1"
+              sx={{
+                fontWeight: 700,
+                background: 'linear-gradient(135deg, #1a365d 0%, #0f2444 100%)',
+                backgroundClip: 'text',
+                WebkitBackgroundClip: 'text',
+                WebkitTextFillColor: 'transparent',
+                mb: 1
+              }}
+            >
+              User Management
+            </Typography>
+            <Typography 
+              variant="subtitle1" 
+              color="text.secondary"
+              sx={{ 
+                fontWeight: 500,
+                opacity: 0.8
+              }}
+            >
+              Manage system users and permissions
+            </Typography>
+          </Box>
+          
+          <Box display="flex" gap={2}>
+            <Button
+              variant="outlined"
+              startIcon={<FilterListIcon />}
+              onClick={() => setOpenFilterDialog(true)}
+              sx={{
+                borderColor: '#3182ce',
+                color: '#3182ce',
+                '&:hover': {
+                  borderColor: '#2d5a87',
+                  backgroundColor: 'rgba(49, 130, 206, 0.08)',
+                }
+              }}
+            >
+              Filters
+            </Button>
+            
+            <Button
+              variant="outlined"
+              startIcon={<RefreshIcon />}
+              onClick={fetchUsers}
+              sx={{
+                borderColor: '#e53e3e',
+                color: '#e53e3e',
+                '&:hover': {
+                  borderColor: '#c53030',
+                  backgroundColor: 'rgba(229, 62, 62, 0.08)',
+                }
+              }}
+            >
+              Refresh
+            </Button>
+            
             <Button
               variant="contained"
-              color="primary"
               startIcon={<AddIcon />}
               onClick={() => setOpenAddDialog(true)}
-              sx={{ color: '#FFFFFF' }}
+              sx={{
+                background: 'linear-gradient(135deg, #1a365d 0%, #0f2444 100%)',
+                color: '#FFFFFF',
+                '&:hover': {
+                  background: 'linear-gradient(135deg, #2d5a87 0%, #1a365d 100%)',
+                  color: '#FFFFFF',
+                  transform: 'translateY(-1px)',
+                  boxShadow: '0 4px 12px rgba(26, 54, 93, 0.3)',
+                }
+              }}
             >
               Add User
             </Button>
@@ -563,7 +624,7 @@ const UserManagement = () => {
             onRowsPerPageChange={handleChangeRowsPerPage}
           />
         </TableContainer>
-      </Box>
+      </Paper>
 
       {/* Add User Dialog */}
       <Dialog open={openAddDialog} onClose={() => setOpenAddDialog(false)} maxWidth="md" fullWidth>

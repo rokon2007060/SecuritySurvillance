@@ -105,36 +105,26 @@ const ViewerDashboard = () => {
   };
 
   return (
-    <Container maxWidth="xl" sx={{ mt: 4, mb: 4 }}>
-      <Box sx={{ mb: 3, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Box>
-          <Typography variant="h4" gutterBottom display="flex" alignItems="center">
-            <VisibilityIcon sx={{ mr: 1 }} />
+    <Container maxWidth={false}>
+      <Paper sx={{ 
+        background: 'linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)',
+        border: '1px solid #e2e8f0',
+        borderRadius: '16px',
+        boxShadow: '0 8px 32px rgba(0, 0, 0, 0.1)',
+        overflow: 'hidden'
+      }}>
+        <Box sx={{ p: 3 }}>
+          <Typography variant="h4" gutterBottom sx={{ fontWeight: 700, color: '#1a202c' }}>
             Viewer Dashboard
           </Typography>
           
-          <Typography variant="subtitle1" color="textSecondary" gutterBottom>
-            Welcome, {user?.firstName || user?.username || 'Viewer'}! You have view-only access to assigned cameras.
+          <Typography variant="subtitle1" color="text.secondary" gutterBottom sx={{ mb: 3 }}>
+            Welcome, {user?.firstName || user?.username || 'Viewer'}
           </Typography>
-        </Box>
-        
-        <Button
-          variant="outlined"
-          startIcon={<SettingsIcon />}
-          onClick={handleOpenPasswordChange}
-        >
-          Change Password
-        </Button>
-      </Box>
-      
-      {error && (
-        <Alert severity="error" sx={{ mb: 2 }}>
-          {error}
-        </Alert>
-      )}
 
-      {/* Camera System */}
-      <RoleCameraViewer />
+          <RoleCameraViewer />
+        </Box>
+      </Paper>
 
       {/* Password Change Dialog */}
       <Dialog open={passwordChangeDialog} onClose={() => setPasswordChangeDialog(false)} maxWidth="sm" fullWidth>
@@ -158,7 +148,7 @@ const ViewerDashboard = () => {
                 label="Current Password"
                 type="password"
                 fullWidth
-                variant="outlined"
+                // variant="outlined"
                 value={passwordForm.currentPassword}
                 onChange={handlePasswordFormChange}
                 sx={{ mb: 2 }}
@@ -170,7 +160,7 @@ const ViewerDashboard = () => {
                 label="New Password"
                 type="password"
                 fullWidth
-                variant="outlined"
+                // variant="outlined"
                 value={passwordForm.newPassword}
                 onChange={handlePasswordFormChange}
                 sx={{ mb: 2 }}
@@ -182,7 +172,7 @@ const ViewerDashboard = () => {
                 label="Confirm New Password"
                 type="password"
                 fullWidth
-                variant="outlined"
+                // variant="outlined"
                 value={passwordForm.confirmPassword}
                 onChange={handlePasswordFormChange}
               />

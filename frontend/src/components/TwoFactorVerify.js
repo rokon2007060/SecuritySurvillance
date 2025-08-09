@@ -175,7 +175,7 @@ const TwoFactorVerify = ({ token, onVerify, onCancel }) => {
 
         <TextField
           label="Verification Code"
-          variant="outlined"
+          // variant="outlined"
           fullWidth
           value={otpCode}
           onChange={handleCodeChange}
@@ -227,7 +227,7 @@ const TwoFactorVerify = ({ token, onVerify, onCancel }) => {
         
         {/* Debug information - only visible in development */}
         {process.env.NODE_ENV !== 'production' && debug && (
-          <Box mt={2} p={1} bgcolor="#f5f5f5" borderRadius={1} width="100%">
+          <Box mt={2} p={1} bgcolor="#f7fafc" borderRadius={1} width="100%">
             <Typography variant="caption" component="pre" sx={{ whiteSpace: 'pre-wrap', fontSize: '10px' }}>
               {debug}
             </Typography>

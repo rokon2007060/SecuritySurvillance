@@ -170,23 +170,23 @@ const enhancedAnimations = `
   }
 
   .professional-gradient {
-    background: linear-gradient(135deg, #1E40AF 0%, #1E3A8A 100%);
+    background: linear-gradient(135deg, #1a365d 0%, #0f2444 100%);
   }
 
   .secondary-gradient {
-    background: linear-gradient(135deg, #B91C1C 0%, #991B1B 100%);
+    background: linear-gradient(135deg, #e53e3e 0%, #c53030 100%);
   }
 
   .success-gradient {
-    background: linear-gradient(135deg, #047857 0%, #065F46 100%);
+    background: linear-gradient(135deg, #38a169 0%, #2f855a 100%);
   }
 
   .warning-gradient {
-    background: linear-gradient(135deg, #B45309 0%, #92400E 100%);
+    background: linear-gradient(135deg, #ed8936 0%, #dd6b20 100%);
   }
 
   .error-gradient {
-    background: linear-gradient(135deg, #B91C1C 0%, #991B1B 100%);
+    background: linear-gradient(135deg, #e53e3e 0%, #c53030 100%);
   }
 `;
 
@@ -674,10 +674,11 @@ const CameraManagement = () => {
                 display: 'flex', 
                 flexDirection: 'column',
                 position: 'relative',
-                background: '#FFFFFF',
-                border: '1px solid #E2E8F0',
+                background: 'linear-gradient(135deg,rgb(245, 245, 248) 0%,rgb(202, 225, 247) 100%)',
+                border: '1px solid #e2e8f0',
                 borderRadius: '16px',
                 overflow: 'hidden',
+                boxShadow: '0 4px 20px rgba(0, 0, 0, 0.06)',
                 '&:hover': {
                   transform: 'translateY(-4px) scale(1.02)',
                   boxShadow: '0 12px 40px rgba(0, 0, 0, 0.15)',
@@ -689,7 +690,7 @@ const CameraManagement = () => {
                 sx={{ 
                   height: 200,
                   position: 'relative',
-                  backgroundColor: '#0F172A',
+                  backgroundColor: '#1a202c',
                   display: 'flex', 
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -774,7 +775,7 @@ const CameraManagement = () => {
                   gutterBottom
                   sx={{ 
                     fontWeight: 600,
-                    color: '#1E293B',
+                    color: '#1a202c',
                     fontSize: '1.1rem',
                     mb: 1
                   }}
@@ -790,10 +791,11 @@ const CameraManagement = () => {
                     display: 'flex', 
                     alignItems: 'center',
                     mb: 1,
-                    fontSize: '0.875rem'
+                    fontSize: '0.875rem',
+                    color: '#4a5568'
                   }}
                 >
-                  <LocationOnIcon sx={{ fontSize: 16, mr: 0.5, color: '#3B82F6' }} />
+                  <LocationOnIcon sx={{ fontSize: 16, mr: 0.5, color: '#3182ce' }} />
                   {camera.location}
                 </Typography>
                 
@@ -802,7 +804,7 @@ const CameraManagement = () => {
                     variant="body2" 
                     sx={{ 
                       mt: 1,
-                      color: '#475569',
+                      color: '#64748b',
                       fontSize: '0.8rem',
                       lineHeight: 1.4
                     }}
@@ -816,7 +818,7 @@ const CameraManagement = () => {
                 justifyContent: 'space-between', 
                 p: 2,
                 pt: 0,
-                borderTop: '1px solid #E2E8F0'
+                borderTop: '1px solid #e2e8f0'
               }}>
                 <Box sx={{ display: 'flex', gap: 0.5 }}>
                   <Tooltip title="View Camera">
@@ -824,9 +826,9 @@ const CameraManagement = () => {
                       size="small"
                       onClick={() => handleCameraView(camera)}
                       sx={{
-                        color: '#3B82F6',
+                        color: '#3182ce',
                         '&:hover': {
-                          backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                          backgroundColor: 'rgba(49, 130, 206, 0.1)',
                           transform: 'scale(1.1)',
                         }
                       }}
@@ -840,9 +842,9 @@ const CameraManagement = () => {
                     size="small" 
                       onClick={() => handlePlayback(camera)}
                       sx={{
-                        color: '#B91C1C',
+                        color: '#e53e3e',
                         '&:hover': {
-                          backgroundColor: 'rgba(185, 28, 28, 0.1)',
+                          backgroundColor: 'rgba(229, 62, 62, 0.1)',
                           transform: 'scale(1.1)',
                         }
                       }}
@@ -856,9 +858,9 @@ const CameraManagement = () => {
                       size="small"
                       onClick={() => handleZoneEditor(camera)}
                       sx={{
-                        color: '#047857',
+                        color: '#38a169',
                         '&:hover': {
-                          backgroundColor: 'rgba(4, 120, 87, 0.1)',
+                          backgroundColor: 'rgba(56, 161, 105, 0.1)',
                           transform: 'scale(1.1)',
                         }
                       }}
@@ -873,9 +875,9 @@ const CameraManagement = () => {
                         size="small"
                         onClick={() => handlePTZControls(camera)}
                         sx={{
-                          color: '#B45309',
+                          color: '#ed8936',
                           '&:hover': {
-                            backgroundColor: 'rgba(180, 83, 9, 0.1)',
+                            backgroundColor: 'rgba(237, 137, 54, 0.1)',
                             transform: 'scale(1.1)',
                           }
                         }}
@@ -892,9 +894,9 @@ const CameraManagement = () => {
                       size="small"
                       onClick={() => handleEditCamera(camera)}
                       sx={{
-                        color: '#0891B2',
+                        color: '#3182ce',
                         '&:hover': {
-                          backgroundColor: 'rgba(8, 145, 178, 0.1)',
+                          backgroundColor: 'rgba(49, 130, 206, 0.1)',
                           transform: 'scale(1.1)',
                         }
                       }}
@@ -908,9 +910,9 @@ const CameraManagement = () => {
                       size="small" 
                       onClick={() => handleDeleteCamera(camera)}
                       sx={{
-                        color: '#DC2626',
+                        color: '#e53e3e',
                         '&:hover': {
-                          backgroundColor: 'rgba(220, 38, 38, 0.1)',
+                          backgroundColor: 'rgba(229, 62, 62, 0.1)',
                           transform: 'scale(1.1)',
                         }
                       }}
@@ -1416,7 +1418,7 @@ const CameraManagement = () => {
             fullWidth
             PaperProps={{
               sx: {
-                background: 'linear-gradient(145deg, #1E293B 0%, #334155 100%)',
+                background: 'linear-gradient(145deg,rgb(164, 173, 189) 0%, #334155 100%)',
                 border: '1px solid #475569',
                 borderRadius: '16px',
               }

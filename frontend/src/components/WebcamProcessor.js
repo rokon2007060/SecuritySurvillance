@@ -2768,7 +2768,7 @@ const WebcamProcessor = ({
                     </Box>
                   ))}
                   <Button 
-                    variant="outlined" 
+                    // variant="outlined" 
                     onClick={() => {
                       const name = prompt('Enter preset name:');
                       if (name) savePreset(name);
@@ -2793,7 +2793,7 @@ const WebcamProcessor = ({
                 </Typography>
                 <Box sx={{ mt: 2, display: 'flex', flexDirection: 'column', gap: 1 }}>
                   <Button 
-                    variant="outlined" 
+                    // variant="outlined" 
                     size="small" 
                     onClick={debugStartProcessing}
                     color="warning"
@@ -2801,7 +2801,7 @@ const WebcamProcessor = ({
                     Force Start Processing
                   </Button>
                   <Button 
-                    variant="outlined" 
+                    // variant="outlined" 
                     size="small" 
                     onClick={forceRefresh}
                     color="info"
